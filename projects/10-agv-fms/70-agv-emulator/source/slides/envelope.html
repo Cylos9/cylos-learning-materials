@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">The envelope</p>
+<h2 class="title">Every datagram: a fixed 16-byte header, then the payload</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Agv.Protocol, Envelope</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Every UDP datagram carries exactly one message. Each message starts with the same 16-byte header, so the receiver can always read the first 16 bytes the same way, find out what kind of message it is and who sent it, and only then read the rest.
+
+## Field by field
+- **magic (2 bytes, 0x4147)**: a fixed value, the letters "AG". If a packet from some other program lands on our port, it almost certainly does not start with these bytes, so we drop it at once.
+- **ver (1 byte)**: the protocol version. If we change the layout later, we bump it. A receiver that sees a version it does not know rejects the packet and logs it, instead of misreading it.
+- **type (1 byte)**: which message this is (slide 8): Status, Move, Ack and so on.
+- **agvId (2 bytes)**: which vehicle the message is from or for. The FMS also knows the sender from its IP and port; checking that both agree catches config mistakes.
+- **seq (4 bytes, red)**: the sender's sequence number. The key field for reliability: it is how duplicates and late packets are recognised (slides 10 and 11).
+- **timeMs (4 bytes)**: the sender's clock in milliseconds when it sent the message. A monotonic clock (one that only counts up and never jumps), so it is useful for measuring delays and spotting reordering, not for the time of day. 32 bits of milliseconds wrap after about 49 days.
+- **length (2 bytes)**: the payload length. It must equal the datagram size minus 16; if not, the packet is damaged or malformed and is dropped.
+- **payload**: the message's own fields. Kept under 1,200 bytes so a datagram always fits in one network frame without being split (IP fragmentation), on both Ethernet and Wi-Fi.
+
+## Other key words
+- **Little-endian**: the least significant byte comes first. `0x4147` is sent as `47 41`. x86 PCs are little-endian, so writing it this way costs nothing, but it must be written down: the other side cannot guess. (Classic internet protocols use big-endian, "network byte order".)
+- **One message per datagram**: UDP keeps message boundaries. One `Send` is one `Receive` on the other side, never half a message or two glued together. With TCP you would need extra framing; with UDP you do not.
+- **No CRC**: UDP already has a checksum that drops damaged datagrams, so we do not add our own.
+
+## Nearest C++ idea
+A packed struct `struct Header { uint16_t magic; uint8_t ver, type; uint16_t agvId; uint32_t seq, timeMs; uint16_t length; };` — but written field by field with explicit little-endian helpers, not with `memcpy`.
+
+## Where it lives
+`Agv.Protocol/Header.cs` and `ProtocolCodec.cs`. Binary or JSON is still open (slide 24): binary matches typical vehicle controllers, JSON is easier to read in Wireshark.</aside>
+</section>

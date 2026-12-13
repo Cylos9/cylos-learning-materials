@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Time</p>
+<h2 class="title">Both programs run in real time, each on its own clock</h2>
+<div class="cols2" style="margin-top:64px"><div><p class="label">Now: real time</p><div class="stack"><div class="item"><h3>One second is one second</h3><p class="desc">A 20-node route takes as long as on the floor. Real vehicles do not wait for the FMS, so the emulator does not either.</p></div><div class="item"><h3>No shared clock</h3><p class="desc">Each side trusts only its own monotonic clock. The header timeMs is for measuring delay, not for decisions.</p></div><div class="item"><h3>Not bit-exact</h3><p class="desc">Thread scheduling differs every run. Repeat each test and compare averages and spread.</p></div></div></div><div><p class="label">Later: sped-up mode</p><div class="stack"><div class="item"><h3>Scaled TimeProvider</h3><p class="desc">Both programs take a TimeProvider. ScaledTimeProvider(k) runs every timer k times faster.</p></div><div class="item"><h3>Both must agree</h3><p class="desc">Welcome carries the FMS's k. The emulator refuses to run if its own k differs.</p></div><div class="item"><h3>Up to about k = 10</h3><p class="desc">Beyond that, timer resolution distorts timing. Use the tick-based bench instead.</p></div></div></div></div>
+<div class="footer"><span>Source: design doc, Time</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The two programs share no clock. Real vehicles run on their own time and never wait for the FMS, so the emulator must not wait either. That means a test takes as long as the real thing: an 8-hour shift takes 8 hours. Later, a sped-up mode can help, but only if both programs speed up by exactly the same factor.
+
+## Left: real time
+- **No shared clock**: the FMS and each vehicle have different clocks that started at different moments. Comparing "my time" with "your time" is meaningless without synchronisation. So each side measures timeouts with its own clock only.
+- **timeMs in the header**: the sender's own clock value. Two messages from the same sender can be compared (the difference tells you their spacing), which helps to measure jitter and spot reordering.
+- **Not bit-exact**: the path-planning bench gives exactly the same result for the same seed. The emulator cannot: Windows schedules threads slightly differently each time, so a packet is sometimes 1 ms later, and a vehicle sometimes waits at a node one cycle longer. So you repeat each experiment 3 to 5 times and compare averages and spread, not single numbers.
+
+## Right: sped-up mode
+- **TimeProvider**: a .NET class (since .NET 8) that answers "what time is it" and creates timers. If all code uses an injected `TimeProvider` instead of `Stopwatch` directly, a test can swap in a different one.
+- **ScaledTimeProvider(k)**: a small class we would write that makes time run `k` times faster. With `k = 5`, the 100 ms status period becomes 20 ms of real time, a 5-second load becomes 1 second, and the FMS's 200 ms resend timeout becomes 40 ms. Behaviour in "emulated seconds" stays the same.
+- **Both must agree**: if only the emulator sped up, its vehicles would finish moves in a fifth of the time the FMS expects, and every timeout would be wrong. So the FMS sends its `k` in `Welcome`, and the emulator stops with an error if its own `k` differs.
+- **Timer resolution**: Windows timers fire with a granularity of about 1 to 15 ms. At `k = 10` the status period is 10 ms, close to that limit, and the timing starts to blur. For faster runs, use the tick-based bench, which does not depend on real timers at all.
+- **Final checks at k = 1**: real vehicles always run at real speed, so the last tests of timeouts and comm-loss handling happen without speed-up.
+
+## Why no lockstep mode
+Lockstep means the emulator waits for the FMS each tick. It would make runs repeatable, but it would hide exactly the timing problems (slow responses, late Extends) this setup exists to find.
+
+## Nearest C++ idea
+Injecting a clock interface (`IClock`) instead of calling `steady_clock::now()` everywhere, so tests can control time.</aside>
+</section>

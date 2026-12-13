@@ -1,0 +1,24 @@
+<section>
+<p class="eyebrow">Vehicle states</p>
+<h2 class="title">Each VirtualAgv runs a small state machine</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Simulator internals, Vehicle states</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+A state machine is a simple way to describe behaviour: the vehicle is always in exactly one state, and specific events move it to another. It makes the vehicle's behaviour easy to read, test and log ("AGV 2: Driving to Waiting at N4").
+
+## State by state
+- **Idle**: no route, standing on a node. A `Move` that is accepted starts it.
+- **Rotating**: a differential-drive vehicle turns on the spot before driving in a new direction. It leaves this state when it faces the next segment ("aligned").
+- **Driving** (red, where most of the time is spent): moving along released nodes. At each node it tells the FMS (an `Event`), which lets the FMS free nodes behind it and extend the route. At a node where the route turns, it goes back to Rotating ("turn").
+- **Waiting**: the vehicle reached its released end but the route continues. It stands still until an `Extend` arrives, then drives on. Time spent here is a key measure of how well the traffic control works.
+- **Handling**: doing an action at a node: load, unload or charge. Takes a fixed time (for example 5 seconds for a load), then the vehicle is Idle again.
+- **Paused**: held by a `Pause` command or by its own watchdog (2 seconds without hearing the FMS). `Resume`, or messages arriving again, ends it.
+- **Fault**: something went wrong: drive fault, obstacle stop, emergency stop, lost localisation. Cleared after a time or by the tester through the control API.
+
+## Other key words
+- **Differential drive**: two driven wheels, one on each side, steered by turning them at different speeds. It can rotate in place by turning them in opposite directions.
+- **Localisation**: the vehicle knowing where it is (from markers, lidar or similar). "Localisation lost" means it no longer knows, and it must stop.
+
+## Nearest C++ idea
+An `enum class State` and a `switch` in `update()`, with transitions in one place. In C# the same, with a `switch` expression; or the State pattern with one class per state if it grows.</aside>
+</section>

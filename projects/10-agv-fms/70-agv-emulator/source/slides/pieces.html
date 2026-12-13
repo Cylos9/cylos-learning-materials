@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Three pieces</p>
+<h2 class="title">Each piece owns one thing and knows nothing about the rest</h2>
+<table class="tt" style="margin-top:72px" data-compact="1"><tbody><tr><th>Piece</th><th>Type</th><th>Owns</th><th>Knows nothing about</th></tr><tr><td class="m">Agv.Protocol</td><td>class library</td><td class="s">message types, byte layout, encode and decode, seq helpers</td><td class="s">sockets, threads, maps</td></tr><tr><td class="m">FMS.exe</td><td>console now, Windows service later</td><td class="s">orders, assignment, planning, reservations, AGV table</td><td class="s">how vehicles move</td></tr><tr><td class="m">AgvEmu.exe</td><td>console app</td><td class="s">map, motion, battery, loads, faults, network damage</td><td class="s">orders, plans, other AGVs' routes</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">The emulator is the ground truth. It knows where every vehicle really is, so it can judge the FMS afterwards.</p>
+<div class="footer"><span>Source: design doc, System overview</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Good separation means each piece has one job and does not peek into the others. If the FMS needed to know how the emulator moves vehicles, the test would be fake, because real vehicles do not share their code with the FMS. If the emulator needed to know the FMS's plans, it could "help" the FMS and hide mistakes.
+
+## Key words on this slide
+- **Class library**: a .NET project that builds a `.dll`, not an `.exe`. Other projects reference it and use its types. `Agv.Protocol.dll` ends up next to both `FMS.exe` and `AgvEmu.exe`.
+- **Console app now, Windows service later**: the FMS starts as a normal console program because it is easy to run and debug. Later it can run as a Windows service, which starts with the PC and has no window (the MSMQ and Windows services deck covers this). The UDP code is the same in both.
+- **Encode and decode**: turning a C# object into bytes to send (encode, also called serialize) and bytes back into an object (decode, deserialize).
+- **Seq helpers**: small functions for comparing sequence numbers correctly even when the counter wraps around (slide 10).
+- **AGV table**: the FMS's list of vehicles: id, address, last status, current order, connection state.
+- **Reservations**: the nodes each AGV has reserved under the rolling node reservation rule (reserve 3 nodes ahead, release a node when the AGV reaches the next one).
+- **Ground truth**: what really happened, as opposed to what someone believes happened. The FMS believes AGV 3 is at N12 because AGV 3 said so; the emulator knows where AGV 3 actually is.
+- **Judge the FMS**: after a run, compare the emulator's truth with the FMS's beliefs. Did two vehicles ever overlap? Did the FMS think a vehicle was somewhere it was not?
+
+## Nearest C++ idea
+Three separate build targets: a static or shared library with the protocol, and two executables that link only to it.
+
+## Where it lives
+`src/Agv.Protocol`, `src/Fms`, `src/AgvEmu`, plus `tests/Agv.Protocol.Tests` (slide 20).</aside>
+</section>

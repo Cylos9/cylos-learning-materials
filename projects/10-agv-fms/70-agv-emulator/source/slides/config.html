@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">Addresses</p>
+<h2 class="title">Same FMS.exe; only the address list changes</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Addressing and configuration</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The FMS reads its list of vehicles from a config file: id, IP address, port. Everything else is the same code.
+- **Left, emulated fleet**: all virtual AGVs live in one program on one PC, so they all have the same IP address, 127.0.0.1. To tell them apart, each gets its own port: 41001, 41002, 41003.
+- **Right, real fleet**: each vehicle is a separate machine with its own IP address, so they can all use the same port, 41001.
+
+In both cases the FMS (red) has one socket on port 41000 and sends to each vehicle's address-and-port pair. It does not care which pattern is used.
+
+## Key words on this slide
+- **Endpoint**: an IP address plus a port, written `127.0.0.1:41001`. In C# it is `IPEndPoint`. A UDP datagram goes from one endpoint to another.
+- **One socket for all AGVs**: the FMS does not need a socket per vehicle. It calls `SendAsync(bytes, endpointOfAgv3)` to send, and every received datagram tells it the sender's endpoint, which it looks up in its table. The header's `agvId` must match that table entry; if not, the packet is logged and dropped (a config mistake or a stray packet).
+- **One socket per virtual AGV**: inside the emulator each vehicle has its own socket on its own port. That is what makes each one look exactly like a separate real vehicle.
+- **192.168.10.x**: example private addresses for an AGV network, the same made-up values as in the networking deck.
+- **Config change only**: switching from the left picture to the right one means starting the FMS with a different file. No rebuild.
+
+## Try it (later)
+Run the emulator on a second PC: set its `FmsEndpoint` to the FMS PC's address and list the second PC's address in the FMS config. Now the packets cross a real network, and you also test the Windows firewall rule for UDP 41000.</aside>
+</section>

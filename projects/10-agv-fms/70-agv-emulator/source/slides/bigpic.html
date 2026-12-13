@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">The big picture</p>
+<h2 class="title">Two programs, one shared library, UDP between them</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, System overview</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Three pieces:
+- **FMS.exe** on the left: takes orders, assigns them, plans traffic and sends commands. It has one UDP socket and a list of AGV addresses.
+- **AgvEmu.exe** on the right: one virtual AGV per port, a model of the world, and a layer that can damage the network traffic on purpose.
+- **Agv.Protocol** in the middle (red): a small library both programs use. It defines the messages. It is the only thing the two programs share.
+
+The arrows are UDP datagrams on 127.0.0.1, the "this machine" address, because both programs run on the same PC. Each virtual AGV has its own port, so to the FMS it looks like a separate vehicle.
+
+## Key words on this slide
+- **127.0.0.1 (loopback)**: an address that means "this computer". Packets sent to it never leave the PC; Windows hands them straight to the receiving program. It behaves like a perfect network: no loss, almost no delay. That is why the emulator adds its own loss and delay.
+- **UDP socket**: the operating system object a program uses to send and receive UDP datagrams. In C# it is `UdpClient` or `Socket`. One socket is bound to one port.
+- **Port**: a number from 1 to 65535 that picks which program on a machine gets a packet. The FMS uses 41000; virtual AGVs use 41001, 41002 and so on. Ports above 49151 are avoided on purpose: Windows uses 49152 to 65535 for its own temporary ports, so a fixed port there can clash.
+- **World**: the emulator's model of reality: the map, where each vehicle truly is, how it moves, its battery and its faults. Only the emulator knows the truth; the FMS only knows what the vehicles report.
+- **Network impairment**: a thin layer in the emulator between each virtual AGV and its socket. It can drop, delay or duplicate datagrams. Neither the FMS nor the vehicle logic needs to know it exists.
+- **The only contract**: a contract is the agreement two sides rely on. Here it is the byte layout of each message. If both sides follow it, either side can be replaced, even by a real vehicle.
+
+## Nearest C++ idea
+A shared header file with packed structs that both a client and a server include, and nothing else in common.
+
+## Try it (later, once the code exists)
+Start the emulator with three AGVs, run `netstat -ano -p udp` in a terminal, and you will see ports 41001 to 41003 owned by AgvEmu and 41000 owned by the FMS.</aside>
+</section>

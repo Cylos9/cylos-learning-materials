@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">Faults and network damage</p>
+<h2 class="title">Break things on purpose, scripted or random with a seed</h2>
+<table class="tt" style="margin-top:56px" data-compact="1"><tbody><tr><th>Kind</th><th>Examples</th><th>What the FMS should do</th></tr><tr><td>Vehicle fault</td><td class="s">obstacle stop 10 s; drive fault until reset; e-stop; lost localisation</td><td class="s">keep reservations, hold or replan others, alert</td></tr><tr><td>Packet loss</td><td class="s">drop 5% or 20%, per AGV and direction</td><td class="s">resends and seq handling keep working</td></tr><tr><td>Delay, jitter</td><td class="s">add 50 ms ± 30 ms</td><td class="s">timeouts not too tight; late status dropped</td></tr><tr><td>Duplicate, reorder</td><td class="s">send 2% twice; swap neighbours</td><td class="s">duplicates acked, never executed twice</td></tr><tr><td>Link down</td><td class="s">no traffic for 3 s (Wi-Fi dead spot)</td><td class="s">AGV marked lost, then recovers cleanly</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">The impairment layer wraps each VirtualAgv's socket, so neither the vehicle logic nor the FMS changes to use it.</p>
+<div class="footer"><span>Source: design doc, Simulator internals, Faults and network impairment</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+A test that only runs on a perfect network with perfect vehicles proves little. Real sites have Wi-Fi gaps, people stepping in front of vehicles, and controllers that throw errors. The emulator creates these problems on purpose, so the FMS's handling can be tested and measured long before a real site.
+
+## Key words on this slide
+- **Scripted**: written in a scenario file: "at 120 s, AGV 4 gets an obstacle stop for 10 s". Good for testing one specific situation again and again.
+- **Random with a seed**: "each AGV has a 1% chance per minute of an obstacle stop", using a random generator started from a fixed seed. The same seed makes the same random choices. (Because the run is real time, timing still varies slightly, so it is "as repeatable as real time allows".)
+- **Obstacle stop**: the vehicle's safety scanner sees something in its path and stops until it is clear. Very common on real sites.
+- **Drive fault**: a motor or drive error that needs a reset.
+- **E-stop (emergency stop)**: someone pressed the red button. The vehicle stops hard and needs a person to release it.
+- **Keep reservations**: a stopped vehicle still occupies its nodes. The FMS must not give them away, and should hold or reroute vehicles behind it.
+- **Jitter**: variation in delay. "50 ms ± 30 ms" means each datagram is delayed somewhere between 20 and 80 ms. Jitter is what causes reordering.
+- **Reorder**: datagrams arrive in a different order than they were sent. The seq numbers catch this (slide 10).
+- **Link down**: all traffic to and from one vehicle stops for a while, as when it passes through a Wi-Fi dead spot or switches access points. The FMS should mark it lost after 1 s, keep its reservations, and resume cleanly when status messages return.
+
+## Nearest C++ idea
+A "chaos" wrapper around a socket: `send()` first rolls a random number and maybe drops or delays the packet. Linux has this built in (`tc netem`); on Windows a tool like clumsy does it from outside, but building it into the emulator makes it per vehicle and scriptable.
+
+## Where it lives
+`AgvEmu/Impairment/` (wraps the socket) and `AgvEmu/Faults/` (scenario scripts and random faults), driven by `emu.json` and the control API.</aside>
+</section>

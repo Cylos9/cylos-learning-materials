@@ -1,0 +1,1 @@
+{"title": "Simulated AGVs as a separate program: an AGV emulator that talks UDP like real vehicles", "order": ["cover", "why", "bigpic", "pieces", "protocol", "envelope", "kinds", "messages", "reserve", "seq", "ladder", "timeouts", "config", "configfiles", "structure", "states", "motion", "faults", "time", "run", "bench", "path", "testing", "questions", "sources"]}

@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Agv.Protocol</p>
+<h2 class="title">A small library with the messages and nothing else</h2>
+<div class="cols2" style="margin-top:64px"><div><p class="label">Goes in</p><div class="stack"><div class="item"><h3>One record per message</h3><p class="desc">Plus a <code>MessageType</code> enum and protocol constants: version, ports, periods.</p></div><div class="item"><h3>Encode and TryDecode</h3><p class="desc">Bytes in, message out. Bad input is counted and dropped, never thrown.</p></div><div class="item"><h3>SeqNo helpers</h3><p class="desc">Compare 32-bit sequence numbers correctly across wrap-around.</p></div></div></div><div><p class="label">Stays out</p><div class="stack"><div class="item"><h3>Sockets and threads</h3><p class="desc">Each program does its own networking its own way.</p></div><div class="item"><h3>Maps and vehicle logic</h3><p class="desc">The protocol carries node ids and positions, not map objects.</p></div><div class="item"><h3>Anything one side only needs</h3><p class="desc">If only the FMS needs it, it belongs in the FMS.</p></div></div></div></div>
+<div class="footer"><span>Source: design doc, Agv.Protocol</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The shared library should be boring and small. It describes what a message looks like and how to turn it into bytes and back. That is all. The smaller it is, the less the two programs depend on each other, and the easier it is to check it against a real vehicle's protocol.
+
+## Key words on this slide
+- **record**: a C# type meant for data. `public sealed record MoveCommand(uint OrderId, Node[] Nodes, int ReleasedEnd);` gives you a constructor, read-only properties, value equality and a readable `ToString()` for logs, in one line. Ideal for messages.
+- **enum MessageType**: names for the type byte in the header: `Hello = 1, Status = 2, Move = 10, ...`. Writing the numbers explicitly matters: they are on the wire and must never change.
+- **Protocol constants**: values both sides must agree on, such as the protocol version, the default ports and the default status period. One place, so they cannot drift apart.
+- **Encode**: `byte[] ProtocolCodec.Encode(IMessage m)`. Uses `BinaryPrimitives.WriteUInt32LittleEndian` and friends so the byte order is explicit.
+- **TryDecode**: `bool ProtocolCodec.TryDecode(ReadOnlySpan<byte> data, out IMessage msg, out string error)`. The "Try" pattern returns false instead of throwing. Bad packets will arrive (wrong program, damaged data, old version), and an exception per bad packet would be slow and noisy.
+- **Wrap-around**: a 32-bit counter goes from 4,294,967,295 back to 0. A naive `a > b` comparison then gets it wrong. `SeqNo.IsNewer(a, b)` handles it (slide 10).
+- **Node ids and positions, not map objects**: a `Move` carries a list of node ids with x and y. It does not carry a `GridMap`. Each program loads the map itself.
+
+## Nearest C++ idea
+A header with `#pragma pack(1)` structs plus `serialize()` and `deserialize()` functions, but with explicit byte order instead of copying structs with `memcpy`, which depends on the CPU and compiler.
+
+## Try it (later)
+Write a round-trip test: create each message, encode it, decode it, and check that the result equals the original. Records make "equals" one line: `Assert.Equal(original, decoded)`. (Arrays inside records compare by reference, so compare those element by element.)</aside>
+</section>

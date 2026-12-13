@@ -1,0 +1,26 @@
+<section class="cover">
+<div class="cover-bar"></div>
+<p class="eyebrow">Learning · AGV fleet management</p>
+<h1 class="display">Simulated AGVs as a separate program</h1>
+<p class="lead">An AGV emulator that talks to the FMS over UDP, exactly like real vehicles: the shared protocol, reliable commands over an unreliable network, the simulated world, and how to test with it.</p>
+<div class="spacer"></div>
+<p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+<aside>## What this deck is for
+Real AGVs talk to the FMS over plain UDP. To try the FMS without real vehicles, we want simulated vehicles that talk to it **in exactly the same way**: a second program, the emulator, that sends and receives the same UDP messages a real AGV would. The FMS cannot tell the difference, so we test the real FMS program, with its real network code, timers and error handling.
+
+This deck is the illustrated version of the design doc in this folder, design.md (design.html on the website). The doc has every table and value; this deck explains the ideas with pictures, and the notes explain every keyword in plain words.
+
+## How the deck is organized
+- **Slides 2 to 5**: the idea. Why two programs, the big picture, the three pieces, and the shared library.
+- **Slides 6 to 12**: the protocol. The message header, the three kinds of traffic, the message list, how moves follow the rolling node reservation, sequence numbers, resends and timeouts.
+- **Slides 13 and 14**: addresses and config. Why switching from simulated to real vehicles is only a config change.
+- **Slides 15 to 19**: inside the emulator. Its parts, the vehicle states, the motion model, faults and network problems, and time.
+- **Slides 20 to 23**: using it. How to run both programs, how it fits with the path-planning bench in the repo, and a step-by-step test plan.
+- **Slides 24 and 25**: open questions and sources.
+
+## A word on names
+The repo already uses `AgvSim` for the path-planning bench (the tick-based simulator from milestone 1). To keep them apart, this deck calls the new program **AgvEmu** (AGV emulator). "Emulator" fits: it imitates the real vehicles on the network so closely that the FMS treats it as the real thing. The name is a proposal; slide 24 lists it as an open question.
+
+## How to use the notes
+Each note starts with the idea in plain words, then explains the keywords on the slide (what it is, why it matters, the nearest C++ idea where there is one, and where it lives in AgvEmu or the FMS), and ends with something to try where that makes sense. All addresses, ports and numbers are example starting values, to be tuned after tests.</aside>
+</section>

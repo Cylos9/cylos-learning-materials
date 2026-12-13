@@ -1,0 +1,44 @@
+<section>
+<p class="eyebrow">Config files</p>
+<h2 class="title">The FMS reads addresses; the emulator reads its own world</h2>
+<div class="cols2 code-left"><div><p class="label">FMS: agvs.emu.json</p><pre class="code sm">{
+  &quot;FmsPort&quot;: 41000,
+  &quot;Agvs&quot;: [
+    { &quot;Id&quot;: 1, &quot;Host&quot;: &quot;127.0.0.1&quot;, &quot;Port&quot;: 41001 },
+    { &quot;Id&quot;: 2, &quot;Host&quot;: &quot;127.0.0.1&quot;, &quot;Port&quot;: 41002 },
+    { &quot;Id&quot;: 3, &quot;Host&quot;: &quot;127.0.0.1&quot;, &quot;Port&quot;: 41003 }
+  ]
+}</pre><p class="label" style="margin-top:28px">FMS: agvs.real.json (one line per AGV)</p><pre class="code sm">    { &quot;Id&quot;: 1, &quot;Host&quot;: &quot;192.168.10.101&quot;, &quot;Port&quot;: 41001 },</pre></div><div><p class="label">Emulator: emu.json</p><pre class="code sm">{
+  &quot;FmsEndpoint&quot;: &quot;127.0.0.1:41000&quot;,
+  &quot;Map&quot;: &quot;maps/warehouse-small.map&quot;,
+  &quot;CellSizeM&quot;: 1.0,
+  &quot;Vehicle&quot;: { &quot;MaxSpeed&quot;: 1.2, &quot;Accel&quot;: 0.5,
+               &quot;Decel&quot;: 0.8, &quot;TurnRateDeg&quot;: 90,
+               &quot;LengthM&quot;: 0.9, &quot;WidthM&quot;: 0.6 },
+  &quot;Agvs&quot;: [
+    { &quot;Id&quot;: 1, &quot;Port&quot;: 41001, &quot;StartNode&quot;: &quot;H1&quot; },
+    { &quot;Id&quot;: 2, &quot;Port&quot;: 41002, &quot;StartNode&quot;: &quot;H2&quot; }
+  ],
+  &quot;Seed&quot;: 42
+}</pre></div></div>
+<div class="footer"><span>Source: design doc, Addressing and configuration</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+There are two kinds of config, and they never mix. The FMS's file says **where** the vehicles are on the network. The emulator's file says **what** the simulated vehicles are: how fast, how big, where they start. The FMS never reads the emulator's file, because a real fleet does not have one.
+
+## Key words on this slide
+- **JSON config**: a text file the program reads at start. In .NET, `builder.Configuration` with `AddJsonFile(...)` plus a C# class with the same property names (`AgvsConfig`, `AgvEntry`) turns it into typed objects.
+- **FmsPort**: the port of the FMS's single UDP socket.
+- **Agvs list (FMS)**: id, host and port for each vehicle. In the real file only the host changes per vehicle (`192.168.10.101`, `.102`, ...), and the port is the same for all.
+- **FmsEndpoint (emulator)**: where the virtual vehicles send their `Hello` and `Status`. 127.0.0.1 when both programs share a PC.
+- **Map**: the same text map format as the path-planning bench (`H` parking, `P` pickup, `D` drop, `@` shelf). Each program loads it itself.
+- **CellSizeM**: how many metres one grid cell is. Turns node coordinates into real distances for the motion model.
+- **Vehicle**: motion parameters (slide 17). MaxSpeed in m/s, Accel and Decel in m/s², TurnRateDeg in degrees per second, and the footprint size in metres.
+- **StartNode**: where each virtual vehicle stands when the emulator starts, here its parking spot (`H1`, `H2`).
+- **Seed**: the starting value for the emulator's random generator, used for random faults and packet loss. The same seed gives the same sequence of random choices (slide 18).
+
+## Nearest C++ idea
+Reading an INI or JSON file into a struct at start-up, for example with nlohmann::json.
+
+## Where it lives
+Proposed: `config/agvs.emu.json`, `config/agvs.real.json`, `config/emu.json` in the repo.</aside>
+</section>

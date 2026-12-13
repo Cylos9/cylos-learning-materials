@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">Moves and the rolling reservation</p>
+<h2 class="title">Move releases the first nodes; each Extend releases more</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Message types, Moves and the rolling reservation</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The FMS uses rolling node reservation for collision avoidance: an AGV reserves a few nodes ahead (3 in the baseline), and a node is freed when the AGV reaches the next one. `Move` and `Extend` are how that rule reaches the vehicle.
+
+- **Row 1, after Move**: the FMS sends the whole route, N1 to N10, so the vehicle knows where it is going. But only N2, N3 and N4 are reserved, so the released end is N4 (red line). The vehicle may drive up to N4 and no further.
+- **Row 2, after Extend**: the vehicle has reached N3. The FMS freed N1 and N2 (other vehicles may now use them), reserved N5 and N6, and sent `Extend` with released end N6. The red line moved two nodes forward.
+
+This repeats until the route is done. A 20-node route is one `Move` and about 17 `Extend` messages.
+
+## Key words on this slide
+- **Node**: a point on the map where a vehicle can stop, here a grid cell centre. Routes are lists of nodes.
+- **Released**: the FMS has reserved this node for this vehicle and allows it to enter.
+- **Planned**: part of the route, but not reserved yet. Another vehicle may be on it right now.
+- **Released end**: the last released node. The most important number in the protocol: the vehicle must always be able to stop there (slide 17).
+- **Freed**: the vehicle has left the node, so the FMS gives the reservation back. Following the baseline rule, a node is freed when the vehicle reaches the next node.
+- **Why send the whole route**: the vehicle can plan its speed (it knows a turn is coming) and show its route on a display. Safety still comes only from the released end.
+
+## Nearest idea in the repo
+In the path-planning bench, the rolling reservation will be an `IExecutor` (milestone 2) that approves or holds each step. In the two-process setup, the same decision becomes "when do I send `Extend`, and with which released end?".
+
+## Compare with the industry standard
+VDA 5050 calls released nodes the **base** and planned nodes the **horizon**. An order update extends the base. Same idea, different words.</aside>
+</section>

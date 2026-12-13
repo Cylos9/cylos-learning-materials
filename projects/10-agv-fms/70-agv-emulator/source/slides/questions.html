@@ -1,0 +1,19 @@
+<section>
+<p class="eyebrow">Open questions</p>
+<h2 class="title">Six choices to make before writing code</h2>
+<div class="rows" style="margin-top:56px"><div class="row"><span class="k">Name</span><span class="v">AgvEmu (proposed), or reuse AgvSim and rename the existing bench?</span></div><div class="row"><span class="k">Layout</span><span class="v">Copy a real vehicle protocol you know byte for byte, or keep this invented one?</span></div><div class="row"><span class="k">Encoding</span><span class="v">Binary like typical controllers, or JSON, easier to read and debug?</span></div><div class="row"><span class="k">Status rate</span><span class="v">100 ms is 200 packets per second for 20 AGVs. Closer to real at a slower rate?</span></div><div class="row"><span class="k">Code location</span><span class="v">New projects next to the bench in Cylos9/AGV-FMS, or a separate solution in the same repo?</span></div><div class="row"><span class="k">Viewer</span><span class="v">Console and logs first, or reuse the web GUI to draw the ground truth?</span></div></div>
+<div class="footer"><span>Source: design doc, Open questions</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+These are the decisions the design leaves open. None of them changes the overall shape (two programs, one shared protocol library, UDP), but each changes details of the first milestone.
+
+## Question by question
+- **Name**: two simulators with similar names would be confusing. "AgvEmu" says "pretends to be the vehicles on the network". The alternative is to call the new one AgvSim and rename the bench (for example to `PlanBench`), which touches more existing code.
+- **Layout**: if you know a real vehicle protocol well, copying its message layout makes the emulator a closer stand-in and the FMS code more directly reusable. The invented layout in this deck is a clean starting point when there is no such reference.
+- **Encoding**: binary is compact and matches typical vehicle controllers, but you need a decoder (or a Wireshark plugin) to read it. JSON is readable in any log or capture but bigger and slower to parse. With 200 small messages a second, either is fast enough.
+- **Status rate**: 100 ms is a comfortable value. Some vehicles report more slowly (200 to 500 ms). A slower rate means the FMS reacts later, so tests should use the rate the real vehicles use.
+- **Code location**: next to the bench in the same solution makes sharing the map loader easy. A separate solution keeps the bench untouched and builds stay small.
+- **Viewer**: logs are enough to start. Later, the emulator could stream the true positions to the existing web GUI, so you can watch the fleet move and compare with what the FMS believes.
+
+## What happens next
+After you choose, the first milestone would be: `Agv.Protocol` with tests (step 1 on slide 23), then a minimal emulator with one vehicle and a tiny test client (step 2).</aside>
+</section>

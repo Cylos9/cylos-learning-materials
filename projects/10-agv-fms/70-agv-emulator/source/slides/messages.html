@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">Message list</p>
+<h2 class="title">Eleven message types cover the whole conversation</h2>
+<table class="tt" style="margin-top:32px;font-size:24px" data-compact="1"><tbody><tr><th>Type</th><th>Direction</th><th>Sent when</th><th>Acked</th><th>Main fields</th></tr><tr><td class="m">Hello / Welcome</td><td>AGV, then FMS</td><td class="s">start: every 1 s until welcomed</td><td class="s">by Welcome</td><td class="s">bootIds, model, status period</td></tr><tr><td class="m">Status</td><td>AGV to FMS</td><td class="s">every 100 ms</td><td class="s">no</td><td class="s">pose, nodes, speed, battery, faults</td></tr><tr><td class="m">Ping</td><td>FMS to AGV</td><td class="s">every 500 ms when idle</td><td class="s">no</td><td class="s">none</td></tr><tr class="hl"><td class="m">Move</td><td>FMS to AGV</td><td class="s">new route</td><td>yes</td><td class="s">order id, nodes, released end</td></tr><tr class="hl"><td class="m">Extend</td><td>FMS to AGV</td><td class="s">more nodes reserved</td><td>yes</td><td class="s">order id, new released end</td></tr><tr><td class="m">Action</td><td>FMS to AGV</td><td class="s">at a node</td><td>yes</td><td class="s">load, unload, charge, wait</td></tr><tr><td class="m">Pause, Resume, Cancel</td><td>FMS to AGV</td><td class="s">traffic hold, operator, order dropped</td><td>yes</td><td class="s">reason, order id</td></tr><tr><td class="m">Ack</td><td>both</td><td class="s">on every command or event</td><td class="s">no</td><td class="s">acked seq, result, reason</td></tr><tr><td class="m">Event</td><td>AGV to FMS</td><td class="s">node reached, action done, fault</td><td>yes</td><td class="s">event code, order, node, fault</td></tr></tbody></table>
+<div class="footer"><span>Source: design doc, Message types</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+This is the full vocabulary between the FMS and a vehicle. Read it top to bottom as the life of a connection: the vehicle says hello, the FMS welcomes it, the vehicle reports its status ten times a second, the FMS sends moves and actions, and both sides acknowledge what matters. The two red rows, `Move` and `Extend`, carry the traffic control; the next slide shows how.
+
+## Row by row
+- **Hello / Welcome** (two types, one row): the handshake. When a vehicle (or the emulator) starts, it sends `Hello` every second until the FMS answers `Welcome`. **bootId** is a random number chosen at every start. If the FMS sees a new bootId from AGV 3, it knows AGV 3 restarted and has forgotten its route, so it resyncs: it reads the new status and resends the current route. The FMS sends its own bootId in `Welcome`, so the vehicle can detect an FMS restart the same way.
+- **Status**: the 100 ms snapshot from the previous slide.
+- **Ping**: keeps the vehicle's watchdog fed when nothing else is being sent.
+- **Move**: a new route: the order id, the full list of nodes (id, x, y), and the **released end**, the index of the last node the vehicle may enter now.
+- **Extend**: "you may now go further": the same order id and a larger released end.
+- **Action**: do something at a node: load, unload, charge or wait.
+- **Pause / Resume**: hold the vehicle where it is (for traffic or an operator), then let it go on.
+- **Cancel**: drop the order; stop immediately or at the next node. (Pause, Resume and Cancel share a row on the slide to save space; they are three separate types.)
+- **Ack**: the acknowledgement, used in both directions.
+- **Event**: something happened on the vehicle that must not be missed.
+
+## Other key words
+- **Firmware**: the software inside the vehicle's controller. Reporting its version helps when two vehicles behave differently.
+- **Resync**: bring both sides back to the same picture after one restarted.
+
+## Compare with the industry standard
+VDA 5050, the open German standard for AGV-to-fleet-manager communication, has a similar set: `order` (like Move plus Extend), `instantActions` (like Pause, Cancel), `state` (like Status), `connection` and `visualization`. It runs over MQTT with JSON instead of UDP, but the ideas carry over well.</aside>
+</section>

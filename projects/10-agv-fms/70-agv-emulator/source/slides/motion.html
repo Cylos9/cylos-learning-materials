@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Motion model</p>
+<h2 class="title">Speed plan: always able to stop at the released end</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Simulator internals, Motion model</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The vehicle's speed along its route follows a trapezoid: speed up, cruise, slow down. The rule that makes the whole system safe is on the right: the vehicle always plans its braking so it stops at, or before, the **released end** (red). If an `Extend` arrives before it must start braking, it simply keeps cruising (dashed line). If the `Extend` is late, it brakes and waits. A late `Extend` costs time, never safety.
+
+## Key words on this slide
+- **Speed profile**: speed plotted against distance travelled. Horizontal axis: nodes N1 to N7 along the route. Vertical axis: speed, up to the maximum.
+- **Accelerate**: speed increases at the `Accel` rate (for example 0.5 m/s²) until it reaches `MaxSpeed` (for example 1.2 m/s).
+- **Cruise**: constant maximum speed.
+- **Brake**: speed decreases at the `Decel` rate (for example 0.8 m/s²) so that it reaches zero exactly at the released end.
+- **Braking distance**: how far the vehicle travels while stopping: speed² / (2 × Decel). At 1.2 m/s and 0.8 m/s², that is 0.9 m, less than one 1 m cell. The vehicle must start braking at least that far before the released end.
+- **Braking point**: the place where braking must start. It moves forward every time the released end moves forward.
+- **Rotate in place**: at a node where the route turns, the vehicle stops, turns at `TurnRateDeg` (for example 90 degrees per second), then accelerates again. So a turn costs a stop plus about a second for 90 degrees.
+
+## Why this matters for the FMS
+How far ahead the FMS reserves (3 nodes in the baseline) decides whether vehicles can keep cruising. If the reservation horizon is shorter than the braking distance plus the time for one `Extend` round trip, vehicles will brake and wait at every node. The emulator makes this visible: watch the time spent in the Waiting state.
+
+## Nearest C++ idea
+A motion controller's trajectory generator, run each physics step: compute the distance to the released end, compare with the braking distance at the current speed, then accelerate, hold or brake.</aside>
+</section>

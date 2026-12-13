@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Three kinds of traffic</p>
+<h2 class="title">Status, commands and events need different delivery rules</h2>
+<div class="cols3"><div class="item"><h3>Status</h3><p class="desc">AGV to FMS every 100 ms: pose, speed, battery, faults. Losing one is fine: the next is 100 ms away.</p><p class="kw">no ack · newest wins</p></div><div class="item"><h3>Commands</h3><p class="desc">FMS to AGV: Move, Extend, Action, Pause, Cancel. Must take effect exactly once.</p><p class="kw">ack · resend · no double execution</p></div><div class="item"><h3>Events</h3><p class="desc">AGV to FMS: node reached, action done, fault raised. Must not be missed.</p><p class="kw">ack · resend</p></div></div>
+<div class="spacer"></div>
+<p class="callout">Status doubles as the AGV's heartbeat. In the other direction, Ping keeps the AGV's watchdog fed when the FMS has nothing to say.</p>
+<div class="footer"><span>Source: design doc, Message types</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Not every message is equally important. Treating them all the same is either wasteful (acknowledging 200 status messages a second) or dangerous (not acknowledging a command). So we sort messages into three kinds and give each kind the cheapest rule that is still safe.
+
+## Key words on this slide
+- **Status**: a snapshot of the vehicle: position (x, y, heading), last node, speed, mode, battery, load, current order, active faults. It is sent periodically. If one is lost, the next one, 100 ms later, contains newer information anyway. Resending an old status would be pointless.
+- **Newest wins**: the FMS keeps only the status with the highest sequence number for each AGV. A status that arrives late (after a newer one) is dropped.
+- **Commands**: instructions from the FMS. A lost `Move` means the vehicle does nothing; a duplicated `Move` must not make it do the move twice. So every command is acknowledged and resent until it is.
+- **Exactly once (in effect)**: on a network you can never guarantee a packet arrives exactly once. What you can do is resend until acknowledged (at least once) and make the receiver ignore repeats. Together that gives "takes effect exactly once".
+- **Events**: things that happened on the vehicle that the FMS must know about: "reached node N12", "unload finished", "drive fault". A status would eventually show some of these, but a short event (a fault that cleared itself) could be missed between two status messages. So events are acknowledged and resent, like commands, but in the other direction.
+- **Ack (acknowledgement)**: a small reply that says "I received message with seq 41" plus a result: accepted, rejected (with a reason) or duplicate.
+- **Heartbeat**: a regular message whose main job is to say "I am still alive". The 100 ms status already does this, so the AGV needs no separate heartbeat.
+- **Watchdog**: a timer on the vehicle that is reset by every message from the FMS. If it runs out (2 seconds of silence), the vehicle stops safely. **Ping** is an empty FMS message that resets it when the FMS has nothing else to send.
+
+## Nearest C++ idea
+The same split exists in many systems: telemetry over "fire and forget" UDP, and control commands with acknowledgements. Game networking uses exactly this pattern: positions every frame without acks, important events with acks.</aside>
+</section>

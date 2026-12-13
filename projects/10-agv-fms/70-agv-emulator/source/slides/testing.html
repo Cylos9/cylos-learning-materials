@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Test workflow</p>
+<h2 class="title">Build confidence in layers, from bytes to a fleet on a bad network</h2>
+<div class="grid3x2"><div class="item"><span class="num">1</span><h3>Protocol tests</h3><p class="desc">Round trips, bad packets rejected, seq wrap, duplicate window.</p></div><div class="item"><span class="num">2</span><h3>One AGV, clean</h3><p class="desc">Send a Move, watch Status and Events. It stops at the released end.</p></div><div class="item"><span class="num">3</span><h3>One AGV, bad network</h3><p class="desc">20% loss, 100 ms delay. Route completes, nothing runs twice.</p></div><div class="item"><span class="num">4</span><h3>Fleet, clean</h3><p class="desc">10 to 20 AGVs, steady orders. Throughput, waiting time, 0 collisions.</p></div><div class="item"><span class="num">5</span><h3>Fault matrix</h3><p class="desc">Loss 0, 5, 20% × delay 0, 50, 200 ms, plus scripted faults.</p></div><div class="item"><span class="num">6</span><h3>Soak</h3><p class="desc">8 hours or more: memory leaks, counter wrap, slow drift.</p></div></div>
+<div class="footer"><span>Source: design doc, Test and experiment workflow</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Do not start with 20 vehicles on a lossy network. Start with the bytes, then one vehicle, then one vehicle on a bad network, and only then the whole fleet. Each step should pass before the next one starts, because a failure in a big test is hard to trace back to its cause.
+
+## Step by step
+- **1. Protocol tests**: plain unit tests on `Agv.Protocol`, no sockets. Every message survives encode then decode unchanged. Bad magic, wrong version and a wrong length are rejected without exceptions. `SeqNo.IsNewer` is correct around the wrap from 4,294,967,295 to 0. The duplicate window recognises repeats.
+- **2. One AGV, clean network**: start the emulator with one vehicle, send a `Move` by hand (a tiny test client or an FMS debug command) and watch the `Status` and `Event` messages come back. Then the key safety test: send no `Extend` and check that the vehicle stops at the released end.
+- **3. One AGV, bad network**: turn on 20% loss and 100 ms delay. The route must still complete, no command may execute twice, and the logs should show resends.
+- **4. Fleet, clean network**: 10 to 20 vehicles and a steady stream of orders from a fake WMS (a small script posting orders to the FMS over HTTPS). Measure **throughput** (orders per hour), **waiting time** at released ends, and **collisions** from the referee, which must be 0.
+- **5. Fault matrix**: repeat step 4 over a grid of conditions, for example loss 0, 5 and 20% combined with delay 0, 50 and 200 ms (9 combinations), plus scripted vehicle faults. Record how throughput drops and whether any deadlock or collision appears.
+- **6. Soak test**: leave it running for 8 hours or more. Finds problems that only appear over time: memory that is never freed, counters that wrap, logs that fill the disk.
+
+## Recording a run
+Save each run as a folder: the three config files, the seed, the git commit of both programs, the FMS log (what it believed and decided), the emulator's ground-truth log (true positions at 10 Hz, collisions, injected faults), and a summary (throughput, mean and worst order time, resends, comm-loss events, collisions). Repeat each condition 3 to 5 times and compare averages and spread.
+
+## Other key words
+- **Deadlock**: vehicles waiting for each other in a circle, so none can move. A traffic-control bug the fleet test should reveal.
+- **Throughput**: the main metric chosen for this project, for a continuous order stream.</aside>
+</section>

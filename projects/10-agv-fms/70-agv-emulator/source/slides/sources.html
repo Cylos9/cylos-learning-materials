@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Sources</p>
+<h2 class="title">Where to read more</h2>
+<div class="links">
+<a href="design.html" target="_blank">AGV emulator: design doc <span class="s">· our doc</span></a>
+<a href="https://github.com/VDA5050/VDA5050" target="_blank">VDA 5050 interface specification (order, state, instantActions) <span class="s">· GitHub, VDA</span></a>
+<a href="https://www.vda.de/en/press/press-releases/2026/260421_PM_VDA_5050_EN" target="_blank">Version 3.0 of VDA 5050 released (April 2026) <span class="s">· VDA</span></a>
+<a href="https://www.rfc-editor.org/rfc/rfc768" target="_blank">RFC 768, User Datagram Protocol <span class="s">· IETF</span></a>
+<a href="https://learn.microsoft.com/dotnet/api/system.timeprovider" target="_blank">TimeProvider class <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/dotnet/api/system.buffers.binary.binaryprimitives" target="_blank">BinaryPrimitives class (explicit byte order) <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/dotnet/api/system.net.sockets.udpclient" target="_blank">UdpClient class <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/troubleshoot/windows-server/networking/default-dynamic-port-range-tcpip-chang" target="_blank">The default dynamic port range for TCP/IP (49152 to 65535) <span class="s">· Microsoft Learn</span></a>
+<a href="https://www.wireshark.org/docs/wsug_html_chunked/" target="_blank">Wireshark User's Guide <span class="s">· wireshark.org</span></a>
+<a href="https://github.com/Cylos9/AGV-FMS" target="_blank">Cylos9/AGV-FMS, the path-planning bench (README) <span class="s">· GitHub</span></a>
+</div>
+<div class="footer"><span>Source: VDA; IETF; Microsoft Learn; wireshark.org; Cylos9/AGV-FMS</span><span>1 / 25</span></div>
+<aside>## How to use these
+- The design doc has every table and value from this deck in one place, plus the config files and the open questions.
+- VDA 5050 is the open industry standard for AGV-to-fleet-manager communication. It uses MQTT and JSON, not UDP, but reading its `order` and `state` messages is a good check on our message list. Version 3.0 (April 2026) adds zones for free navigation and path sharing.
+- RFC 768 is the three-page definition of UDP. It shows how little UDP promises: no delivery guarantee, no order, no duplicate protection. Everything on slides 7 to 12 exists to fill that gap.
+- The Microsoft Learn pages cover the .NET pieces: `TimeProvider` for testable and scalable time, `BinaryPrimitives` for explicit little-endian encoding, `UdpClient` for the sockets.
+- The dynamic port range article explains why our fixed ports sit below 49152.
+- The Wireshark guide explains capture on the loopback adapter and display filters.
+- The AGV-FMS repo is private; the link works for you.</aside>
+</section>

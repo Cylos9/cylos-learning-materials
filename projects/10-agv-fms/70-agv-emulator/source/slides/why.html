@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">The goal</p>
+<h2 class="title">Test the real FMS against vehicles that only exist in software</h2>
+<div class="cols3"><div class="item"><h3>Same code path</h3><p class="desc">The FMS uses its real UDP code, timers and resend logic. From sim to real is a config change only.</p><p class="kw">no special sim mode in the FMS</p></div><div class="item"><h3>Designed on its own</h3><p class="desc">The two programs share only the protocol library. Either can be rewritten, restarted or moved to another PC.</p><p class="kw">separate process · separate repo folder</p></div><div class="item"><h3>Bad days on demand</h3><p class="desc">The emulator can lose, delay or duplicate packets and break vehicles, so error handling gets tested without hardware.</p><p class="kw">faults · packet loss · link down</p></div></div>
+<div class="spacer"></div>
+<p class="callout">Industry name for the pattern: a virtual commissioning or emulation setup. The software under test cannot tell the emulator from the plant.</p>
+<div class="footer"><span>Source: design doc, Purpose and goals</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+You could simulate AGVs inside the FMS program: add a class that pretends to be a vehicle and call it directly. That is quick, but then you are not testing the FMS as it really runs. The network code, the threads that receive packets, the timeouts and the retries would all be skipped, and those are exactly the parts that fail on a real site.
+
+So we split the world into two programs. The FMS stays exactly as it will be in production. A second program, the emulator, plays the vehicles. They talk over UDP with the same bytes a real AGV sends. The FMS believes it is talking to real vehicles.
+
+## Key words on this slide
+- **Same code path**: the FMS runs the same code whether the vehicles are real or emulated. There is no `if (simulation)` anywhere in the FMS. The only thing that changes is the list of AGV addresses in a config file (slide 13).
+- **Process**: a running program with its own memory. Two processes cannot call each other's functions or share objects; they can only exchange messages, here UDP datagrams. That forced separation is what keeps the FMS honest.
+- **Designed on its own**: because the only shared thing is the message format, you can work on the emulator (better motion, more faults) without touching the FMS, and the other way round.
+- **Packet loss, delay, duplicates**: what UDP does on a real Wi-Fi network. UDP gives no guarantee that a datagram arrives, arrives once, or arrives in order. The emulator can create these problems on purpose (slide 18).
+- **Link down**: no traffic at all for a few seconds, for example when an AGV drives through a Wi-Fi dead spot or switches access points.
+- **Virtual commissioning / emulation**: the industry name for testing control software against a software model of the machines before the real machines exist. PLC programmers do the same with a simulated plant.
+
+## Nearest C++ idea
+Like testing a network server with a separate client program instead of calling the server's handler functions from a unit test. Unit tests are still useful (slide 23, step 1), but only a separate process tests the sockets, threads and timing.
+
+## Where it lives
+FMS: `src/Fms`. Emulator: `src/AgvEmu`. Shared: `src/Agv.Protocol`. These are proposed folders; nothing is in the repo yet.</aside>
+</section>

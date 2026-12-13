@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Fit with the path-planning bench</p>
+<h2 class="title">Two simulators, two questions; both stay</h2>
+<table class="tt" style="margin-top:44px;font-size:25px" data-compact="1"><tbody><tr><th></th><th>Path-planning bench (AgvSim, in the repo)</th><th>AGV emulator (AgvEmu, this design)</th></tr><tr><td>Question</td><td class="s">which algorithm gives more throughput</td><td class="s">does the whole FMS work on a real network</td></tr><tr><td>Processes</td><td class="s">one</td><td class="s">two, over UDP</td></tr><tr><td>Time</td><td class="s">discrete ticks, 1 cell per tick</td><td class="s">real time, continuous motion</td></tr><tr><td>Vehicle</td><td class="s">1-cell AGV, no acceleration</td><td class="s">differential drive, acceleration, footprint</td></tr><tr><td>Repeatable</td><td class="s">exactly</td><td class="s">roughly</td></tr><tr><td>Speed</td><td class="s">thousands of ticks per second</td><td class="s">1x real time, later up to about 10x</td></tr><tr><td>Faults, network</td><td class="s">none yet</td><td class="s">vehicle faults, loss, delay, link down</td></tr><tr><td>Referee</td><td class="s">CollisionChecker in the engine</td><td class="s">footprint overlap in the emulator</td></tr></tbody></table>
+<div class="footer"><span>Source: design doc, Fit with the existing path-planning simulator; repo Cylos9/AGV-FMS</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The repo already has a simulator: the path-planning bench from milestone 1 (`AgvSim.Core`, `AgvSim.Algorithms`, the web GUI). It is not replaced. The two simulators answer different questions:
+- The **bench** asks: which traffic algorithm is better? It is fast and exact, so you can run thousands of comparisons.
+- The **emulator** asks: does the whole FMS program behave correctly with vehicles on a network? It is slow (real time) but realistic.
+
+Nothing in the repo needs to change for this design.
+
+## Row by row
+- **Processes**: the bench runs engine and algorithms in one program; the emulator setup is two programs.
+- **Time**: the bench moves in discrete ticks: each tick, a vehicle moves one cell or waits. The emulator moves continuously in real time.
+- **Vehicle**: the bench's vehicle fills one cell and changes speed instantly. The emulator's vehicle accelerates, brakes, rotates in place and has a footprint.
+- **Repeatable**: the bench gives exactly the same result for the same seed and settings (its tests check this). The emulator cannot, because of real-time scheduling.
+- **Speed**: the bench runs as fast as the CPU allows. The emulator runs at real speed.
+- **Faults, network**: the bench has none yet (random delays are planned for milestone 3). Faults and network damage are the emulator's main purpose.
+- **Referee**: both have one. The bench's `CollisionChecker` counts conflicts on cells; the emulator checks overlapping footprints.
+
+## What carries over
+- **Map format**: the emulator loads the same `maps/*.map` files.
+- **The algorithms**: the plug-in slots (`IPathPlanner`, `ITrafficPlanner`, `IExecutor`) move into the FMS. A planner's `Route` of cells becomes the node list in a `Move`. The rolling reservation executor becomes the code that decides when to send `Extend`.
+- **The referee idea**: algorithms only propose; something else judges. In the two-process setup, the emulator judges the FMS.</aside>
+</section>

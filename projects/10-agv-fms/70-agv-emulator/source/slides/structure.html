@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Inside the emulator</p>
+<h2 class="title">Vehicles, world, physics loop and a referee</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Simulator internals, Structure</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The emulator imitates two things: the vehicles' controllers (left half) and the physical world they move in (right half). Each **VirtualAgv** behaves like a real controller: it has its own socket, receives commands, runs a state machine and reports its status. It knows only about itself. The **World** knows everything: the map and where every vehicle really is.
+
+## Box by box
+- **Impairment**: wraps every vehicle's socket. Before a datagram is sent or after it is received, this layer can drop it, hold it back (delay), send it twice or block everything for a while (link down). Slide 18.
+- **VirtualAgv 1 to n**: one object per vehicle. Its own UDP socket on its own port, a command handler (with the duplicate window from slide 10), the state machine (next slide), the motion model (slide 17), battery and load.
+- **World** (grey): loads the map, turns grid cells into nodes, and holds every vehicle's true position and footprint.
+- **Physics loop**: one loop that runs every 20 ms (50 times a second) and moves every vehicle a small step according to its motion model. One loop for all vehicles keeps them in step with each other. Each vehicle sends its status on its own 100 ms timer.
+- **Referee** (red): after each physics step, it checks whether any two footprints overlap. An overlap is a collision: logged with time, vehicles and positions. The FMS never hears about it. It is for judging the FMS afterwards, like the `CollisionChecker` in the path-planning bench.
+- **Control API**: a small local web API (for example on port 5090) for the person running the test: inject a fault, change the packet loss, pause the world, read the true positions. It is separate from the vehicle protocol on purpose: real vehicles have no such door, so the FMS must not use it.
+
+## Other key words
+- **Footprint**: the rectangle a vehicle covers on the floor, larger when it carries a load that overhangs.
+- **Fixed time step**: moving the physics forward by the same 20 ms each time, measured with a monotonic clock, so motion does not depend on how busy the PC is.
+
+## Nearest C++ idea
+A game loop: a fixed-step `update()` for all entities, with networking on separate threads that pass messages in through thread-safe queues.</aside>
+</section>

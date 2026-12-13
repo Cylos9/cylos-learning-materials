@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Sequence numbers</p>
+<h2 class="title">One counter per sender lets each side spot repeats and late packets</h2>
+<div class="rows" style="margin-top:56px"><div class="row"><span class="k">Counter</span><span class="v">Each sender keeps its own 32-bit counter per AGV, starting at a random value, +1 for every message.</span></div><div class="row"><span class="k">Resend</span><span class="v">A resend reuses the same seq. That is how the receiver recognises a duplicate.</span></div><div class="row"><span class="k">Compare</span><span class="v">a is newer than b when (int)(a - b) &gt; 0. Works across the wrap from 4,294,967,295 to 0.</span></div><div class="row"><span class="k">Status</span><span class="v">The FMS keeps the highest seq per AGV and drops any older status that arrives late.</span></div><div class="row"><span class="k">Commands</span><span class="v">The AGV remembers the last 64 command seqs. A repeat gets the same Ack again and is not executed.</span></div><div class="row"><span class="k">Restart</span><span class="v">A new bootId in Hello resets seq tracking for that AGV, and the FMS resyncs the route.</span></div></div>
+<div class="footer"><span>Source: design doc, Sequence numbers, retries and timeouts</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+UDP can lose, duplicate and reorder datagrams. A sequence number is a counter stamped on every message so the receiver can tell "is this new, old, or something I already have?". That one number solves three problems:
+- a **late** status (older than one already received) is dropped;
+- a **duplicate** command is acknowledged again but not executed again;
+- a **missing** acknowledgement makes the sender resend with the same number.
+
+## Row by row
+- **Counter**: each side counts its own messages, separately for each AGV. Starting at a random value (not 0) makes it unlikely that messages from before a restart are mistaken for new ones.
+- **Resend**: the most important rule. A resent command carries the **same** seq as the original. If it got a new number, the vehicle could not know it was the same command and might execute it twice.
+- **Compare**: computing `a - b` in 32-bit unsigned arithmetic and reading the result as a signed int gives the right answer as long as the two numbers are less than about 2 billion apart, which they always are. This is the same trick TCP uses. `SeqNo.IsNewer(a, b)` in `Agv.Protocol` does it once, for both sides, so nobody writes `a > b` by mistake.
+- **Status**: "newest wins" from slide 7.
+- **Commands**: the vehicle keeps a small window of recent command seqs (64 is plenty at a few commands per second). For a repeat it sends the same Ack with result **duplicate**. Being safe to repeat is called **idempotent**.
+- **Restart**: after a restart, the counter starts at a new random value and the old window is gone. The new **bootId** tells the other side to throw away its old tracking for that vehicle.
+
+## Nearest C++ idea
+`uint32_t a, b; bool newer = (int32_t)(a - b) > 0;` — exactly the same in C# with `unchecked((int)(a - b)) > 0`.
+
+## Where it lives
+`Agv.Protocol/SeqNo.cs` (comparison), the FMS's per-AGV connection object (status filter, pending commands), and each `VirtualAgv`'s command handler (duplicate window).</aside>
+</section>

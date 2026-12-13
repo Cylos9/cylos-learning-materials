@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Timeouts</p>
+<h2 class="title">Starting values for every timer, to be tuned after tests</h2>
+<table class="tt" style="margin-top:64px" data-compact="1"><tbody><tr><th>What</th><th>Value</th><th>What happens</th></tr><tr><td>Status period</td><td class="m">100 ms</td><td class="s">AGV sends Status</td></tr><tr><td>Command resend</td><td class="m">200 ms, 5 tries</td><td class="s">FMS resends the same seq; then the command fails, AGV degraded</td></tr><tr><td>Event resend</td><td class="m">200 ms, 5 tries</td><td class="s">AGV resends until the FMS acks</td></tr><tr class="hl"><td>FMS: AGV lost</td><td class="m">1 s silence</td><td class="s">AGV shown as lost; its reserved nodes stay reserved</td></tr><tr><td>AGV: FMS watchdog</td><td class="m">2 s silence</td><td class="s">AGV makes a controlled stop and waits</td></tr><tr><td>Ping period</td><td class="m">500 ms idle</td><td class="s">FMS keeps the AGV watchdog fed</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">All timers use a monotonic clock (Stopwatch or TimeProvider), never DateTime.Now, which jumps when the PC clock is adjusted.</p>
+<div class="footer"><span>Source: design doc, Timeouts</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Every reliable protocol is a set of timers. These are the six that matter here. The values are a reasonable start; the experiments on slide 23 will show whether they are too tight or too loose.
+
+## Row by row
+- **Status period, 100 ms**: ten updates per second per vehicle. For 20 vehicles that is 200 small datagrams per second, very little for a network.
+- **Command resend, 200 ms, 5 tries**: slide 11. After about one second of failed tries, the FMS stops and treats it as a problem.
+- **Event resend**: the same rule in the other direction.
+- **FMS: AGV lost after 1 s (red)**: one second without any message from a vehicle (10 missed status messages) means something is wrong. The important rule: the FMS **keeps that vehicle's reserved nodes reserved**. It does not know where the vehicle is, so it must not give those nodes to anyone else. Releasing them could send another vehicle into it.
+- **AGV: FMS watchdog after 2 s**: the vehicle's side of the same idea. If it hears nothing from the FMS for 2 seconds, it stops in a controlled way and waits. It would not drive past its released end anyway (slide 17), so this is a second safety layer.
+- **Ping period, 500 ms**: so the watchdog never fires just because the FMS had nothing to say. Four pings fit in one watchdog period, so one or two lost pings do no harm.
+
+## Other key words
+- **Monotonic clock**: a clock that only moves forward at a steady rate, from some arbitrary start. `Stopwatch` in .NET is one. Ideal for measuring "how long since".
+- **DateTime.Now**: the wall clock. It can jump forwards or backwards when Windows syncs the time or daylight saving changes. A timeout measured with it can fire far too early or never.
+- **TimeProvider**: a .NET class (since .NET 8) that wraps "what time is it" and "start a timer". Code that uses it can be given a fake or a sped-up clock in tests (slide 19).
+
+## Nearest C++ idea
+`std::chrono::steady_clock` (monotonic) versus `std::chrono::system_clock` (wall time). Same lesson.</aside>
+</section>

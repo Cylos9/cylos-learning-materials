@@ -1,0 +1,20 @@
+<section>
+<p class="eyebrow">From idea to vehicles</p>
+<h2 class="title">A new algorithm goes through three stages</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Fit with the existing path-planning simulator</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The two simulators line up into a path from a new idea to real vehicles:
+- 1. **Bench**: try the algorithm in the tick-based bench. It is fast and exact, so you can compare it against the baseline over many runs and see the metrics.
+- 2. **FMS + emulator** (red): move the winner into the FMS and run it against the emulator. Now it meets real time, real messages, acceleration, faults and packet loss. Many surprises appear here: an algorithm that was perfect in ticks may send too many `Extend` messages or react badly to a late status.
+- 3. **FMS + real AGVs**: run the very same FMS build against real vehicles. Only the config file changes, so what you tested is what you run.
+
+## Key words on this slide
+- **Port it**: move the algorithm's code from the bench's plug-in into the FMS. If the plug-in interfaces are kept the same in both, this is mostly a copy; designing that shared interface is future work.
+- **Swap config**: start the FMS with `agvs.real.json` instead of `agvs.emu.json`.
+- **Same build**: the exact same compiled program, not a "release version" that differs from what was tested.
+- **Final checks**: things only real vehicles show: real Wi-Fi, real sensors, real people. The emulator reduces these surprises; it cannot remove them.
+
+## Nearest C++ idea
+Unit tests, then integration tests against a simulator, then hardware-in-the-loop on the real device: the usual path for embedded and control software.</aside>
+</section>

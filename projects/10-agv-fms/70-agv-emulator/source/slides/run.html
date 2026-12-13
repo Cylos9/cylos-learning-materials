@@ -1,0 +1,41 @@
+<section>
+<p class="eyebrow">Running both</p>
+<h2 class="title">Two terminals, any start order</h2>
+<div class="cols2 code-left"><div><p class="label">Proposed layout</p><pre class="code sm">src/Agv.Protocol/          messages, codec, SeqNo
+src/Fms/                   FMS host
+src/AgvEmu/                emulator
+tests/Agv.Protocol.Tests/  round trips, seq wrap
+config/agvs.emu.json       FMS: emulated fleet
+config/agvs.real.json      FMS: real fleet
+config/emu.json            emulator: vehicles, map</pre></div><div><p class="label">Commands, from the repo root</p><pre class="code sm"># terminal 1: the emulator
+dotnet run --project src/AgvEmu -- \
+    --config config/emu.json
+
+# terminal 2: the FMS, emulated fleet
+dotnet run --project src/Fms -- \
+    --agvs config/agvs.emu.json
+
+# real fleet: only terminal 2 changes
+dotnet run --project src/Fms -- \
+    --agvs config/agvs.real.json</pre></div></div>
+<div class="spacer"></div>
+<p class="callout">Watch the wire with Wireshark on the loopback adapter, filter udp.port &gt;= 41000 &amp;&amp; udp.port &lt;= 41020.</p>
+<div class="footer"><span>Source: design doc, Running both processes</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Each program is started on its own, in its own terminal. It does not matter which starts first. The FMS lists every vehicle as "not connected" until that vehicle's first `Hello` arrives. The emulator's vehicles keep sending `Hello` every second until the FMS answers. Either program can be stopped and restarted at any time, and the `bootId` in the handshake lets the other side resync.
+
+## Key words on this slide
+- **dotnet run --project**: builds a project if needed and runs it. Everything after `--` is passed to the program as its own arguments (`args` in `Main`).
+- **--config / --agvs**: our own command-line options that name the config file. Keeping the file name on the command line, not hard-coded, is what makes "sim or real" a choice at start-up.
+- **The backslash (\)**: continues a long command on the next line in bash. In Windows PowerShell use a backtick (`) instead, or write the command on one line.
+- **tests/Agv.Protocol.Tests**: an xUnit test project, like `tests/AgvSim.Tests` in the repo today.
+- **Wireshark**: a free tool that shows every packet on a network card, decoded layer by layer. On Windows it captures traffic to 127.0.0.1 through the **Npcap loopback adapter**, which its installer can add. Installing it is a download, so it needs your go-ahead first.
+- **Display filter**: `udp.port >= 41000 && udp.port <= 41020` shows only our protocol's traffic. A small Lua plugin (a "dissector") could decode our 16-byte header into named fields; optional.
+- **Logs**: both programs log every message sent and received at debug level: time, AGV, type, seq. Often quicker than Wireshark.
+
+## Nearest C++ idea
+Running a server and a client in two terminals, each with its own command-line arguments. Same thing.
+
+## Where it lives
+Nothing is in the repo yet; this is the proposed layout. It can sit next to the existing `AgvSim.*` projects in the same solution or in a separate one (slide 24).</aside>
+</section>

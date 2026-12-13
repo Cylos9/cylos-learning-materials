@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Resends</p>
+<h2 class="title">Lost packets are fixed by resending the same seq</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: design doc, Sequence numbers, retries and timeouts</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Read the picture top to bottom; time runs downwards. Two things go wrong, and the same simple rule fixes both.
+- 1. The FMS sends `Move` with seq 41. The datagram is lost (red cross). The vehicle never sees it.
+- 2. After 200 ms with no `Ack`, the FMS resends the **same** message with the **same** seq 41. This time it arrives. The vehicle has never seen seq 41, so it executes the move and sends `Ack 41, accepted`.
+- 3. That ack is lost. The FMS cannot tell this case from case 1: it only knows it got no ack.
+- 4. After another 200 ms the FMS resends seq 41 again. The vehicle recognises 41 from its duplicate window. It does **not** start the move again; it just sends the ack again, with result `duplicate`.
+- 5. The ack arrives (red). The FMS stops resending. The move was executed exactly once.
+
+## Key words on this slide
+- **Lifeline**: the dashed vertical line under each participant in a sequence diagram. Arrows between lifelines are messages; lower means later.
+- **Timeout**: how long the sender waits for an ack before resending. 200 ms is a starting value: much longer than the normal round trip (a few ms on a good network) but short enough that a lost command costs little time.
+- **Resend limit**: after 5 tries with no ack, the FMS gives up on that command, marks the vehicle as degraded and alerts. Resending forever would hide a broken link.
+- **Duplicate**: the result code that says "I already had this". The FMS treats it like accepted.
+
+## Why this matters
+Without the duplicate check, step 4 would make the vehicle start the same route twice, or perform an unload twice. Without resends, step 1 would leave the vehicle standing still while the FMS believes it is moving. Both are real bugs that a perfect loopback network never shows, which is why the emulator can drop packets on purpose.
+
+## Nearest C++ idea
+A "stop-and-wait" reliable channel, the textbook building block under TCP. Here it is per command, and several commands to different AGVs can be in flight at once.</aside>
+</section>
