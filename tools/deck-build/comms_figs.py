@@ -25,7 +25,7 @@ def stack_seq(slug, title, desc, layers, heads, msgs, h=None):
     hw = 300 if k == 2 else 248
     for (nm, sb), cx in zip(heads, xs):
         d.node(cx - hw // 2, 0, hw, 90, nm, sb, align="center")
-        d.line([(cx, 90), (cx, h - 6)], color=RULE, sw=3)
+        d.line([(cx, 90), (cx, h - 6)], color="#9A9A98", sw=3)
     step = (h - 150) / max(len(msgs), 1)
     for j, (a, b, lab, st) in enumerate(msgs):
         y = int(140 + j * step)
@@ -283,7 +283,7 @@ for i, (lab, heads, msgs) in enumerate([
     xs = [x + 120, x + 392]
     for nm, cx in zip(heads, xs):
         d.node(cx - 70, 56, 140, 64, nm, align="center")
-        d.line([(cx, 120), (cx, 420)], color=RULE, sw=3)
+        d.line([(cx, 120), (cx, 420)], color="#9A9A98", sw=3)
     for j, (a, b, t, st) in enumerate(msgs):
         y = 180 + j * 64
         xa, xb = xs[a], xs[b]
