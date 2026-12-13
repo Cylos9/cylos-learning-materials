@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">01 UDP to AGVs · how it talks</p>
+<p class="eyebrow">05 UDP to AGVs · how it talks</p>
 <h2 class="title">No connection, no framing work, and no safety net</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None. The first packet already carries a command.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Both sides send when they like: commands out, a status stream back.</div></div><div class="row"><div class="k">Framing</div><div class="v">Free: one datagram is one message, delivered whole or not at all.</div></div><div class="row"><div class="k">Reliability</div><div class="v">None from UDP. Our code adds sequence numbers, acks, resends and a heartbeat.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">UDP 5000 on both sides in our examples. Nobody opens; the FMS knows each AGV's IP.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: one socket for 20 AGVs (slide 13), TCP vs UDP (slide 14), Wi-Fi gaps (slide 20).</p>
-<div class="footer"><span>Source: RFC 768 (UDP); networking basics, slides 13, 14, 20</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: RFC 768 (UDP); networking basics, slides 13, 14, 20</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 UDP is the protocol that does the least. That makes it fast and simple on the wire, and it moves all the responsibility for reliability into our code.
 
@@ -19,5 +19,5 @@ UDP is the protocol that does the least. That makes it fast and simple on the wi
 
 ## Common mistakes
 - Treating a successful `SendAsync` as "delivered". It only means "handed to the network card".
-- Two threads reading the same socket. Use one receive loop that hands messages to the rest of the FMS through a channel (slides 19 and 20 here).</aside>
+- Two threads reading the same socket. Use one receive loop that hands messages to the rest of the FMS through a channel (slides 25 and 26 here).</aside>
 </section>

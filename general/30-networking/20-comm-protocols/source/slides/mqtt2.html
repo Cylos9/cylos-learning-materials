@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">08 MQTT · how it talks</p>
+<h2 class="title">Everyone connects to the broker; it fans out by topic</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">Every client keeps one TCP connection to the broker. Nobody connects to anyone else.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Publish/subscribe. Publishing is one-way; a subscription is a push stream.</div></div><div class="row"><div class="k">Framing</div><div class="v">Each MQTT packet has a fixed header with a remaining-length field.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP plus QoS 0, 1 or 2; retained messages; sessions; a last-will message.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 1883, or 8883 with TLS, on the broker. All clients connect to it.</div></div></div>
+<div class="spacer"></div><p class="callout">Not in today's FMS map. It is the transport of VDA 5050, the standard FMS-to-AGV interface. Basics slide 22.</p>
+<div class="footer"><span>Source: OASIS MQTT Version 5.0; VDA 5050</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+MQTT is brokered and one-to-many: publishers and subscribers never meet, and one published message can reach any number of subscribers. That makes it popular for fleets of devices reporting to servers.
+
+## The five answers explained
+- **Connection: every client to the broker.** AGVs, the FMS and dashboards all connect **out** to the broker, which helps with firewalls: devices never need to accept incoming connections. A **keep-alive** ping detects dead connections.
+- **Pattern: publish/subscribe.** Publishing is **one-way**: the publisher does not know who, if anyone, receives it. A subscription turns into a **push** stream.
+- **Framing**: each packet starts with a fixed header whose **remaining length** field says how many bytes follow, the usual answer to TCP being a stream (networking basics slide 15).
+- **Reliability**:
+  - **QoS 0** (at most once): fire and forget; fine for frequent state.
+  - **QoS 1** (at least once): resent until acknowledged; may arrive twice, so handle duplicates.
+  - **QoS 2** (exactly once): a four-step handshake; slower.
+  - **Retained message**: the broker keeps the last message on a topic and gives it to new subscribers at once (a late dashboard still sees each AGV's latest state).
+  - **Persistent session**: the broker queues QoS 1 and 2 messages for a client that is briefly offline.
+  - **Last will**: a message the broker publishes if a client disappears, such as "AGV 7 offline".
+- **Port, who opens**: TCP 1883 (8883 with TLS) on the broker; everyone else is a client.
+
+## MQTT and MSMQ compared
+Both are brokered. MSMQ is a **queue** (each message to one reader, stored on disk, Windows only). MQTT is **pub/sub** (a copy per subscriber, kept briefly, runs on anything from a microcontroller to a server).
+
+## Where it fits for AGVs
+**VDA 5050**, the German standard interface between a fleet manager and AGVs from different makers, runs on MQTT: the fleet manager publishes `order` and `instantActions` per AGV; each AGV publishes `state`, `visualization` and `connection`. Our FMS uses vendor UDP today; VDA 5050 would replace that link with MQTT.</aside>
+</section>

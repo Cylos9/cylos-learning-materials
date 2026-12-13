@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">08 In-process · how it talks</p>
-<h2 class="title">No connection, no framing, no ports: just a hand-off of a reference</h2>
+<p class="eyebrow">09 In-process · how it talks</p>
+<h2 class="title">No connection, framing or port: just hand over a reference</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None. Both threads already share the same memory.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Hand-off through a queue (Channel), or a shared latest value (ConcurrentDictionary).</div></div><div class="row"><div class="k">Framing</div><div class="v">None needed: whole objects are passed by reference, nothing is turned into bytes.</div></div><div class="row"><div class="k">Reliability</div><div class="v">Complete while the process runs; everything in memory is lost if it crashes.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">None. Nothing listens, nothing connects.</div></div></div>
 <div class="spacer"></div><p class="callout">Compare <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a> slide 7: even a packet to the same machine goes through the network stack. In-process does not.</p>
-<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 In-process communication is the fastest and simplest kind, because there is no communication protocol at all, only shared memory. Its limits are the process itself: it ends where the process ends.
 

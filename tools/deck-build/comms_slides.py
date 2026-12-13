@@ -8,7 +8,7 @@ for f in D.glob("*.html"):
 NET = os.environ.get("NET_URL", "../10-networking-basics/deck.html")
 MSMQ = os.environ.get("MSMQ_URL", "../../40-windows/10-msmq-windows-services/deck.html")
 S = {}
-def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 24</span></div>'
+def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 31</span></div>'
 def rows(items):
     return '<div class="rows" style="margin-top:44px">' + "".join(
         f'<div class="row"><div class="k">{k}</div><div class="v">{v}</div></div>' for k, v in items) + '</div>'
@@ -20,25 +20,24 @@ S["cover"] = rf'''<section class="cover">
 <div class="cover-bar"></div>
 <p class="eyebrow">Learning · networking, part 2</p>
 <h1 class="display">FMS protocols, layer by layer</h1>
-<p class="lead">UDP to AGVs, Modbus TCP, MC Protocol, HTTPS, WebSocket, WCF, MSMQ and in-process threads: how each one talks, and where it sits in the four-layer model from {NB}.</p>
+<p class="lead">HTTPS, WCF, Modbus TCP, MC Protocol, UDP, WebSocket, MSMQ, MQTT and in-process threads: who talks to whom, how each one talks, and where it sits in the four-layer model from {NB}.</p>
 <div class="spacer"></div>
 <p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
 <aside>## What this deck is for
 The networking basics deck explained the general machinery: layers, IP addresses, ports, TCP and UDP, framing. This deck uses that machinery on real examples: every link in a C# fleet management system (FMS).
 
+First, a short **terms** section (slides 3 to 7): point-to-point vs brokered, unicast/broadcast/multicast, queue vs publish/subscribe, and request/response vs one-way vs streaming. Every protocol then gets an **ID card** built from those terms: its **path** (direct or brokered), its **fan-out** (who receives a message) and its **pattern**.
+
 For each protocol you get two slides:
 - **A drawing** with two halves. On the left, its **layer stack**: which of the four layers (application, transport, network, link) it uses, and what it puts in each. On the right, a short **message sequence**: who sends what, in which order.
-- **Five answers**, always the same five questions (slide 3): is there a connection, what is the pattern, how are messages framed, who makes it reliable, and which port and who opens it.
+- **Five answers**, always the same five questions (slide 7): is there a connection, what is the pattern, how are messages framed, who makes it reliable, and which port and who opens it.
 
-## The protocols, in the order of the deck
-They go from the simplest stack to the most layered, and end with the one that has no network at all:
-- **UDP** to the AGVs: our own message on bare UDP.
-- **Modbus TCP** and **MC Protocol**: small industrial requests on TCP.
-- **HTTPS**: HTTP inside TLS on TCP.
-- **WebSocket**: starts as HTTPS, then becomes a two-way pipe.
-- **WCF service proxy**: a method call wrapped as a SOAP message.
-- **MSMQ**: a queue between services.
-- **In-process**: threads sharing memory, no layers at all.
+## The protocols, grouped by how they talk
+- **Direct, request/response** (slides 9 to 16): HTTPS, WCF service proxy, Modbus TCP, MC Protocol.
+- **Direct, one-way or streaming** (slides 17 to 20): UDP to the AGVs, WebSocket.
+- **Brokered** (slides 21 to 24): MSMQ (a queue), MQTT (publish/subscribe).
+- **No network** (slides 25 to 26): in-process threads.
+- **Summary** (slides 27 to 30): who-talks-to-whom grid, all stacks, comparison table, troubleshooting.
 
 ## How to use the notes
 Each note gives the idea in plain words, then explains the words on the slide, and points to the slide in the networking basics deck where the general idea was first explained.</aside>
@@ -46,7 +45,7 @@ Each note gives the idea in plain words, then explains the words on the slide, a
 
 S["layers"] = rf'''<section>
 <p class="eyebrow">Recap · the four layers</p>
-<h2 class="title">Every protocol in the FMS fits somewhere in the same four layers</h2>
+<h2 class="title">Every FMS protocol fits in the same four layers</h2>
 <svg style="margin-top:40px"></svg>
 {F("RFC 1122; networking basics, slide 3")}
 <aside>## The idea in plain words
@@ -67,32 +66,151 @@ This slide fills those four rows with the protocols of our FMS. Notice the shape
 Like a library stack: your code calls a protocol library, which calls the socket API, which calls the OS network stack, which calls the network card driver. Each layer only talks to the layers directly above and below.</aside>
 </section>'''
 
-S["questions"] = rf'''<section>
-<p class="eyebrow">How to compare</p>
-<h2 class="title">Five questions describe how any protocol talks</h2>
-{rows([("Connection?", "Is a connection opened first and kept, or does each message travel alone? (Basics, slide 14)"),
-       ("Pattern", "Request and response, push, stream, queue, or polling? Who starts a conversation?"),
-       ("Framing", "How does the receiver know where one message ends? (Basics, slide 15)"),
-       ("Reliability", "If a message is lost, who notices and who resends: TCP, the protocol, or our code?"),
-       ("Port, who opens", "Which transport port, and which side connects to which? (Basics, slides 11 and 21)")])}
+S["idcard"] = rf'''<section>
+<p class="eyebrow">Terms · how to read the protocol slides</p>
+<h2 class="title">Every protocol gets an ID card and five answers</h2>
+<div class="cols2" style="margin-top:48px;gap:72px">
+<div><p class="label">ID card · on the first slide</p>
+<div class="rows rows-s">
+<div class="row"><div class="k">Layers</div><div class="v">Its stack in the four layers, drawn on the left.</div></div>
+<div class="row"><div class="k">Path</div><div class="v">Direct (point-to-point) or brokered.</div></div>
+<div class="row"><div class="k">Fan-out</div><div class="v">One to one, queue, or one to many.</div></div>
+<div class="row"><div class="k">Pattern</div><div class="v">Request/response, one-way, or streaming.</div></div>
+</div></div>
+<div><p class="label">Five answers · on the second slide</p>
+<div class="rows rows-s">
+<div class="row"><div class="k">Connection?</div><div class="v">Opened and kept, or none? (Basics 14)</div></div>
+<div class="row"><div class="k">Pattern</div><div class="v">Who starts, who waits?</div></div>
+<div class="row"><div class="k">Framing</div><div class="v">Where does a message end? (Basics 15)</div></div>
+<div class="row"><div class="k">Reliability</div><div class="v">Who notices a loss and resends?</div></div>
+<div class="row"><div class="k">Port, who opens</div><div class="v">Which port; who connects? (Basics 11, 21)</div></div>
+</div></div>
+</div>
 {F("networking basics, slides 11, 14, 15 and 21")}
 <aside>## The idea in plain words
-To compare protocols fairly, ask each one the same five questions. The answers tell you how the protocol behaves on the wire, what your code must handle, and what to check when it breaks. The rest of the deck answers these five for every protocol.
+Every protocol slide pair uses the same layout, so you can compare them at a glance.
 
-## The five questions
-- **Connection?** TCP-based protocols open a connection first (the three-way handshake: SYN, SYN-ACK, ACK) and keep it while they talk. UDP-based ones just send; the first packet already carries data. Networking basics slide 14 compares the two.
-- **Pattern**: the shape of the conversation.
-  - **Request and response**: one side asks, the other answers. HTTP, Modbus, MC Protocol, WCF.
-  - **Push**: the server sends without being asked. WebSocket after its upgrade.
-  - **Stream**: a steady flow of messages, such as AGV status every 100 ms.
-  - **Queue**: the sender leaves a message for a receiver who takes it later. MSMQ.
-  - **Polling**: the client asks again and again because the other side cannot start a message. Modbus and MC Protocol.
-- **Framing**: TCP delivers a stream of bytes with no message boundaries (networking basics slide 15). So every TCP protocol must mark where each message ends: a length field, or an end marker. UDP keeps each datagram whole, so one datagram = one message.
-- **Reliability**: TCP resends lost bytes for you. UDP does not, so the application must (sequence numbers, acks, timeouts). Even with TCP, an application can time out waiting for a reply.
-- **Port, who opens**: the server **listens** on a known port; the client **connects** to it from a random port (networking basics slides 11 and 21). This matters for firewalls (slide 18 there): the firewall must allow incoming connections on the listening side.
+## The ID card (first slide of each pair)
+- **Layers**: the left half of the drawing shows which of the four layers the protocol uses and what it puts in each.
+- **Path**: **direct** (point-to-point: the sender talks straight to the receiver's address) or **brokered** (a middleman holds the message). Slide 3.
+- **Fan-out**: how many receive one message. **One to one** (unicast), a **queue** (many senders, each message to one reader), or **one to many** (publish/subscribe, broadcast, multicast). Slides 4 and 5.
+- **Pattern**: **request/response**, **one-way** (fire and forget) or **streaming/push**. Slide 6.
+
+## The five answers (second slide of each pair)
+- **Connection?** TCP-based protocols open a connection first (SYN, SYN-ACK, ACK) and keep it. UDP-based ones just send. Networking basics slide 14.
+- **Pattern**: the detail behind the ID card: who starts, who waits, and whether the FMS must poll.
+- **Framing**: TCP is a byte stream, so every TCP protocol must mark where each message ends, usually with a length field (networking basics slide 15). UDP keeps each datagram whole.
+- **Reliability**: TCP resends lost bytes; with UDP our own code must. Brokers add their own guarantees (stored messages, QoS levels).
+- **Port, who opens**: the server listens on a known port; the client connects (networking basics slides 11 and 21). With a broker, everybody connects to the broker.
 
 ## Try it
-For any link, write the five answers on one line. If you cannot answer one, that is the thing to read up on before you write code for it.</aside>
+For any new link, fill in the ID card and the five answers first. A blank cell shows what your code must handle.</aside>
+</section>'''
+
+S["paths"] = rf'''<section>
+<p class="eyebrow">Terms · path</p>
+<h2 class="title">Direct or brokered: does a middleman hold the message?</h2>
+<svg style="margin-top:36px"></svg>
+<div class="cols3" style="margin-top:44px;gap:56px">
+<div class="item"><h3>Space</h3><p class="desc">The sender needs no address, only a name: a queue or a topic.</p></div>
+<div class="item"><h3>Time</h3><p class="desc">Sender and receiver need not be online at the same time.</p></div>
+<div class="item"><h3>Sync</h3><p class="desc">The sender does not wait for the receiver to finish.</p></div>
+</div>
+{F("Hohpe and Woolf, Enterprise Integration Patterns; Eugster et al., The Many Faces of Publish/Subscribe")}
+<aside>## The idea in plain words
+There are two ways for a message to travel.
+- **Point-to-point (direct)**: the sender knows the receiver's address (IP and port) and talks to it straight away. Both must be running at the same moment. HTTPS, WCF, Modbus, MC Protocol, UDP and WebSocket work this way.
+- **Brokered (indirect)**: the sender hands the message to a middleman, a **broker** (MQTT) or **queue manager** (MSMQ). The middleman stores it and delivers it to the receiver. Software built this way is called **message-oriented middleware**.
+
+## Decoupling: what the middleman buys you
+The three cards on the slide are the three kinds of **decoupling**, the standard reason for using a broker:
+- **Space**: the sender only knows a name (a queue like `fms.orders`, a topic like `agv/7/state`). It does not know which machine, or how many machines, will read it. Receivers can move or be added without changing the sender.
+- **Time**: the receiver can be stopped, restarting or busy. Messages wait at the broker.
+- **Sync (synchronization)**: the sender drops the message and carries on; it never blocks waiting for the receiver to process it.
+
+## The price
+- One more component to install, run and monitor. If the broker is down, nobody can talk.
+- One more hop, so a little more delay.
+- Answers are harder: if the sender needs a reply, the receiver must send one back through the broker.
+
+## Nearest C++ idea
+Direct: calling a function on another object. Brokered: putting a task in a thread-safe queue that another thread will read later.</aside>
+</section>'''
+
+S["casts"] = rf'''<section>
+<p class="eyebrow">Terms · fan-out at the network level</p>
+<h2 class="title">Unicast, broadcast and multicast: one, all, or a group</h2>
+<svg style="margin-top:40px"></svg>
+{back(f"First seen in {NB} slide 16. These work inside one network, and only with UDP.")}
+{F("RFC 919 (broadcast), RFC 1112 (multicast); networking basics, slide 16")}
+<aside>## The idea in plain words
+**Fan-out** means: how many receivers get one message. At the network level there are three choices.
+- **Unicast (one to one)**: the packet is addressed to one IP address. Almost all traffic is unicast. Every TCP connection is unicast.
+- **Broadcast (one to all)**: the packet is addressed to the network's broadcast address (for example 192.168.10.255). Every machine on that network receives it, wanted or not. Routers do not forward it to other networks.
+- **Multicast (one to a group)**: the packet is addressed to a group address (224.0.0.0 to 239.255.255.255). Only machines that **joined** the group take it; switches with IGMP snooping deliver it only to their ports.
+
+## Why only UDP
+TCP is a conversation between exactly two endpoints, so it cannot broadcast or multicast. Broadcast and multicast are always UDP.
+
+## In an FMS
+- **Unicast**: everything in our FMS map, including the AGV link (the FMS sends to each AGV's own IP).
+- **Broadcast**: sometimes used for discovery ("which AGVs are out there?") or a fleet-wide emergency stop message. It loads every machine on the network, so use sparingly.
+- **Multicast**: used by some protocols for discovery (ROS 2's DDS) or to send the same data to many machines at once.
+
+## Network fan-out vs broker fan-out
+Brokers do fan-out at the **application** level instead: an MQTT broker sends one copy per subscriber over each subscriber's own unicast TCP connection. That works across networks and with TCP reliability, at the cost of a broker (next slide).</aside>
+</section>'''
+
+S["fanout"] = rf'''<section>
+<p class="eyebrow">Terms · fan-out through a broker</p>
+<h2 class="title">Queue: one reader per message. Topic: a copy for all</h2>
+<svg style="margin-top:40px"></svg>
+{F("Hohpe and Woolf, Enterprise Integration Patterns: Point-to-Point Channel, Publish-Subscribe Channel")}
+<aside>## The idea in plain words
+Both sides of this drawing use a middleman, but they deliver differently.
+- **Queue (point-to-point channel)**: many senders can put messages in one queue. Each message is **taken by exactly one reader** and then it is gone. If several readers watch the same queue, they share the work: that is called **competing consumers**. MSMQ works this way.
+- **Publish/subscribe (pub/sub)**: a publisher sends a message to a **topic**. The broker gives **every subscriber its own copy**. Publishers and subscribers do not know about each other. MQTT works this way.
+
+## Key words on this slide
+- **Consumer / reader**: a program that takes messages from a queue.
+- **Competing consumers**: several readers on one queue; each message goes to whichever is free. A simple way to spread work over several workers.
+- **Topic**: a name for a stream of messages, such as `agv/7/state`. MQTT topics are levels separated by `/`; `agv/+/state` subscribes to every AGV's state.
+- **Subscriber**: a program that has asked the broker for a topic.
+
+## How to choose
+- "This job must be done once" (an order, a log record to write): use a **queue**.
+- "Everyone interested should know" (an AGV's position, an alarm): use **pub/sub**.
+
+## A note on MSMQ
+MSMQ is a queue: many senders, one reader per message. It also has a rarely used multicast mode (one message to several queues through a multicast address), but in practice systems use plain queues.
+
+## Nearest C++ idea
+Queue: a `std::queue` popped by worker threads; each item is popped once. Pub/sub: the observer pattern, a signal with many slots; every slot is called.</aside>
+</section>'''
+
+S["patterns"] = rf'''<section>
+<p class="eyebrow">Terms · interaction pattern</p>
+<h2 class="title">Ask and wait, send and forget, or keep the updates coming</h2>
+<svg style="margin-top:44px"></svg>
+{F("Hohpe and Woolf, Enterprise Integration Patterns")}
+<aside>## The idea in plain words
+The third axis is the shape of the conversation over time.
+- **Request/response**: A asks, waits, and B answers. Every request gets exactly one response (or a timeout). HTTPS, WCF, Modbus and MC Protocol.
+- **One-way (fire and forget)**: A sends and moves on. There is no built-in answer; if A needs one, it must come as a separate message. UDP datagrams, an MSMQ send, an MQTT publish.
+- **Streaming / push**: after A opens a channel or subscribes once, B keeps sending updates whenever something changes, without being asked each time. WebSocket pushes, an MQTT subscription, the AGV status stream.
+
+## Key words
+- **Synchronous**: the caller waits for the answer (request/response).
+- **Asynchronous**: the caller does not wait (one-way, push). In C#, `async`/`await` makes waiting cheap, but the conversation can still be request/response.
+- **Polling**: imitating push with repeated requests ("anything new?"). Modbus and MC Protocol must poll because the device never starts a message.
+
+## Why it matters
+- Request/response is easy to reason about: every call has a clear result.
+- One-way is fast and decoupled, but you must design how failures are reported.
+- Push gives the lowest delay for changes, but the receiver must cope with bursts and reconnects.
+
+## Nearest C++ idea
+Request/response: a function call with a return value. One-way: posting to a queue. Push: registering a callback.</aside>
 </section>'''
 
 S["map"] = rf'''<section>
@@ -115,7 +233,7 @@ This is the same FMS map as before, now drawn by **transport**. Solid arrows are
 
 ## Why this matters
 - The **firewall** on the FMS PC must allow incoming TCP on the ports it listens on (HTTPS, WebSocket) and UDP on the AGV port. Outgoing connections to I/O devices and PLCs are usually allowed by default (networking basics, slide 18).
-- When a link fails, the transport tells you which tools work: TCP links can be tested with "is the port open?"; UDP links cannot, because there is no connection to test (slide 23 here).
+- When a link fails, the transport tells you which tools work: TCP links can be tested with "is the port open?"; UDP links cannot, because there is no connection to test (slide 30 here).
 
 ## Key words
 - **Listens**: a server program waits for connections on a fixed port. **Connects**: a client opens a connection to that port.
@@ -123,11 +241,29 @@ This is the same FMS map as before, now drawn by **transport**. Solid arrows are
 </section>'''
 
 # ---------------- per protocol ----------------
+IDC = {  # key: (number, group, path, fan-out, pattern)
+    "https": ("01", "Direct · request/response", "Direct", "One to one", "Request/response"),
+    "wcf": ("02", "Direct · request/response", "Direct", "One to one", "Request/response (RPC)"),
+    "modbus": ("03", "Direct · request/response", "Direct", "One to one", "Request/response, polled"),
+    "mc": ("04", "Direct · request/response", "Direct", "One to one", "Request/response, polled"),
+    "udp": ("05", "Direct · one-way, streaming", "Direct", "One to one (can broadcast)", "One-way, both ways"),
+    "ws": ("06", "Direct · one-way, streaming", "Direct", "One to one", "Streaming, push"),
+    "msmq": ("07", "Brokered", "Brokered", "Queue: many to one reader", "One-way"),
+    "mqtt": ("08", "Brokered", "Brokered", "Pub/sub: one to many", "One-way, push"),
+    "intra": ("09", "No network", "None: shared memory", "Queue or shared value", "Hand-off"),
+}
+def idcard(key):
+    n, g, pa, fo, pt = IDC[key]
+    return (f'<p class="idc"><span><b>Path</b> {pa}</span><span><b>Fan-out</b> {fo}</span>'
+            f'<span><b>Pattern</b> {pt}</span></p>')
+
 def pair(key, num, name, title_a, title_b, src, answers, callout, note_a, note_b):
+    num, group = IDC[key][0], IDC[key][1]
     S[key] = f'''<section>
-<p class="eyebrow">{num} {name} · layers and messages</p>
+<p class="eyebrow">{num} {name} · {group}</p>
 <h2 class="title">{title_a}</h2>
-<svg style="margin-top:36px"></svg>
+{idcard(key)}
+<svg style="margin-top:28px"></svg>
 {F(src)}
 <aside>{note_a}</aside>
 </section>'''
@@ -141,7 +277,7 @@ def pair(key, num, name, title_a, title_b, src, answers, callout, note_a, note_b
 </section>'''
 
 pair("udp", "01", "UDP to AGVs",
-     "Our own message on bare UDP: the thinnest stack in the FMS",
+     "Our own message on bare UDP: the thinnest stack",
      "No connection, no framing work, and no safety net",
      "RFC 768 (UDP); networking basics, slides 13, 14, 20",
      [("Connection?", "None. The first packet already carries a command."),
@@ -184,11 +320,11 @@ UDP is the protocol that does the least. That makes it fast and simple on the wi
 
 ## Common mistakes
 - Treating a successful `SendAsync` as "delivered". It only means "handed to the network card".
-- Two threads reading the same socket. Use one receive loop that hands messages to the rest of the FMS through a channel (slides 19 and 20 here).''')
+- Two threads reading the same socket. Use one receive loop that hands messages to the rest of the FMS through a channel (slides 25 and 26 here).''')
 
 pair("modbus", "02", "Modbus TCP",
      "A tiny request format on top of a TCP connection",
-     "Request and response over one kept connection, and the FMS always asks",
+     "One kept connection, and the FMS always asks",
      "Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide",
      [("Connection?", "One TCP connection, opened by the FMS and kept open."),
       ("Pattern", "Request and response. The device never starts, so the FMS polls."),
@@ -236,8 +372,8 @@ Modbus is "ask, then wait for the answer", over one TCP connection that stays op
 - Several threads sharing one connection without a lock: replies get mixed up.''')
 
 pair("mc", "03", "MC Protocol",
-     "Mitsubishi's request format, on TCP or UDP, straight into PLC memory",
-     "Like Modbus in shape, with Mitsubishi frames and a choice of TCP or UDP",
+     "Mitsubishi frames, on TCP or UDP, into PLC memory",
+     "Like Modbus, with Mitsubishi frames and TCP or UDP",
      "Mitsubishi Electric, MELSEC Communication Protocol reference manual",
      [("Connection?", "TCP connection kept open, or UDP datagrams. The PLC setting decides."),
       ("Pattern", "Request and response. The PLC does not start, so the FMS polls."),
@@ -289,7 +425,7 @@ MC Protocol talks like Modbus: the FMS asks, the PLC answers, and the FMS polls 
 
 pair("https", "04", "HTTPS",
      "HTTP inside TLS on TCP: one extra layer for encryption",
-     "Request and response with a status code, over a reused encrypted connection",
+     "Request, response and status code on one encrypted link",
      "IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)",
      [("Connection?", "TCP, then a TLS handshake. Kept alive and reused for later requests."),
       ("Pattern", "Request and response. The client always starts; the server only answers."),
@@ -432,8 +568,8 @@ A service proxy is pleasant to code against, but every call is still a network r
 When one service needs an immediate answer from another ("is this AGV free?"). For hand-offs where nobody needs to wait, a queue is simpler and survives restarts.''')
 
 pair("msmq", "07", "MSMQ",
-     "A message for a queue: no network on one PC, TCP 1801 between PCs",
-     "One-way hand-off: the sender never waits, the receiver takes it later",
+     "Into a queue: no network on one PC, TCP 1801 between",
+     "One-way: the sender never waits, the reader takes it later",
      MS + ", Message Queuing (MSMQ)",
      [("Connection?", "None between the services. Between PCs, the queue managers keep TCP 1801 links."),
       ("Pattern", "Queue: one way. Each message goes to exactly one receiver, whenever it is ready."),
@@ -479,9 +615,64 @@ MSMQ turns communication into a hand-off: the sender leaves a message and moves 
 ## More detail
 The MSMQ and Windows services deck covers queues, messages, transactions and store and forward step by step.''')
 
-pair("intra", "08", "In-process",
-     "Threads in one program pass objects through memory: only the top layer exists",
-     "No connection, no framing, no ports: just a hand-off of a reference",
+pair("mqtt", "08", "MQTT",
+     "Publish to a broker; it copies to every subscriber",
+     "Everyone connects to the broker; it fans out by topic",
+     "OASIS MQTT Version 5.0; VDA 5050",
+     [("Connection?", "Every client keeps one TCP connection to the broker. Nobody connects to anyone else."),
+      ("Pattern", "Publish/subscribe. Publishing is one-way; a subscription is a push stream."),
+      ("Framing", "Each MQTT packet has a fixed header with a remaining-length field."),
+      ("Reliability", "TCP plus QoS 0, 1 or 2; retained messages; sessions; a last-will message."),
+      ("Port, who opens", "TCP 1883, or 8883 with TLS, on the broker. All clients connect to it.")],
+     f"Not in today's FMS map. It is the transport of VDA 5050, the standard FMS-to-AGV interface. Basics slide 22.",
+     '''## The idea in plain words
+MQTT is a small publish/subscribe protocol. Every program is a **client** that connects to one central **broker**. A client **publishes** messages to a **topic** (such as `agv/7/state`); other clients **subscribe** to topics; the broker sends each published message to every matching subscriber. Nobody talks to anybody directly.
+
+## The left half: the stack
+- **Application, MQTT**: small binary packets: CONNECT, PUBLISH, SUBSCRIBE, PUBACK and so on. A PUBLISH carries the topic name and the **payload** (often JSON).
+- **TLS (optional)**: encryption on port 8883. Dashed, because plain 1883 is common on closed plant networks.
+- **Transport, TCP**: one long-lived connection from each client to the broker.
+- **Network, IP** and **Link**: AGVs on Wi-Fi, servers on Ethernet.
+
+## The right half: the messages
+- **SUBSCRIBE agv/+/state**: the FMS asks for every AGV's state. `+` matches one topic level.
+- **PUBLISH agv/7/state**: AGV 7 sends its state to the broker.
+- **PUBACK (QoS 1)**: the broker confirms it has the message.
+- **Copy to subscribers** (red): the broker forwards it to the FMS and to anyone else subscribed (a dashboard, a logger).
+- **Next PUBLISH**: one second later, the next state.
+
+## Key words
+- **Broker**: the server in the middle, such as Mosquitto, EMQX or HiveMQ.
+- **Topic**: a `/`-separated name. Wildcards: `+` (one level), `#` (all remaining levels).
+- **QoS (quality of service)**: 0 = at most once, 1 = at least once (may duplicate), 2 = exactly once.
+
+## Nearest C++ idea
+The observer pattern across machines, with the broker as the subject.''',
+     '''## The idea in plain words
+MQTT is brokered and one-to-many: publishers and subscribers never meet, and one published message can reach any number of subscribers. That makes it popular for fleets of devices reporting to servers.
+
+## The five answers explained
+- **Connection: every client to the broker.** AGVs, the FMS and dashboards all connect **out** to the broker, which helps with firewalls: devices never need to accept incoming connections. A **keep-alive** ping detects dead connections.
+- **Pattern: publish/subscribe.** Publishing is **one-way**: the publisher does not know who, if anyone, receives it. A subscription turns into a **push** stream.
+- **Framing**: each packet starts with a fixed header whose **remaining length** field says how many bytes follow, the usual answer to TCP being a stream (networking basics slide 15).
+- **Reliability**:
+  - **QoS 0** (at most once): fire and forget; fine for frequent state.
+  - **QoS 1** (at least once): resent until acknowledged; may arrive twice, so handle duplicates.
+  - **QoS 2** (exactly once): a four-step handshake; slower.
+  - **Retained message**: the broker keeps the last message on a topic and gives it to new subscribers at once (a late dashboard still sees each AGV's latest state).
+  - **Persistent session**: the broker queues QoS 1 and 2 messages for a client that is briefly offline.
+  - **Last will**: a message the broker publishes if a client disappears, such as "AGV 7 offline".
+- **Port, who opens**: TCP 1883 (8883 with TLS) on the broker; everyone else is a client.
+
+## MQTT and MSMQ compared
+Both are brokered. MSMQ is a **queue** (each message to one reader, stored on disk, Windows only). MQTT is **pub/sub** (a copy per subscriber, kept briefly, runs on anything from a microcontroller to a server).
+
+## Where it fits for AGVs
+**VDA 5050**, the German standard interface between a fleet manager and AGVs from different makers, runs on MQTT: the fleet manager publishes `order` and `instantActions` per AGV; each AGV publishes `state`, `visualization` and `connection`. Our FMS uses vendor UDP today; VDA 5050 would replace that link with MQTT.''')
+
+pair("intra", "09", "In-process",
+     "Threads pass objects through memory: only the top layer",
+     "No connection, framing or port: just hand over a reference",
      MS + ", System.Threading.Channels",
      [("Connection?", "None. Both threads already share the same memory."),
       ("Pattern", "Hand-off through a queue (Channel), or a shared latest value (ConcurrentDictionary)."),
@@ -527,16 +718,40 @@ The channel is thread-safe; the objects inside it are not. If two threads change
 ## Where it sits in the FMS
 Inside the dispatcher: order intake, scheduler, traffic control, the AGV link's receive loop and the I/O polling loops all exchange data this way.''')
 
+S["grid"] = rf'''<section>
+<p class="eyebrow">Summary · who talks to whom</p>
+<h2 class="title">Nine protocols on one grid: path down, fan-out across</h2>
+<svg style="margin-top:28px"></svg>
+{F("summary of slides 9 to 26")}
+<aside>## The idea in plain words
+This grid places every protocol by the two questions from the terms section: is there a middleman (rows), and how many receive one message (columns). It is the quickest way to pick a protocol for a new link.
+
+## Reading the grid
+- **Direct, one to one**: HTTPS, WCF, Modbus TCP, MC Protocol, UDP and WebSocket. The sender knows the receiver's address. Most FMS links live here.
+- **Brokered, queue**: MSMQ. Many services drop messages in one queue; each message is taken by one reader (the logger, the dispatcher). The reader may be offline for a while.
+- **Brokered, one to many**: MQTT. One AGV publishes its state once; every subscriber gets a copy.
+- **No network**: in-process. Threads share memory inside one program.
+- **UDP** can also broadcast or multicast (the dashed note), but our AGV link uses plain unicast.
+
+## How to use it
+- Need an answer right now from one device? Pick a direct request/response protocol.
+- Need the message to survive while the receiver is down? Pick a queue.
+- Need many listeners without the sender knowing them? Pick pub/sub.
+
+## Key words
+- **Decoupling**: the broker separates sender and receiver in space (no address needed), time (not both online) and sync (sender does not wait).</aside>
+</section>'''
+
 S["stacks"] = rf'''<section>
 <p class="eyebrow">Comparison · layers</p>
-<h2 class="title">Only the top layer really differs between protocols</h2>
+<h2 class="title">Nine stacks: only the top layer really differs</h2>
 <svg style="margin-top:40px"></svg>
-{F("summary of slides 5 to 20")}
+{F("summary of slides 9 to 26")}
 <aside>## The idea in plain words
-Put all eight stacks side by side and a pattern jumps out: the bottom three rows are nearly identical. Seven of the eight protocols use IP on Ethernet or Wi-Fi, and all of those use TCP except the AGV link (UDP) and MC Protocol (either). The real differences are in the top row: what the messages look like and how the conversation goes.
+Put all nine stacks side by side and a pattern jumps out: the bottom three rows are nearly identical. Eight of the nine protocols use IP on Ethernet or Wi-Fi, and all of those use TCP except the AGV link (UDP) and MC Protocol (either). The real differences are in the top row: what the messages look like and how the conversation goes.
 
 ## Reading the chart
-- **Application row**: the protocol's own format. HTTPS and WebSocket add TLS here (drawn as "+TLS").
+- **Application row**: the protocol's own format. HTTPS and WebSocket add TLS here (drawn as "+TLS"); MQTT can too (port 8883 instead of 1883).
 - **Transport row**: TCP almost everywhere. UDP only where the link needs speed and tolerates loss (AGVs), or where the PLC is set that way (MC Protocol).
 - **Network row**: always IP when there is a network.
 - **Link row**: Ethernet for wired equipment; Wi-Fi for the AGVs.
@@ -544,35 +759,37 @@ Put all eight stacks side by side and a pattern jumps out: the bottom three rows
 - **In-process**: has only the top row.
 
 ## Why this is useful
-- Problems in the bottom three rows (cable, Wi-Fi, IP address, firewall, port) look the same for every protocol, and the same tools find them (slide 23).
+- Problems in the bottom three rows (cable, Wi-Fi, IP address, firewall, port) look the same for every protocol, and the same tools find them (slide 30).
 - Problems in the top row are protocol-specific: an HTTP status code, a Modbus exception code, an MC end code.
 - Learning a new protocol means learning mostly its top row. The rest you already know from the networking basics deck.</aside>
 </section>'''
 
 S["compare"] = rf'''<section>
-<p class="eyebrow">Comparison · how they talk</p>
-<h2 class="title">The five answers for all eight protocols</h2>
-<table class="tt" style="margin-top:28px;font-size:23px" data-compact="1"><tbody>
-<tr><th></th><th>Connection</th><th>Pattern</th><th>Framing</th><th>Reliability</th><th>Port</th></tr>
-<tr class="hl"><td style="white-space:nowrap">UDP to AGVs</td><td>None</td><td>Both send</td><td>1 datagram</td><td>Our code</td><td>5000</td></tr>
-<tr><td style="white-space:nowrap">Modbus TCP</td><td class="s">TCP, kept</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP + ID</td><td class="s">502</td></tr>
-<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">TCP or none</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP or ours</td><td class="s">Set in PLC</td></tr>
-<tr><td style="white-space:nowrap">HTTPS</td><td class="s">TCP + TLS</td><td class="s">Request</td><td class="s">Content-Length</td><td class="s">TCP + status</td><td class="s">443</td></tr>
-<tr><td style="white-space:nowrap">WebSocket</td><td class="s">TCP + TLS, kept</td><td class="s">Push both ways</td><td class="s">Frame length</td><td class="s">TCP, reconnect</td><td class="s">443</td></tr>
-<tr><td style="white-space:nowrap">WCF proxy</td><td class="s">TCP</td><td class="s">Method call</td><td class="s">HTTP or net.tcp</td><td class="s">TCP + faults</td><td class="s">808 or 443</td></tr>
-<tr><td style="white-space:nowrap">MSMQ</td><td class="s">None (TCP between PCs)</td><td class="s">Queue</td><td class="s">Whole messages</td><td class="s">Store, forward</td><td class="s">1801</td></tr>
-<tr><td style="white-space:nowrap">In-process</td><td class="s">None</td><td class="s">Hand-off</td><td class="s">None</td><td class="s">Until a crash</td><td class="s">None</td></tr>
+<p class="eyebrow">Summary · ID cards and answers</p>
+<h2 class="title">All nine protocols in one table</h2>
+<table class="tt" style="margin-top:24px;font-size:22px" data-compact="1"><tbody>
+<tr><th></th><th>Path</th><th>Fan-out</th><th>Pattern</th><th>Transport</th><th>Port</th><th>Reliability</th></tr>
+<tr><td style="white-space:nowrap">HTTPS</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request/response</td><td class="s">TCP + TLS</td><td class="s">443</td><td class="s">TCP + status code</td></tr>
+<tr><td style="white-space:nowrap">WCF proxy</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request/response</td><td class="s">TCP</td><td class="s">808 or 443</td><td class="s">TCP + faults</td></tr>
+<tr><td style="white-space:nowrap">Modbus TCP</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request, polled</td><td class="s">TCP</td><td class="s">502</td><td class="s">TCP + transaction ID</td></tr>
+<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request, polled</td><td class="s">TCP or UDP</td><td class="s">Set in PLC</td><td class="s">TCP or our code</td></tr>
+<tr class="hl"><td style="white-space:nowrap">UDP to AGVs</td><td>Direct</td><td>1 to 1</td><td>One-way, both ways</td><td>UDP</td><td>5000</td><td>Our code</td></tr>
+<tr><td style="white-space:nowrap">WebSocket</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Streaming, push</td><td class="s">TCP + TLS</td><td class="s">443</td><td class="s">TCP, reconnect</td></tr>
+<tr><td style="white-space:nowrap">MSMQ</td><td class="s">Brokered</td><td class="s">Queue</td><td class="s">One-way</td><td class="s">TCP between PCs</td><td class="s">1801</td><td class="s">Stored, forwarded</td></tr>
+<tr><td style="white-space:nowrap">MQTT</td><td class="s">Brokered</td><td class="s">1 to many</td><td class="s">One-way, push</td><td class="s">TCP</td><td class="s">1883 / 8883</td><td class="s">TCP + QoS 0/1/2</td></tr>
+<tr><td style="white-space:nowrap">In-process</td><td class="s">None</td><td class="s">Queue / shared</td><td class="s">Hand-off</td><td class="s">None</td><td class="s">None</td><td class="s">Until a crash</td></tr>
 </tbody></table>
-{F("summary of slides 5 to 20")}
+{F("summary of slides 9 to 26")}
 <aside>## The idea in plain words
-This table answers the five questions from slide 3 for every protocol, in one place. The highlighted row is the AGV link, the only one where our own code must provide all the reliability.
+This table puts every protocol's ID card and its key answers in one place. The highlighted row is the AGV link, the only one where our own code must provide all the reliability.
 
 ## Patterns to notice
-- **Connection**: most links keep one TCP connection open. Only the AGV link (and MC Protocol in UDP mode) has none; MSMQ and in-process have no connection between the two programs at all.
-- **Pattern**: Modbus and MC Protocol are the only ones where the FMS must poll, because the device cannot start a message. WebSocket and UDP let either side speak first.
-- **Framing**: every TCP protocol carries a length (or an end marker), because TCP is a byte stream (networking basics slide 15). UDP, MSMQ and in-process keep messages whole by themselves.
-- **Reliability**: TCP does most of the work for most links. Each protocol then adds its own way to report failure: a transaction ID and exception code (Modbus), an end code (MC), a status code (HTTP), a fault (WCF).
-- **Port**: well-known defaults (502, 443, 808, 1801) except where we or the PLC choose (AGV port, MC port).
+- **Path**: six of nine are direct. Only MSMQ and MQTT put a broker in the middle; in-process needs no network at all.
+- **Fan-out**: everything direct is one to one. A queue (MSMQ) gives each message to one reader; pub/sub (MQTT) copies it to every subscriber.
+- **Pattern**: Modbus and MC Protocol are the only ones where the FMS must poll, because the device cannot start a message. WebSocket, UDP and MQTT let data be pushed as it happens.
+- **Transport**: TCP almost everywhere. UDP only for the AGV link (and MC Protocol if the PLC is set that way).
+- **Port**: well-known defaults (443, 502, 808, 1801, 1883) except where we or the PLC choose (AGV port, MC port).
+- **Reliability**: TCP does most of the work for most links. Each protocol adds its own way to report failure: a status code (HTTP), a fault (WCF), an exception code (Modbus), an end code (MC). Brokers add storage (MSMQ) or QoS levels (MQTT: 0 at most once, 1 at least once, 2 exactly once).
 
 ## How to use it
 When you add a new link to the FMS, fill in a new row first. The empty or difficult cells show what your code must handle.</aside>
@@ -580,7 +797,7 @@ When you add a new link to the FMS, fill in a new row first. The empty or diffic
 
 S["trouble"] = rf'''<section>
 <p class="eyebrow">When a link fails</p>
-<h2 class="title">Check from the bottom up: the lower layers fail the same way for every protocol</h2>
+<h2 class="title">Check from the bottom up: lower layers fail alike</h2>
 <table class="tt" style="margin-top:28px;font-size:25px" data-compact="1"><tbody>
 <tr><th>Layer</th><th>Question</th><th>Windows tool</th></tr>
 <tr><td style="white-space:nowrap">Link</td><td class="s">Is the cable or Wi-Fi up, on the right network?</td><td class="m">ipconfig</td></tr>
@@ -591,7 +808,7 @@ S["trouble"] = rf'''<section>
 {back(f"Same checklist as {NB} slide 24, applied to each protocol. UDP links need Wireshark or our own logs.")}
 {F("networking basics, slides 23 and 24")}
 <aside>## The idea in plain words
-Because the bottom three layers are shared (slide 21), the first checks are the same for every link. Start at the bottom: if the cable is unplugged, no amount of Modbus debugging will help. Only when the lower layers are fine, look at the protocol's own error.
+Because the bottom three layers are shared (slide 28), the first checks are the same for every link. Start at the bottom: if the cable is unplugged, no amount of Modbus debugging will help. Only when the lower layers are fine, look at the protocol's own error.
 
 ## Layer by layer
 - **Link**: `ipconfig` shows whether the network card has an address on the expected network. For AGVs, check the Wi-Fi signal and access point.
@@ -604,6 +821,7 @@ Because the bottom three layers are shared (slide 21), the first checks are the 
   - MC Protocol: a non-zero **end code**, or no reply if binary/ASCII or the port do not match.
   - WCF: a **fault**, or a Faulted channel.
   - MSMQ: messages stuck in an **outgoing queue** (other PC unreachable) or in the **dead-letter queue**.
+  - MQTT: the **CONNACK return code** (bad credentials, refused) and the **broker's log**; a subscriber gets nothing if its topic filter does not match.
   - UDP to AGVs: missing **acks** or a heartbeat timeout in our logs.
 
 ## Try it
@@ -623,11 +841,14 @@ S["sources"] = rf'''<section>
 <a href="https://www.rfc-editor.org/rfc/rfc6455" target="_blank">RFC 6455, The WebSocket Protocol <span class="s">· IETF</span></a>
 <a href="https://learn.microsoft.com/dotnet/framework/wcf/system-provided-bindings" target="_blank">WCF system-provided bindings <span class="s">· Microsoft Learn</span></a>
 <a href="{MSMQ}" target="_blank">MSMQ and Windows services <span class="s">· deck in this series</span></a>
+<a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" target="_blank">MQTT Version 5.0 <span class="s">· OASIS</span></a>
+<a href="https://github.com/VDA5050/VDA5050" target="_blank">VDA 5050, AGV to master control over MQTT <span class="s">· VDA / VDMA</span></a>
 <a href="https://learn.microsoft.com/dotnet/core/extensions/channels" target="_blank">System.Threading.Channels <span class="s">· Microsoft Learn</span></a>
 </div>
-{F("IETF; modbus.org; Apache PLC4X; Microsoft Learn")}
+{F("IETF; modbus.org; Apache PLC4X; Microsoft Learn; OASIS; VDA")}
 <aside>## How to use these
 - The RFCs are the official definitions. RFC 768 (UDP) is only three pages and worth reading once.
+- The MQTT 5.0 standard is long; read the sections on PUBLISH, SUBSCRIBE and QoS. VDA 5050 shows MQTT topics used for AGVs.
 - The Modbus TCP implementation guide explains the MBAP header and connection handling.
 - For MC Protocol, Mitsubishi's MELSEC Communication Protocol reference manual (document SH-080008) is the full source; the PLC4X page is a short overview.
 - Wireshark decodes HTTP, WebSocket and Modbus TCP, so you can see every layer of a real packet. For MC Protocol and our AGV format it shows the raw bytes under the UDP or TCP header.</aside>

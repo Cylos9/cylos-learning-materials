@@ -195,3 +195,153 @@ for i, (head, cells) in enumerate(cols):
 d.text(0, 530, "* MSMQ uses the network only between PCs; on one PC the queue manager stores the message locally.", 22, SOFT)
 d.save(OUT / "stacks.svg")
 print("ok")
+
+# ======================= v4 additions: terms, MQTT, grid =======================
+stack_seq("mqtt", "MQTT: layers and messages",
+          "Layers: MQTT packets, optionally inside TLS, on TCP port 1883 or 8883, on IP, on Ethernet or Wi-Fi. Messages: the FMS subscribes to agv/+/state, AGV 7 publishes its state to the broker, the broker forwards a copy to every subscriber and acknowledges the publisher.",
+          [("APPLICATION", "MQTT", "fixed header, topic, payload", "focal"),
+           ("BETWEEN APP AND TRANSPORT", "TLS (optional)", "port 8883 when used", "optional"),
+           ("TRANSPORT", "TCP", "port 1883, kept open", "backend"), IPL,
+           ("LINK", "Ethernet, Wi-Fi", "Wi-Fi on the AGV side", "backend")],
+          [("AGV 7", "publisher"), ("Broker", "e.g. Mosquitto"), ("FMS", "subscriber")],
+          [(2, 1, "SUBSCRIBE agv/+/state", "default"), (0, 1, "PUBLISH agv/7/state", "default"),
+           (1, 0, "PUBACK (QoS 1)", "soft"), (1, 2, "copy to subscribers", "accent"),
+           (0, 1, "next PUBLISH", "default")])
+
+# Point-to-point vs brokered
+d = Diagram("paths", 1664, 330, "Point-to-point and brokered",
+            "Left: in point-to-point communication the sender talks straight to the receiver at its address. Right: in brokered communication the sender hands the message to a broker or queue manager, which delivers it to the receiver later.")
+d.zone(0, 0, 780, 330, "Point-to-point · direct")
+d.zone(884, 0, 780, 330, "Brokered · indirect")
+p1 = [(264, 180), (516, 180)]
+d.arrow(p1, kind="accent"); d.on(p1, "to B's address", color=ACC)
+d.node(24, 120, 240, 120, "Sender A", "knows B")
+d.node(516, 120, 240, 120, "Receiver B", "must be online")
+b1 = [(1108, 180), (1156, 180)]; b2 = [(1394, 180), (1440, 180)]
+d.arrow(b1); d.arrow(b2)
+d.node(908, 120, 200, 120, "Sender A", "knows a name")
+d.node(1156, 110, 238, 140, "Broker", "holds messages", kind="focal")
+d.node(1440, 120, 200, 120, "Receiver B", "reads later")
+d.text(24, 300, "One hop. Both must be up at the same time.", 24, MUTED)
+d.text(908, 300, "Two hops. A and B never meet.", 24, MUTED)
+d.save(OUT / "paths.svg")
+
+# Unicast, broadcast, multicast
+d = Diagram("casts", 1664, 420, "Unicast, broadcast, multicast",
+            "Unicast: the sender reaches one receiver. Broadcast: every machine on the network gets it. Multicast: only the machines that joined the group get it.")
+for i, (lab, hit, cap) in enumerate([("Unicast · one to one", [1], "one chosen receiver"),
+                                     ("Broadcast · one to all", [0, 1, 2], "every machine on the network"),
+                                     ("Multicast · one to a group", [0, 2], "only machines in the group")]):
+    x = i * 576
+    d.zone(x, 0, 512, 420, lab)
+    for j, rx in enumerate([x + 16, x + 186, x + 356]):
+        if j in hit:
+            pts = [(x + 256, 150), (x + 256, 260)] if j == 1 else [(x + 256, 150), (x + 256, 200), (rx + 70, 200), (rx + 70, 260)]
+            d.arrow(pts, kind="accent" if i == 0 else "default")
+        d.node(rx, 260, 140, 80, "PC", "gets it" if j in hit else "ignores", kind="backend" if j in hit else "optional", align="center")
+    d.node(x + 156, 60, 200, 90, "Sender", align="center")
+    d.text(x + 256, 390, cap, 24, MUTED, anchor="middle")
+d.save(OUT / "casts.svg")
+
+# Queue vs publish/subscribe
+d = Diagram("fanout", 1664, 460, "Queue and publish/subscribe",
+            "Left: a queue. Two senders put messages in one queue; each message is taken by exactly one of two competing consumers. Right: publish/subscribe. A publisher sends to a topic on a broker; every subscriber gets its own copy.")
+d.zone(0, 0, 800, 460, "Queue · point-to-point · MSMQ")
+d.zone(864, 0, 800, 460, "Publish/subscribe · topics · MQTT")
+for y in (110, 290):
+    d.arrow([(190, y), (210, y), (210, 210), (230, 210)])
+    d.arrow([(420, 210), (480, 210), (480, y), (540, y)], kind="accent" if y == 110 else "default")
+d.node(20, 70, 170, 80, "Sender 1"); d.node(20, 250, 170, 80, "Sender 2")
+d.node(230, 150, 190, 120, "Queue", "msg 1, msg 2", kind="focal")
+d.node(540, 70, 236, 80, "Consumer A", "gets msg 1")
+d.node(540, 250, 236, 80, "Consumer B", "gets msg 2")
+d.text(24, 400, "Each message to ONE consumer.", 24, INK, 600)
+d.text(24, 436, "Many readers share the work: competing consumers.", 22, SOFT)
+for y in (50, 180, 310):
+    d.arrow([(1344, 210), (1392, 210), (1392, y + 40), (1440, y + 40)], kind="accent" if y == 180 else "default")
+d.arrow([(1078, 210), (1124, 210)])
+d.node(888, 170, 190, 80, "Publisher")
+d.node(1124, 150, 220, 120, "Topic", "agv/7/state", kind="store")
+d.node(1440, 50, 200, 80, "Subscriber", "gets a copy")
+d.node(1440, 180, 200, 80, "Subscriber", "gets a copy")
+d.node(1440, 310, 200, 80, "Subscriber", "gets a copy")
+d.text(888, 436, "EVERY subscriber gets its own copy.", 24, INK, 600)
+d.save(OUT / "fanout.svg")
+
+# Interaction patterns
+d = Diagram("patterns", 1664, 430, "Request/response, one-way, streaming",
+            "Request/response: A asks, B answers. One-way: A sends messages and never waits for an answer. Streaming or push: after A opens the channel, B keeps sending updates.")
+for i, (lab, heads, msgs) in enumerate([
+        ("Request / response", ("A", "B"), [(0, 1, "request", "default"), (1, 0, "response", "accent"),
+                                             (0, 1, "request", "default"), (1, 0, "response", "accent")]),
+        ("One-way · fire and forget", ("A", "B"), [(0, 1, "message", "default"), (0, 1, "message", "default"),
+                                                    (0, 1, "message", "default")]),
+        ("Streaming · push", ("A", "B"), [(0, 1, "open / subscribe", "default"), (1, 0, "update", "accent"),
+                                           (1, 0, "update", "accent"), (1, 0, "update", "accent")])]):
+    x = i * 576
+    d.zone(x, 0, 512, 430, lab)
+    xs = [x + 120, x + 392]
+    for nm, cx in zip(heads, xs):
+        d.node(cx - 70, 56, 140, 64, nm, align="center")
+        d.line([(cx, 120), (cx, 420)], color=RULE, sw=3)
+    for j, (a, b, t, st) in enumerate(msgs):
+        y = 180 + j * 64
+        xa, xb = xs[a], xs[b]
+        pts = [(xa + (4 if xb > xa else -4), y), (xb - (4 if xb > xa else -4), y)]
+        d.arrow(pts, kind=st)
+        d.on(pts, t, color=ACC if st == "accent" else MUTED)
+d.save(OUT / "patterns.svg")
+
+# Grid: who talks to whom
+d = Diagram("grid", 1664, 560, "Who talks to whom",
+            "Rows: direct, brokered, no network. Columns: one to one, many senders to one reader (queue), one to many. Direct one to one: HTTPS, WCF, Modbus TCP, MC Protocol, UDP, WebSocket. Direct one to many: UDP broadcast and multicast. Brokered queue: MSMQ. Brokered one to many: MQTT. No network: method call, Channel<T>, events or a shared value.")
+cols = ["One to one · unicast", "Many to one reader · queue", "One to many · pub/sub, cast"]
+rowsd = [("Direct", "point-to-point", 230, [["HTTPS", "WCF", "Modbus TCP", "MC Protocol", "UDP", "WebSocket"], [], ["UDP broadcast", "UDP multicast"]]),
+         ("Brokered", "indirect", 130, [[], ["MSMQ"], ["MQTT", "MSMQ multicast"]]),
+         ("No network", "in-process", 130, [["method call"], ["Channel<T>"], ["event, shared value"]])]
+cx0, cw = 250, 460
+for c, lab in enumerate(cols):
+    d.text(cx0 + c * (cw + 12) + 16, 30, lab, 22, INK, 600)
+y = 54
+for name, sub, hgt, cells in rowsd:
+    d.text(0, y + 44, name, 26, INK, 600)
+    d.text(0, y + 78, sub, 22, SOFT)
+    for c, items in enumerate(cells):
+        x = cx0 + c * (cw + 12)
+        d.zone(x, y, cw, hgt - 12)
+        px, py = x + 14, y + 14
+        for t in items:
+            w = max(96, int(len(t) * 11.5) + 40)
+            if px + w > x + cw - 10:
+                px, py = x + 14, py + 100
+            focal = t in ("MSMQ", "MQTT")
+            d.node(px, py, w, 80, t, kind="focal" if focal else ("optional" if "multicast" in t and "MSMQ" in t else "backend"),
+                   align="center", name_size=20)
+            px += w + 12
+    y += hgt
+d.save(OUT / "grid.svg")
+
+# Stacks side by side, nine columns (replaces the eight-column version)
+d = Diagram("stacks", 1664, 540, "All nine stacks side by side",
+            "Columns: HTTPS, WCF, Modbus, MC Protocol, UDP to AGVs, WebSocket, MSMQ, MQTT, in-process. Rows: application, transport, network, link. Only the top differs; underneath almost everything is TCP or UDP on IP on Ethernet or Wi-Fi. In-process has only the top.")
+cols = [("HTTPS", [("HTTP+TLS", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("WCF", [("SOAP", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("Modbus", [("Modbus", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("MC", [("MC frame", None), ("TCP/UDP", None), ("IP", None), ("Ethernet", None)]),
+        ("UDP", [("AGV format", None), ("UDP", "f"), ("IP", None), ("Wi-Fi", None)]),
+        ("WebSocket", [("WS+TLS", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("MSMQ", [("MSMQ", None), ("TCP*", None), ("IP*", None), ("Ethernet*", None)]),
+        ("MQTT", [("MQTT", None), ("TCP", None), ("IP", None), ("Wi-Fi, Eth", None)]),
+        ("In-process", [("Channel<T>", "f"), ("none", "o"), ("none", "o"), ("none", "o")])]
+ys = [60, 172, 284, 396]
+for lab, yy in zip(["Application", "Transport", "Network", "Link"], ys):
+    d.text(0, yy + 54, lab, 22, INK, 600)
+for i, (head, cells) in enumerate(cols):
+    x = 150 + i * 168
+    d.text(x + 79, 34, head, 22, INK, 600, anchor="middle")
+    for r, (t, k) in enumerate(cells):
+        kind = {"f": "focal", "o": "optional", None: ("store" if r == 0 else "backend")}[k]
+        d.node(x, ys[r], 158, 96, t, kind=kind, align="center", name_size=22)
+d.text(0, 530, "* MSMQ uses the network only between PCs; on one PC the queue manager stores the message locally.", 22, SOFT)
+d.save(OUT / "stacks.svg")
+print("v4 ok")

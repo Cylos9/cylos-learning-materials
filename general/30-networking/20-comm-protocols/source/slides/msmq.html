@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">07 MSMQ · layers and messages</p>
-<h2 class="title">A message for a queue: no network on one PC, TCP 1801 between PCs</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 24</span></div>
+<p class="eyebrow">07 MSMQ · Brokered</p>
+<h2 class="title">Into a queue: no network on one PC, TCP 1801 between</h2>
+<p class="idc"><span><b>Path</b> Brokered</span><span><b>Fan-out</b> Queue: many to one reader</span><span><b>Pattern</b> One-way</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 MSMQ is different from the protocols before it: the two services never talk to each other directly. The sender gives a message to the **queue manager** (the MSMQ Windows service), which stores it in a **queue**. Later, the receiver asks the queue manager for the next message. On one PC, no network is involved at all. Between PCs, the two queue managers move the message over **TCP port 1801**.
 

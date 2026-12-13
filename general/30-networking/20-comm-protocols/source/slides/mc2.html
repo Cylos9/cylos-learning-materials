@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">03 MC Protocol · how it talks</p>
-<h2 class="title">Like Modbus in shape, with Mitsubishi frames and a choice of TCP or UDP</h2>
+<p class="eyebrow">04 MC Protocol · how it talks</p>
+<h2 class="title">Like Modbus, with Mitsubishi frames and TCP or UDP</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">TCP connection kept open, or UDP datagrams. The PLC setting decides.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The PLC does not start, so the FMS polls.</div></div><div class="row"><div class="k">Framing</div><div class="v">On TCP, the 3E header carries a data length. On UDP, one datagram is one frame.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP, or none on UDP. MC adds an end code and a monitoring timer.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">Port chosen in the PLC's Ethernet settings. The FMS connects or sends.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: TCP vs UDP (slide 14), framing (slide 15), PLC on the equipment network (slide 19).</p>
-<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 MC Protocol talks like Modbus: the FMS asks, the PLC answers, and the FMS polls to notice changes. Its special points are the choice of TCP or UDP and the settings that both sides must match.
 

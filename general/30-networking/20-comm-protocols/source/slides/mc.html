@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">03 MC Protocol · layers and messages</p>
-<h2 class="title">Mitsubishi's request format, on TCP or UDP, straight into PLC memory</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 24</span></div>
+<p class="eyebrow">04 MC Protocol · Direct · request/response</p>
+<h2 class="title">Mitsubishi frames, on TCP or UDP, into PLC memory</h2>
+<p class="idc"><span><b>Path</b> Direct</span><span><b>Fan-out</b> One to one</span><span><b>Pattern</b> Request/response, polled</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 MC Protocol (MELSEC Communication Protocol) is how a PC reads and writes the memory of a Mitsubishi PLC. In shape it is like Modbus: a small request, a small reply. The differences: it uses Mitsubishi's own frame layout and device names (D, M, X, Y), and it can run on **TCP or UDP**.
 

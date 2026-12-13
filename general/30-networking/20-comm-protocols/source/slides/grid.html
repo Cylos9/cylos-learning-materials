@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Summary · who talks to whom</p>
+<h2 class="title">Nine protocols on one grid: path down, fan-out across</h2>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: summary of slides 9 to 26</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+This grid places every protocol by the two questions from the terms section: is there a middleman (rows), and how many receive one message (columns). It is the quickest way to pick a protocol for a new link.
+
+## Reading the grid
+- **Direct, one to one**: HTTPS, WCF, Modbus TCP, MC Protocol, UDP and WebSocket. The sender knows the receiver's address. Most FMS links live here.
+- **Brokered, queue**: MSMQ. Many services drop messages in one queue; each message is taken by one reader (the logger, the dispatcher). The reader may be offline for a while.
+- **Brokered, one to many**: MQTT. One AGV publishes its state once; every subscriber gets a copy.
+- **No network**: in-process. Threads share memory inside one program.
+- **UDP** can also broadcast or multicast (the dashed note), but our AGV link uses plain unicast.
+
+## How to use it
+- Need an answer right now from one device? Pick a direct request/response protocol.
+- Need the message to survive while the receiver is down? Pick a queue.
+- Need many listeners without the sender knowing them? Pick pub/sub.
+
+## Key words
+- **Decoupling**: the broker separates sender and receiver in space (no address needed), time (not both online) and sync (sender does not wait).</aside>
+</section>

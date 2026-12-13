@@ -1,27 +1,29 @@
 <section>
-<p class="eyebrow">Comparison · how they talk</p>
-<h2 class="title">The five answers for all eight protocols</h2>
-<table class="tt" style="margin-top:28px;font-size:23px" data-compact="1"><tbody>
-<tr><th></th><th>Connection</th><th>Pattern</th><th>Framing</th><th>Reliability</th><th>Port</th></tr>
-<tr class="hl"><td style="white-space:nowrap">UDP to AGVs</td><td>None</td><td>Both send</td><td>1 datagram</td><td>Our code</td><td>5000</td></tr>
-<tr><td style="white-space:nowrap">Modbus TCP</td><td class="s">TCP, kept</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP + ID</td><td class="s">502</td></tr>
-<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">TCP or none</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP or ours</td><td class="s">Set in PLC</td></tr>
-<tr><td style="white-space:nowrap">HTTPS</td><td class="s">TCP + TLS</td><td class="s">Request</td><td class="s">Content-Length</td><td class="s">TCP + status</td><td class="s">443</td></tr>
-<tr><td style="white-space:nowrap">WebSocket</td><td class="s">TCP + TLS, kept</td><td class="s">Push both ways</td><td class="s">Frame length</td><td class="s">TCP, reconnect</td><td class="s">443</td></tr>
-<tr><td style="white-space:nowrap">WCF proxy</td><td class="s">TCP</td><td class="s">Method call</td><td class="s">HTTP or net.tcp</td><td class="s">TCP + faults</td><td class="s">808 or 443</td></tr>
-<tr><td style="white-space:nowrap">MSMQ</td><td class="s">None (TCP between PCs)</td><td class="s">Queue</td><td class="s">Whole messages</td><td class="s">Store, forward</td><td class="s">1801</td></tr>
-<tr><td style="white-space:nowrap">In-process</td><td class="s">None</td><td class="s">Hand-off</td><td class="s">None</td><td class="s">Until a crash</td><td class="s">None</td></tr>
+<p class="eyebrow">Summary · ID cards and answers</p>
+<h2 class="title">All nine protocols in one table</h2>
+<table class="tt" style="margin-top:24px;font-size:22px" data-compact="1"><tbody>
+<tr><th></th><th>Path</th><th>Fan-out</th><th>Pattern</th><th>Transport</th><th>Port</th><th>Reliability</th></tr>
+<tr><td style="white-space:nowrap">HTTPS</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request/response</td><td class="s">TCP + TLS</td><td class="s">443</td><td class="s">TCP + status code</td></tr>
+<tr><td style="white-space:nowrap">WCF proxy</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request/response</td><td class="s">TCP</td><td class="s">808 or 443</td><td class="s">TCP + faults</td></tr>
+<tr><td style="white-space:nowrap">Modbus TCP</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request, polled</td><td class="s">TCP</td><td class="s">502</td><td class="s">TCP + transaction ID</td></tr>
+<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Request, polled</td><td class="s">TCP or UDP</td><td class="s">Set in PLC</td><td class="s">TCP or our code</td></tr>
+<tr class="hl"><td style="white-space:nowrap">UDP to AGVs</td><td>Direct</td><td>1 to 1</td><td>One-way, both ways</td><td>UDP</td><td>5000</td><td>Our code</td></tr>
+<tr><td style="white-space:nowrap">WebSocket</td><td class="s">Direct</td><td class="s">1 to 1</td><td class="s">Streaming, push</td><td class="s">TCP + TLS</td><td class="s">443</td><td class="s">TCP, reconnect</td></tr>
+<tr><td style="white-space:nowrap">MSMQ</td><td class="s">Brokered</td><td class="s">Queue</td><td class="s">One-way</td><td class="s">TCP between PCs</td><td class="s">1801</td><td class="s">Stored, forwarded</td></tr>
+<tr><td style="white-space:nowrap">MQTT</td><td class="s">Brokered</td><td class="s">1 to many</td><td class="s">One-way, push</td><td class="s">TCP</td><td class="s">1883 / 8883</td><td class="s">TCP + QoS 0/1/2</td></tr>
+<tr><td style="white-space:nowrap">In-process</td><td class="s">None</td><td class="s">Queue / shared</td><td class="s">Hand-off</td><td class="s">None</td><td class="s">None</td><td class="s">Until a crash</td></tr>
 </tbody></table>
-<div class="footer"><span>Source: summary of slides 5 to 20</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: summary of slides 9 to 26</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
-This table answers the five questions from slide 3 for every protocol, in one place. The highlighted row is the AGV link, the only one where our own code must provide all the reliability.
+This table puts every protocol's ID card and its key answers in one place. The highlighted row is the AGV link, the only one where our own code must provide all the reliability.
 
 ## Patterns to notice
-- **Connection**: most links keep one TCP connection open. Only the AGV link (and MC Protocol in UDP mode) has none; MSMQ and in-process have no connection between the two programs at all.
-- **Pattern**: Modbus and MC Protocol are the only ones where the FMS must poll, because the device cannot start a message. WebSocket and UDP let either side speak first.
-- **Framing**: every TCP protocol carries a length (or an end marker), because TCP is a byte stream (networking basics slide 15). UDP, MSMQ and in-process keep messages whole by themselves.
-- **Reliability**: TCP does most of the work for most links. Each protocol then adds its own way to report failure: a transaction ID and exception code (Modbus), an end code (MC), a status code (HTTP), a fault (WCF).
-- **Port**: well-known defaults (502, 443, 808, 1801) except where we or the PLC choose (AGV port, MC port).
+- **Path**: six of nine are direct. Only MSMQ and MQTT put a broker in the middle; in-process needs no network at all.
+- **Fan-out**: everything direct is one to one. A queue (MSMQ) gives each message to one reader; pub/sub (MQTT) copies it to every subscriber.
+- **Pattern**: Modbus and MC Protocol are the only ones where the FMS must poll, because the device cannot start a message. WebSocket, UDP and MQTT let data be pushed as it happens.
+- **Transport**: TCP almost everywhere. UDP only for the AGV link (and MC Protocol if the PLC is set that way).
+- **Port**: well-known defaults (443, 502, 808, 1801, 1883) except where we or the PLC choose (AGV port, MC port).
+- **Reliability**: TCP does most of the work for most links. Each protocol adds its own way to report failure: a status code (HTTP), a fault (WCF), an exception code (Modbus), an end code (MC). Brokers add storage (MSMQ) or QoS levels (MQTT: 0 at most once, 1 at least once, 2 exactly once).
 
 ## How to use it
 When you add a new link to the FMS, fill in a new row first. The empty or difficult cells show what your code must handle.</aside>

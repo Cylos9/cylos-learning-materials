@@ -1,0 +1,24 @@
+<section>
+<p class="eyebrow">Terms · interaction pattern</p>
+<h2 class="title">Ask and wait, send and forget, or keep the updates coming</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: Hohpe and Woolf, Enterprise Integration Patterns</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+The third axis is the shape of the conversation over time.
+- **Request/response**: A asks, waits, and B answers. Every request gets exactly one response (or a timeout). HTTPS, WCF, Modbus and MC Protocol.
+- **One-way (fire and forget)**: A sends and moves on. There is no built-in answer; if A needs one, it must come as a separate message. UDP datagrams, an MSMQ send, an MQTT publish.
+- **Streaming / push**: after A opens a channel or subscribes once, B keeps sending updates whenever something changes, without being asked each time. WebSocket pushes, an MQTT subscription, the AGV status stream.
+
+## Key words
+- **Synchronous**: the caller waits for the answer (request/response).
+- **Asynchronous**: the caller does not wait (one-way, push). In C#, `async`/`await` makes waiting cheap, but the conversation can still be request/response.
+- **Polling**: imitating push with repeated requests ("anything new?"). Modbus and MC Protocol must poll because the device never starts a message.
+
+## Why it matters
+- Request/response is easy to reason about: every call has a clear result.
+- One-way is fast and decoupled, but you must design how failures are reported.
+- Push gives the lowest delay for changes, but the receiver must cope with bursts and reconnects.
+
+## Nearest C++ idea
+Request/response: a function call with a return value. One-way: posting to a queue. Push: registering a callback.</aside>
+</section>

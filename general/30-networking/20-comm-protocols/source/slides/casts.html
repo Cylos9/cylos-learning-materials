@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">Terms · fan-out at the network level</p>
+<h2 class="title">Unicast, broadcast and multicast: one, all, or a group</h2>
+<svg style="margin-top:40px"></svg>
+<div class="spacer"></div><p class="callout">First seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a> slide 16. These work inside one network, and only with UDP.</p>
+<div class="footer"><span>Source: RFC 919 (broadcast), RFC 1112 (multicast); networking basics, slide 16</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+**Fan-out** means: how many receivers get one message. At the network level there are three choices.
+- **Unicast (one to one)**: the packet is addressed to one IP address. Almost all traffic is unicast. Every TCP connection is unicast.
+- **Broadcast (one to all)**: the packet is addressed to the network's broadcast address (for example 192.168.10.255). Every machine on that network receives it, wanted or not. Routers do not forward it to other networks.
+- **Multicast (one to a group)**: the packet is addressed to a group address (224.0.0.0 to 239.255.255.255). Only machines that **joined** the group take it; switches with IGMP snooping deliver it only to their ports.
+
+## Why only UDP
+TCP is a conversation between exactly two endpoints, so it cannot broadcast or multicast. Broadcast and multicast are always UDP.
+
+## In an FMS
+- **Unicast**: everything in our FMS map, including the AGV link (the FMS sends to each AGV's own IP).
+- **Broadcast**: sometimes used for discovery ("which AGVs are out there?") or a fleet-wide emergency stop message. It loads every machine on the network, so use sparingly.
+- **Multicast**: used by some protocols for discovery (ROS 2's DDS) or to send the same data to many machines at once.
+
+## Network fan-out vs broker fan-out
+Brokers do fan-out at the **application** level instead: an MQTT broker sends one copy per subscriber over each subscriber's own unicast TCP connection. That works across networks and with TCP reliability, at the cost of a broker (next slide).</aside>
+</section>

@@ -1,9 +1,9 @@
 <section>
 <p class="eyebrow">07 MSMQ · how it talks</p>
-<h2 class="title">One-way hand-off: the sender never waits, the receiver takes it later</h2>
+<h2 class="title">One-way: the sender never waits, the reader takes it later</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None between the services. Between PCs, the queue managers keep TCP 1801 links.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Queue: one way. Each message goes to exactly one receiver, whenever it is ready.</div></div><div class="row"><div class="k">Framing</div><div class="v">Whole messages. MSMQ stores and delivers each one as a unit.</div></div><div class="row"><div class="k">Reliability</div><div class="v">Store and forward; recoverable messages survive reboots; transactions for exactly once.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 1801 between PCs, opened by the sending queue manager. None on one PC.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: same machine, the packet never leaves the PC (slide 7). More: <a href="../../40-windows/10-msmq-windows-services/deck.html" target="_blank">MSMQ deck</a>.</p>
-<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 MSMQ turns communication into a hand-off: the sender leaves a message and moves on; the receiver collects it when it can. That is why it suits work and logs between Windows services that start and stop independently.
 

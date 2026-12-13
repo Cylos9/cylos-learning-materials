@@ -1,0 +1,30 @@
+<section>
+<p class="eyebrow">08 MQTT · Brokered</p>
+<h2 class="title">Publish to a broker; it copies to every subscriber</h2>
+<p class="idc"><span><b>Path</b> Brokered</span><span><b>Fan-out</b> Pub/sub: one to many</span><span><b>Pattern</b> One-way, push</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: OASIS MQTT Version 5.0; VDA 5050</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+MQTT is a small publish/subscribe protocol. Every program is a **client** that connects to one central **broker**. A client **publishes** messages to a **topic** (such as `agv/7/state`); other clients **subscribe** to topics; the broker sends each published message to every matching subscriber. Nobody talks to anybody directly.
+
+## The left half: the stack
+- **Application, MQTT**: small binary packets: CONNECT, PUBLISH, SUBSCRIBE, PUBACK and so on. A PUBLISH carries the topic name and the **payload** (often JSON).
+- **TLS (optional)**: encryption on port 8883. Dashed, because plain 1883 is common on closed plant networks.
+- **Transport, TCP**: one long-lived connection from each client to the broker.
+- **Network, IP** and **Link**: AGVs on Wi-Fi, servers on Ethernet.
+
+## The right half: the messages
+- **SUBSCRIBE agv/+/state**: the FMS asks for every AGV's state. `+` matches one topic level.
+- **PUBLISH agv/7/state**: AGV 7 sends its state to the broker.
+- **PUBACK (QoS 1)**: the broker confirms it has the message.
+- **Copy to subscribers** (red): the broker forwards it to the FMS and to anyone else subscribed (a dashboard, a logger).
+- **Next PUBLISH**: one second later, the next state.
+
+## Key words
+- **Broker**: the server in the middle, such as Mosquitto, EMQX or HiveMQ.
+- **Topic**: a `/`-separated name. Wildcards: `+` (one level), `#` (all remaining levels).
+- **QoS (quality of service)**: 0 = at most once, 1 = at least once (may duplicate), 2 = exactly once.
+
+## Nearest C++ idea
+The observer pattern across machines, with the broker as the subject.</aside>
+</section>

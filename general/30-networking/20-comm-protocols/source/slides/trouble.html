@@ -1,6 +1,6 @@
 <section>
 <p class="eyebrow">When a link fails</p>
-<h2 class="title">Check from the bottom up: the lower layers fail the same way for every protocol</h2>
+<h2 class="title">Check from the bottom up: lower layers fail alike</h2>
 <table class="tt" style="margin-top:28px;font-size:25px" data-compact="1"><tbody>
 <tr><th>Layer</th><th>Question</th><th>Windows tool</th></tr>
 <tr><td style="white-space:nowrap">Link</td><td class="s">Is the cable or Wi-Fi up, on the right network?</td><td class="m">ipconfig</td></tr>
@@ -9,9 +9,9 @@
 <tr class="hl"><td style="white-space:nowrap">Application</td><td>What did the protocol say? Status, exception or end code</td><td class="m">logs, Wireshark</td></tr>
 </tbody></table>
 <div class="spacer"></div><p class="callout">Same checklist as <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a> slide 24, applied to each protocol. UDP links need Wireshark or our own logs.</p>
-<div class="footer"><span>Source: networking basics, slides 23 and 24</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: networking basics, slides 23 and 24</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
-Because the bottom three layers are shared (slide 21), the first checks are the same for every link. Start at the bottom: if the cable is unplugged, no amount of Modbus debugging will help. Only when the lower layers are fine, look at the protocol's own error.
+Because the bottom three layers are shared (slide 28), the first checks are the same for every link. Start at the bottom: if the cable is unplugged, no amount of Modbus debugging will help. Only when the lower layers are fine, look at the protocol's own error.
 
 ## Layer by layer
 - **Link**: `ipconfig` shows whether the network card has an address on the expected network. For AGVs, check the Wi-Fi signal and access point.
@@ -24,6 +24,7 @@ Because the bottom three layers are shared (slide 21), the first checks are the 
   - MC Protocol: a non-zero **end code**, or no reply if binary/ASCII or the port do not match.
   - WCF: a **fault**, or a Faulted channel.
   - MSMQ: messages stuck in an **outgoing queue** (other PC unreachable) or in the **dead-letter queue**.
+  - MQTT: the **CONNACK return code** (bad credentials, refused) and the **broker's log**; a subscriber gets nothing if its topic filter does not match.
   - UDP to AGVs: missing **acks** or a heartbeat timeout in our logs.
 
 ## Try it

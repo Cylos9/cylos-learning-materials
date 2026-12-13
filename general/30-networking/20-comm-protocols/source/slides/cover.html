@@ -2,25 +2,24 @@
 <div class="cover-bar"></div>
 <p class="eyebrow">Learning · networking, part 2</p>
 <h1 class="display">FMS protocols, layer by layer</h1>
-<p class="lead">UDP to AGVs, Modbus TCP, MC Protocol, HTTPS, WebSocket, WCF, MSMQ and in-process threads: how each one talks, and where it sits in the four-layer model from <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>.</p>
+<p class="lead">HTTPS, WCF, Modbus TCP, MC Protocol, UDP, WebSocket, MSMQ, MQTT and in-process threads: who talks to whom, how each one talks, and where it sits in the four-layer model from <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>.</p>
 <div class="spacer"></div>
 <p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
 <aside>## What this deck is for
 The networking basics deck explained the general machinery: layers, IP addresses, ports, TCP and UDP, framing. This deck uses that machinery on real examples: every link in a C# fleet management system (FMS).
 
+First, a short **terms** section (slides 3 to 7): point-to-point vs brokered, unicast/broadcast/multicast, queue vs publish/subscribe, and request/response vs one-way vs streaming. Every protocol then gets an **ID card** built from those terms: its **path** (direct or brokered), its **fan-out** (who receives a message) and its **pattern**.
+
 For each protocol you get two slides:
 - **A drawing** with two halves. On the left, its **layer stack**: which of the four layers (application, transport, network, link) it uses, and what it puts in each. On the right, a short **message sequence**: who sends what, in which order.
-- **Five answers**, always the same five questions (slide 3): is there a connection, what is the pattern, how are messages framed, who makes it reliable, and which port and who opens it.
+- **Five answers**, always the same five questions (slide 7): is there a connection, what is the pattern, how are messages framed, who makes it reliable, and which port and who opens it.
 
-## The protocols, in the order of the deck
-They go from the simplest stack to the most layered, and end with the one that has no network at all:
-- **UDP** to the AGVs: our own message on bare UDP.
-- **Modbus TCP** and **MC Protocol**: small industrial requests on TCP.
-- **HTTPS**: HTTP inside TLS on TCP.
-- **WebSocket**: starts as HTTPS, then becomes a two-way pipe.
-- **WCF service proxy**: a method call wrapped as a SOAP message.
-- **MSMQ**: a queue between services.
-- **In-process**: threads sharing memory, no layers at all.
+## The protocols, grouped by how they talk
+- **Direct, request/response** (slides 9 to 16): HTTPS, WCF service proxy, Modbus TCP, MC Protocol.
+- **Direct, one-way or streaming** (slides 17 to 20): UDP to the AGVs, WebSocket.
+- **Brokered** (slides 21 to 24): MSMQ (a queue), MQTT (publish/subscribe).
+- **No network** (slides 25 to 26): in-process threads.
+- **Summary** (slides 27 to 30): who-talks-to-whom grid, all stacks, comparison table, troubleshooting.
 
 ## How to use the notes
 Each note gives the idea in plain words, then explains the words on the slide, and points to the slide in the networking basics deck where the general idea was first explained.</aside>

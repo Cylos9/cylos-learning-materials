@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">02 Modbus TCP · how it talks</p>
-<h2 class="title">Request and response over one kept connection, and the FMS always asks</h2>
+<p class="eyebrow">03 Modbus TCP · how it talks</p>
+<h2 class="title">One kept connection, and the FMS always asks</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">One TCP connection, opened by the FMS and kept open.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The device never starts, so the FMS polls.</div></div><div class="row"><div class="k">Framing</div><div class="v">The MBAP header carries a length field, so the stream can be cut into messages.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP delivers in order. Modbus adds a transaction ID, timeouts and exception codes.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 502 on the device. The FMS connects to it.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: TCP is a stream, so mark message ends (slide 15); ports you will meet (slide 12).</p>
-<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 Modbus is "ask, then wait for the answer", over one TCP connection that stays open. The device can never tell the FMS something on its own, so the FMS asks again on a fixed cycle (polling).
 

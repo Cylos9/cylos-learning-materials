@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">02 Modbus TCP · layers and messages</p>
+<p class="eyebrow">03 Modbus TCP · Direct · request/response</p>
 <h2 class="title">A tiny request format on top of a TCP connection</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 24</span></div>
+<p class="idc"><span><b>Path</b> Direct</span><span><b>Fan-out</b> One to one</span><span><b>Pattern</b> Request/response, polled</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 Modbus TCP is a very small application protocol. Each request says "read these inputs" or "write this coil". It travels inside a **TCP connection** to port **502** on the device. Compared with UDP, one extra layer of help is underneath: TCP makes sure every byte arrives, in order.
 

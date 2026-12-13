@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">05 WebSocket · layers and messages</p>
+<p class="eyebrow">06 WebSocket · Direct · one-way, streaming</p>
 <h2 class="title">Starts as HTTPS, then becomes a two-way pipe</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: IETF RFC 6455 (WebSocket); Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 24</span></div>
+<p class="idc"><span><b>Path</b> Direct</span><span><b>Fan-out</b> One to one</span><span><b>Pattern</b> Streaming, push</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: IETF RFC 6455 (WebSocket); Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 A WebSocket begins as a normal HTTPS request: "please upgrade this connection to WebSocket". The server answers **101 Switching Protocols**, and from then on the same TCP connection carries **WebSocket frames** in both directions. HTTP is only used for that first exchange.
 

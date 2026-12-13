@@ -1,0 +1,40 @@
+<section>
+<p class="eyebrow">Terms · how to read the protocol slides</p>
+<h2 class="title">Every protocol gets an ID card and five answers</h2>
+<div class="cols2" style="margin-top:48px;gap:72px">
+<div><p class="label">ID card · on the first slide</p>
+<div class="rows rows-s">
+<div class="row"><div class="k">Layers</div><div class="v">Its stack in the four layers, drawn on the left.</div></div>
+<div class="row"><div class="k">Path</div><div class="v">Direct (point-to-point) or brokered.</div></div>
+<div class="row"><div class="k">Fan-out</div><div class="v">One to one, queue, or one to many.</div></div>
+<div class="row"><div class="k">Pattern</div><div class="v">Request/response, one-way, or streaming.</div></div>
+</div></div>
+<div><p class="label">Five answers · on the second slide</p>
+<div class="rows rows-s">
+<div class="row"><div class="k">Connection?</div><div class="v">Opened and kept, or none? (Basics 14)</div></div>
+<div class="row"><div class="k">Pattern</div><div class="v">Who starts, who waits?</div></div>
+<div class="row"><div class="k">Framing</div><div class="v">Where does a message end? (Basics 15)</div></div>
+<div class="row"><div class="k">Reliability</div><div class="v">Who notices a loss and resends?</div></div>
+<div class="row"><div class="k">Port, who opens</div><div class="v">Which port; who connects? (Basics 11, 21)</div></div>
+</div></div>
+</div>
+<div class="footer"><span>Source: networking basics, slides 11, 14, 15 and 21</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+Every protocol slide pair uses the same layout, so you can compare them at a glance.
+
+## The ID card (first slide of each pair)
+- **Layers**: the left half of the drawing shows which of the four layers the protocol uses and what it puts in each.
+- **Path**: **direct** (point-to-point: the sender talks straight to the receiver's address) or **brokered** (a middleman holds the message). Slide 3.
+- **Fan-out**: how many receive one message. **One to one** (unicast), a **queue** (many senders, each message to one reader), or **one to many** (publish/subscribe, broadcast, multicast). Slides 4 and 5.
+- **Pattern**: **request/response**, **one-way** (fire and forget) or **streaming/push**. Slide 6.
+
+## The five answers (second slide of each pair)
+- **Connection?** TCP-based protocols open a connection first (SYN, SYN-ACK, ACK) and keep it. UDP-based ones just send. Networking basics slide 14.
+- **Pattern**: the detail behind the ID card: who starts, who waits, and whether the FMS must poll.
+- **Framing**: TCP is a byte stream, so every TCP protocol must mark where each message ends, usually with a length field (networking basics slide 15). UDP keeps each datagram whole.
+- **Reliability**: TCP resends lost bytes; with UDP our own code must. Brokers add their own guarantees (stored messages, QoS levels).
+- **Port, who opens**: the server listens on a known port; the client connects (networking basics slides 11 and 21). With a broker, everybody connects to the broker.
+
+## Try it
+For any new link, fill in the ID card and the five answers first. A blank cell shows what your code must handle.</aside>
+</section>

@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">05 WebSocket · how it talks</p>
+<p class="eyebrow">06 WebSocket · how it talks</p>
 <h2 class="title">One kept connection, and either side may send at any time</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">One TCP + TLS connection, opened by an HTTP upgrade and kept open.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Push both ways. The FMS sends updates without being asked.</div></div><div class="row"><div class="k">Framing</div><div class="v">Each WebSocket frame has its own length field; messages arrive whole.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP while the connection is open. After a drop: reconnect, then reload a snapshot.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 443, the same as HTTPS. The browser connects.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: ports (slide 11), TCP keeps order (slide 14), framing (slide 15).</p>
-<div class="footer"><span>Source: IETF RFC 6455 (WebSocket); Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: IETF RFC 6455 (WebSocket); Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 WebSocket keeps one connection open so the FMS can push changes the moment they happen. Your code must expect that connection to break, and recover cleanly.
 

@@ -1,9 +1,9 @@
 <section>
-<p class="eyebrow">04 HTTPS · how it talks</p>
-<h2 class="title">Request and response with a status code, over a reused encrypted connection</h2>
+<p class="eyebrow">01 HTTPS · how it talks</p>
+<h2 class="title">Request, response and status code on one encrypted link</h2>
 <div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">TCP, then a TLS handshake. Kept alive and reused for later requests.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The client always starts; the server only answers.</div></div><div class="row"><div class="k">Framing</div><div class="v">Headers end with a blank line; Content-Length says how long the body is.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP delivers. Every request gets a status code or a timeout; retries must be safe.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 443 by default. The WMS connects to the FMS.</div></div></div>
 <div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: ports (slides 11 and 12), firewall rules for incoming connections (slide 18).</p>
-<div class="footer"><span>Source: IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 HTTPS is a polite conversation: the client asks, the server always answers with a status code, and everything is encrypted. It is ideal when another team's system (the WMS) must call the FMS.
 

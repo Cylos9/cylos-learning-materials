@@ -2,7 +2,7 @@
 <p class="eyebrow">The map</p>
 <h2 class="title">Solid links are TCP; the dashed one is UDP</h2>
 <svg style="margin-top:28px"></svg>
-<div class="footer"><span>Source: FMS layout as described for this deck; networking basics, slide 21</span><span>1 / 24</span></div>
+<div class="footer"><span>Source: FMS layout as described for this deck; networking basics, slide 21</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 This is the same FMS map as before, now drawn by **transport**. Solid arrows are **TCP connections**; the dashed arrow is **UDP**. The services on one PC talk through **MSMQ**, which needs no network when sender and receiver are on the same PC. Inside the dispatcher, threads share memory (**in-process**).
 
@@ -18,7 +18,7 @@ This is the same FMS map as before, now drawn by **transport**. Solid arrows are
 
 ## Why this matters
 - The **firewall** on the FMS PC must allow incoming TCP on the ports it listens on (HTTPS, WebSocket) and UDP on the AGV port. Outgoing connections to I/O devices and PLCs are usually allowed by default (networking basics, slide 18).
-- When a link fails, the transport tells you which tools work: TCP links can be tested with "is the port open?"; UDP links cannot, because there is no connection to test (slide 23 here).
+- When a link fails, the transport tells you which tools work: TCP links can be tested with "is the port open?"; UDP links cannot, because there is no connection to test (slide 30 here).
 
 ## Key words
 - **Listens**: a server program waits for connections on a fixed port. **Connects**: a client opens a connection to that port.

@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">08 In-process · layers and messages</p>
-<h2 class="title">Threads in one program pass objects through memory: only the top layer exists</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 24</span></div>
+<p class="eyebrow">09 In-process · No network</p>
+<h2 class="title">Threads pass objects through memory: only the top layer</h2>
+<p class="idc"><span><b>Path</b> None: shared memory</span><span><b>Fan-out</b> Queue or shared value</span><span><b>Pattern</b> Hand-off</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 When two parts of the FMS are threads in the same process, they do not need any network layer. One thread puts an object into a thread-safe container; another thread takes it out. No packet is built, no header is added, no port is used. Only the "application" idea is left: what the object means.
 

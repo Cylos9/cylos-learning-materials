@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">01 UDP to AGVs · layers and messages</p>
-<h2 class="title">Our own message on bare UDP: the thinnest stack in the FMS</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: RFC 768 (UDP); networking basics, slides 13, 14, 20</span><span>1 / 24</span></div>
+<p class="eyebrow">05 UDP to AGVs · Direct · one-way, streaming</p>
+<h2 class="title">Our own message on bare UDP: the thinnest stack</h2>
+<p class="idc"><span><b>Path</b> Direct</span><span><b>Fan-out</b> One to one (can broadcast)</span><span><b>Pattern</b> One-way, both ways</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: RFC 768 (UDP); networking basics, slides 13, 14, 20</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 The AGV link is the simplest stack in the FMS. On top is **our own message format** (for example: sequence number, message type, data). Right under it is **UDP**. There is no extra protocol in between, and no connection: the FMS just sends a datagram to the AGV's IP address and port.
 

@@ -1,8 +1,9 @@
 <section>
-<p class="eyebrow">04 HTTPS · layers and messages</p>
+<p class="eyebrow">01 HTTPS · Direct · request/response</p>
 <h2 class="title">HTTP inside TLS on TCP: one extra layer for encryption</h2>
-<svg style="margin-top:36px"></svg>
-<div class="footer"><span>Source: IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)</span><span>1 / 24</span></div>
+<p class="idc"><span><b>Path</b> Direct</span><span><b>Fan-out</b> One to one</span><span><b>Pattern</b> Request/response</span></p>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)</span><span>1 / 31</span></div>
 <aside>## The idea in plain words
 HTTPS is HTTP (the web's request format) sent inside **TLS** (encryption) on a **TCP** connection. TLS sits between the application and transport layers: it takes HTTP's bytes, encrypts them, and hands them to TCP. That is why the stack has five boxes here.
 

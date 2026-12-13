@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">Terms · path</p>
+<h2 class="title">Direct or brokered: does a middleman hold the message?</h2>
+<svg style="margin-top:36px"></svg>
+<div class="cols3" style="margin-top:44px;gap:56px">
+<div class="item"><h3>Space</h3><p class="desc">The sender needs no address, only a name: a queue or a topic.</p></div>
+<div class="item"><h3>Time</h3><p class="desc">Sender and receiver need not be online at the same time.</p></div>
+<div class="item"><h3>Sync</h3><p class="desc">The sender does not wait for the receiver to finish.</p></div>
+</div>
+<div class="footer"><span>Source: Hohpe and Woolf, Enterprise Integration Patterns; Eugster et al., The Many Faces of Publish/Subscribe</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+There are two ways for a message to travel.
+- **Point-to-point (direct)**: the sender knows the receiver's address (IP and port) and talks to it straight away. Both must be running at the same moment. HTTPS, WCF, Modbus, MC Protocol, UDP and WebSocket work this way.
+- **Brokered (indirect)**: the sender hands the message to a middleman, a **broker** (MQTT) or **queue manager** (MSMQ). The middleman stores it and delivers it to the receiver. Software built this way is called **message-oriented middleware**.
+
+## Decoupling: what the middleman buys you
+The three cards on the slide are the three kinds of **decoupling**, the standard reason for using a broker:
+- **Space**: the sender only knows a name (a queue like `fms.orders`, a topic like `agv/7/state`). It does not know which machine, or how many machines, will read it. Receivers can move or be added without changing the sender.
+- **Time**: the receiver can be stopped, restarting or busy. Messages wait at the broker.
+- **Sync (synchronization)**: the sender drops the message and carries on; it never blocks waiting for the receiver to process it.
+
+## The price
+- One more component to install, run and monitor. If the broker is down, nobody can talk.
+- One more hop, so a little more delay.
+- Answers are harder: if the sender needs a reply, the receiver must send one back through the broker.
+
+## Nearest C++ idea
+Direct: calling a function on another object. Brokered: putting a task in a thread-safe queue that another thread will read later.</aside>
+</section>

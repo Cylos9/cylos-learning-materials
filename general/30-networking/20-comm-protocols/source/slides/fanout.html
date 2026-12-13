@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Terms · fan-out through a broker</p>
+<h2 class="title">Queue: one reader per message. Topic: a copy for all</h2>
+<svg style="margin-top:40px"></svg>
+<div class="footer"><span>Source: Hohpe and Woolf, Enterprise Integration Patterns: Point-to-Point Channel, Publish-Subscribe Channel</span><span>1 / 31</span></div>
+<aside>## The idea in plain words
+Both sides of this drawing use a middleman, but they deliver differently.
+- **Queue (point-to-point channel)**: many senders can put messages in one queue. Each message is **taken by exactly one reader** and then it is gone. If several readers watch the same queue, they share the work: that is called **competing consumers**. MSMQ works this way.
+- **Publish/subscribe (pub/sub)**: a publisher sends a message to a **topic**. The broker gives **every subscriber its own copy**. Publishers and subscribers do not know about each other. MQTT works this way.
+
+## Key words on this slide
+- **Consumer / reader**: a program that takes messages from a queue.
+- **Competing consumers**: several readers on one queue; each message goes to whichever is free. A simple way to spread work over several workers.
+- **Topic**: a name for a stream of messages, such as `agv/7/state`. MQTT topics are levels separated by `/`; `agv/+/state` subscribes to every AGV's state.
+- **Subscriber**: a program that has asked the broker for a topic.
+
+## How to choose
+- "This job must be done once" (an order, a log record to write): use a **queue**.
+- "Everyone interested should know" (an AGV's position, an alarm): use **pub/sub**.
+
+## A note on MSMQ
+MSMQ is a queue: many senders, one reader per message. It also has a rarely used multicast mode (one message to several queues through a multicast address), but in practice systems use plain queues.
+
+## Nearest C++ idea
+Queue: a `std::queue` popped by worker threads; each item is popped once. Pub/sub: the observer pattern, a signal with many slots; every slot is called.</aside>
+</section>
