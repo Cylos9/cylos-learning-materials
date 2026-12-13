@@ -1,0 +1,34 @@
+<section>
+<p class="eyebrow">04 Today · related ideas</p>
+<h2 class="title">Side by side: who gets the message, what sits in the middle</h2>
+<table class="tt" style="margin-top:32px;font-size:26px" data-compact="1"><tbody>
+<tr><th></th><th>MSMQ</th><th>MQTT</th><th>ROS 2</th></tr>
+<tr><td style="white-space:nowrap">Pattern</td><td class="s">Queue: one receiver per message</td><td class="s">Pub/sub on topics</td><td class="s">Pub/sub, plus services and actions</td></tr>
+<tr><td style="white-space:nowrap">In the middle</td><td class="s">A queue manager on every PC</td><td class="s">One central broker</td><td class="s">Nothing: peers find each other</td></tr>
+<tr><td style="white-space:nowrap">Keeps messages</td><td class="s">On disk until taken</td><td class="s">If asked: QoS 1 or 2, retained messages</td><td class="s">A short history, set by QoS</td></tr>
+<tr><td style="white-space:nowrap">Runs on</td><td class="s">Windows only</td><td class="s">Anything, even microcontrollers</td><td class="s">Linux first; also Windows, macOS</td></tr>
+<tr class="hl"><td style="white-space:nowrap">Typical use</td><td>Between Windows services</td><td>IoT; FMS to AGV links (VDA 5050)</td><td>Inside a robot, robot to robot</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: OASIS MQTT 5.0; VDA 5050; ROS 2 documentation</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+The same job, three designs. Pick by asking: should each message reach **one** worker or **everyone** interested? Must it survive a crash? Is there a server in the middle? Which operating systems are involved?
+
+## Row by row
+- **Pattern**: MSMQ is a queue. MQTT and ROS 2 are publish/subscribe. ROS 2 also has **services** (request and reply, like a function call over the network) and **actions** (long tasks such as "drive to B" with progress feedback and cancel).
+- **In the middle**: MSMQ has no central server, but every PC runs its own queue manager (slide 18). MQTT needs one broker that all clients connect to over TCP (port 1883, or 8883 with TLS). ROS 2 nodes discover each other, by default with DDS multicast on the local network.
+- **Keeps messages**:
+  - MSMQ stores recoverable messages on disk until a receiver takes them.
+  - MQTT has three **QoS levels**: 0 = at most once (may be lost), 1 = at least once (may duplicate), 2 = exactly once. A **retained message** is the last value kept by the broker for new subscribers. A **persistent session** keeps messages for a client that is offline for a while. It is not built for long-term storage.
+  - ROS 2 **QoS** settings choose reliable or best-effort delivery and how many past messages to keep (`depth`). With `transient_local` durability, a late subscriber still gets the latest messages. Data is not stored on disk.
+- **Runs on**: MSMQ is a Windows feature. MQTT clients exist for nearly every language and device. ROS 2 targets Ubuntu Linux first, with Windows and macOS also supported.
+- **Typical use**:
+  - MSMQ: reliable work hand-off between processes on Windows servers.
+  - MQTT: sensors, machines and vehicles reporting to a server. **VDA 5050**, the German standard interface between a fleet manager and AGVs, uses MQTT: the fleet manager publishes `order` messages, each AGV publishes `state`.
+  - ROS 2: the software inside a robot (sensors, planning, motor control as separate nodes).
+
+## Can they be mixed?
+Yes, and often are. An AGV may run ROS 2 inside, talk VDA 5050 over MQTT to the fleet manager, while the fleet manager's own Windows services hand jobs to each other over MSMQ. Bridges exist between ROS 2 and MQTT.
+
+## For our AGV FMS
+The FMS-to-AGV link is the place where MQTT and VDA 5050 matter most. That is a separate design decision for later.</aside>
+</section>

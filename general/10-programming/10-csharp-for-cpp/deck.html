@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C# for a C++ developer: how the AgvSim solution works</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1600px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:72px}
+.cols2.wide-left{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:56px}
+.item{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.42;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.grid3x2 .item{padding-top:22px;gap:10px}
+.grid3x2 .item h3{font-size:32px}
+.grid3x2 .item .desc{font-size:26px}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:48px;line-height:1;font-weight:700;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:30px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:48px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1200px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.mono,code{font-family:'JetBrains Mono',Consolas,monospace}
+.code{margin:0;padding:28px 32px;background:var(--surface-raised);font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.5;color:var(--ink);white-space:pre}
+.code .c{color:var(--ink-subtle)}
+.code .a{color:var(--accent)}
+.sig{margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.45;color:var(--accent)}
+.label{margin:0 0 20px;font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt{margin-top:56px;width:1664px;border-collapse:collapse;font-size:28px}
+.tt th{text-align:left;padding:18px 24px 18px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:20px 24px 20px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink);vertical-align:top;line-height:1.35}
+.tt td.m{font-family:'JetBrains Mono',Consolas,monospace;font-size:25px;white-space:nowrap}
+.tt td.s{color:var(--ink-muted)}
+.tt tr.hl td{color:var(--accent)}
+.tt.half{width:100%;margin-top:0}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--rule-soft);font-size:26px;line-height:1.35}
+.row:first-child{border-top:2px solid var(--rule)}
+.row .k{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;color:var(--ink)}
+.row .v{color:var(--ink-muted)}
+a{color:var(--accent)}
+.tt[data-compact] td{padding:14px 24px 14px 0}
+.cpp{margin:0;font-size:24px;line-height:1.4;color:var(--accent-2)}
+.code.sm{font-size:22px;padding:24px 28px}
+.cols2.top{margin-top:56px;align-items:start}
+.tt td.c{color:var(--accent-2)}
+.code,.mono,code,.sig,.row .k,.tt td.m{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">Learning C# · for a C++ developer</p>
+<h1 class="reveal r3 display">How a C# solution is built, run and organized</h1>
+<p class="reveal r4 lead">Solutions, projects, namespaces, partial classes, what happens under <span class="mono">dotnet run</span>, entry points, and the runtime ideas that differ from C++. Every example comes from the AgvSim code.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Repo: Cylos9/AGV-FMS, branch milestone-1-skeleton</p>
+</div>
+<aside class="notes">## What this deck is for
+You already read C# without trouble, because the syntax is close to C++. What is new is everything around the code: how files become a program, who frees memory, and where a program starts. This deck explains that machinery, one idea per slide.
+
+## How to use the notes
+- Each note starts with the idea in plain words.
+- Then every keyword on the slide is explained: what it is, why it exists, the nearest C++ idea, and where you can see it in AgvSim.
+- Open the file named on the slide in VS Code while you read.
+
+## The four parts
+- **Organization**: solution, project, references, namespaces, access, partial classes.
+- **Build and run**: what `dotnet build` and `dotnet run` really do.
+- **Entry points**: where a C# program starts, and how the web server hands control to a framework.
+- **Runtime model**: value vs reference types, garbage collection, async/await, and small surprises.</aside>
+</section>
+<section class="slide" id="s-questions" data-id="questions" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">00 The questions</p>
+<h2 class="reveal r2 title">Three questions you asked, plus the ones a C++ developer usually trips on</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>How is it organized?</h3><p class="desc">Solution, projects and references, namespaces vs folders, and why one class can span several files.</p><p class="kw">.slnx · .csproj · namespace · partial</p></div>
+<div class="item"><span class="num">2</span><h3>What happens on run?</h3><p class="desc">Build turns C# into IL, not machine code. A runtime loads it and compiles each method on first call.</p><p class="kw">MSBuild · IL · CLR · JIT · bin/obj</p></div>
+<div class="item"><span class="num">3</span><h3>Where does it start?</h3><p class="desc">A Main method, often hidden by top-level statements. A web app hands control to a host.</p><p class="kw">Main · top-level statements · host · DI</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Added: value vs reference types, GC vs RAII, async/await, and the small things that surprise C++ people.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>2 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+This slide is the map of the deck. Questions 1 to 3 are the ones you asked. The note under them lists topics that usually confuse C++ developers in their first months of C#.
+
+## Key words on this slide
+- **.slnx**: the solution file. It only lists which projects belong together. Slide 3.
+- **.csproj**: the project file. One project makes one output file. Slide 4.
+- **namespace**: a name prefix for types, like `AgvSim.Core`. Slide 6.
+- **partial**: lets one class be written in several files. Slide 8.
+- **MSBuild**: the build engine behind `dotnet build`. It plays the role of CMake and make together. Slide 9.
+- **IL (Intermediate Language)**: what the C# compiler produces instead of machine code. A portable bytecode. Slide 9.
+- **CLR (Common Language Runtime)**: the program that loads and runs IL. Slide 11.
+- **JIT (just-in-time compiler)**: turns IL into machine code while the program runs. Slide 11.
+- **bin / obj**: the output folder and the scratch folder of a build. Slide 10.
+- **Main / top-level statements**: the entry point, and a shorter way to write it. Slide 13.
+- **host / DI**: how the web server starts and creates objects for you. Slides 14 and 15.
+
+## Why the extra topics
+In C++ you decide memory and lifetime per variable. In C# the language and the runtime decide a lot for you. Knowing these rules early saves many surprises when reading the AgvSim code.</aside>
+</section>
+<section class="slide" id="s-solution" data-id="solution" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">Three levels: a solution lists projects; a project owns its files</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Solution</h3><p class="desc">A list of projects for the editor and for one-command builds. It holds no build rules.</p><p class="kw mono">AgvSim.slnx</p><p class="cpp">C++: a VS .sln, or a top CMakeLists with add_subdirectory</p></div>
+<div class="item"><h3>Project</h3><p class="desc">One .csproj makes exactly one output: a .dll library or an .exe app. Settings and references live here.</p><p class="kw mono">src/AgvSim.Core/AgvSim.Core.csproj</p><p class="cpp">C++: one target, add_library or add_executable</p></div>
+<div class="item"><h3>Source files</h3><p class="desc">Every .cs file under the project folder is compiled, in any sub-folder. You never list files.</p><p class="kw mono">Model/Cell.cs · Engine/Simulation.cs</p><p class="cpp">C++: like file(GLOB_RECURSE …), but standard</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">AgvSim has one solution, five projects: Core, Algorithms, Cli, Server, Tests.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>3 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+C# code is organized in three levels: a **solution** lists projects, each **project** builds one output file, and the project compiles every `.cs` file in its folder.
+
+## Key words on this slide
+- **Solution (AgvSim.slnx)**: a short XML list of projects. It exists so the editor can open everything at once and so one command can build everything. It holds no compiler settings. C++: a Visual Studio `.sln`, or a top-level `CMakeLists.txt` that only calls `add_subdirectory`. Open `AgvSim.slnx`: it just names the four projects under `src/` and the one under `tests/`.
+- **Project (.csproj)**: the real build unit. It names the output type (library or app), the .NET version, and what it depends on. One project always makes exactly one file: a `.dll` library or an app. C++: one CMake target, like `add_library` or `add_executable`. AgvSim has five: Core, Algorithms, Cli, Server, Tests.
+- **Source files**: every `.cs` file under the project folder is compiled automatically, in any sub-folder. You never list files. C++: like `file(GLOB_RECURSE ...)`, but it is the standard behaviour. Example: `src/AgvSim.Core/Model/Cell.cs` and `Engine/Simulation.cs` are both part of AgvSim.Core simply because they sit in that folder.
+
+## What this means in practice
+- `dotnet build` at the repo root finds the `.slnx` and builds all five projects in the right order.
+- `dotnet build src/AgvSim.Cli` builds only the CLI and the projects it needs.
+- To add a new library, add a new folder with a new `.csproj`, then `dotnet sln add` it.
+- There are no headers and no include order. File order does not matter.</aside>
+</section>
+<section class="slide" id="s-csproj" data-id="csproj" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">A .csproj is short because the SDK supplies the defaults</h2>
+<div class="reveal r3 cols2 top wide-left">
+<pre class="code">&lt;Project <span class="a">Sdk="Microsoft.NET.Sdk"</span>&gt;
+  &lt;ItemGroup&gt;
+    &lt;ProjectReference Include="..\AgvSim.Core\…" /&gt;
+    &lt;ProjectReference Include="..\AgvSim.Algorithms\…" /&gt;
+  &lt;/ItemGroup&gt;
+  &lt;PropertyGroup&gt;
+    &lt;OutputType&gt;<span class="a">Exe</span>&lt;/OutputType&gt;
+    &lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;
+    &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+    &lt;Nullable&gt;enable&lt;/Nullable&gt;
+  &lt;/PropertyGroup&gt;
+&lt;/Project&gt;</pre>
+<div class="rows">
+<div class="row"><span class="k">Sdk</span><span class="v">Imports thousands of lines of build rules. Server uses Sdk.Web instead.</span></div>
+<div class="row"><span class="k">OutputType</span><span class="v">Exe makes an app. Leave it out (Core) and you get a library.</span></div>
+<div class="row"><span class="k">TargetFramework</span><span class="v">Which .NET runtime and API set to build against.</span></div>
+<div class="row"><span class="k">ImplicitUsings</span><span class="v">Adds common using lines (System, System.IO, LINQ) to every file.</span></div>
+<div class="row"><span class="k">Nullable</span><span class="v">Turns on null warnings for reference types.</span></div>
+</div>
+</div>
+<p class="reveal r4 kw" style="margin-top:32px">File: src/AgvSim.Cli/AgvSim.Cli.csproj</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>4 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A `.csproj` file is short because most build rules come from the **SDK**, a large set of default rules shipped with .NET. You only write what differs from the defaults.
+
+## Key words on this slide
+- **MSBuild file**: a `.csproj` is read by MSBuild, the .NET build engine. It has properties (settings, in `PropertyGroup`) and items (lists, in `ItemGroup`).
+- **Sdk=&quot;Microsoft.NET.Sdk&quot;**: imports thousands of lines of ready-made rules: compile all `.cs` files, put output in `bin/Debug/net10.0`, offer Debug and Release builds. AgvSim.Server uses `Microsoft.NET.Sdk.Web`, which adds the ASP.NET Core web framework. C++: as if CMake came with a complete preset that already did `add_executable` for you.
+- **ProjectReference**: &quot;this project uses that project&quot;. Explained on the next slide.
+- **OutputType Exe**: makes an app with an entry point. Leave it out and you get a library. AgvSim.Cli has it; AgvSim.Core does not.
+- **TargetFramework net10.0**: which .NET runtime and which set of library APIs to build against. C++: roughly choosing the standard library version and platform at once.
+- **ImplicitUsings**: the build adds common `using` lines (`System`, `System.IO`, LINQ) to every file. That is why `Program.cs` can call `Console.WriteLine` with no `using` at the top. The generated file is `obj/Debug/net10.0/AgvSim.Cli.GlobalUsings.g.cs`.
+- **Nullable**: turns on compiler warnings about null. With it, `string` means &quot;never null&quot; and `string?` means &quot;may be null&quot;. Only warnings; nothing is checked at run time. Slide 19.
+
+## Debug and Release
+`dotnet build` builds Debug by default. `dotnet build -c Release` turns on optimization. There is no per-file `-O2`.
+
+## In AgvSim
+Open `src/AgvSim.Cli/AgvSim.Cli.csproj`: about ten lines, two references, four settings.</aside>
+</section>
+<section class="slide" id="s-references" data-id="references" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">References replace headers and the linker</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>ProjectReference</h3><p class="desc">Use another project in the same solution. It is built first and its .dll is copied next to yours.</p><p class="kw mono">Cli → Core, Algorithms</p><p class="cpp">C++: target_link_libraries(cli core)</p></div>
+<div class="item"><h3>PackageReference</h3><p class="desc">Use a library from NuGet, the package feed. Name and version only; restore downloads it.</p><p class="kw mono">Tests → xunit 2.9.3</p><p class="cpp">C++: vcpkg or Conan, built in</p></div>
+<div class="item"><h3>No headers</h3><p class="desc">A compiled .dll describes its own types. The compiler reads that metadata, so there is nothing to #include.</p><p class="kw">metadata · no ODR · no include order</p><p class="cpp">C++: a .so that carries its own .h inside</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Arrows only point one way. Core references nothing, so it cannot depend on algorithms or the web.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>5 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+In C++ you share code with headers at compile time and the linker at link time. In C# a **reference** does both jobs: the compiler reads type information straight from the other project&#x27;s compiled `.dll`.
+
+## Key words on this slide
+- **ProjectReference**: &quot;use another project from this solution&quot;. When you build, MSBuild builds that project first, gives its `.dll` to the compiler, and copies it next to your output. C++: `target_link_libraries(cli core)`. Example: AgvSim.Cli references Core and Algorithms.
+- **PackageReference**: &quot;use a library from NuGet&quot;, the public package feed. You write a name and a version; the build downloads it. C++: like vcpkg or Conan, but built into the tool. Example: AgvSim.Tests uses `xunit 2.9.3`. Downloaded packages go to a shared cache (`%USERPROFILE%\.nuget\packages`), not into the repo.
+- **Metadata**: every compiled `.dll` contains a full description of its types: classes, methods, parameter types. The compiler reads this instead of headers. This is also what lets IntelliSense, the JSON serializer and the test runner understand code without its source.
+- **No headers**: so there are no forward declarations, no include guards, no one-definition-rule problems, and the order of classes in a file does not matter.
+
+## Why the arrows only point one way
+References cannot form a cycle. AgvSim.Core references nothing, so code in Core cannot even name an algorithm class. The engine only knows the interfaces `IPathPlanner`, `ITrafficPlanner` and `IExecutor`, which live in Core. The project structure enforces the architecture for you.
+
+## Good to know
+References pass through: if Tests referenced only Algorithms, it could still use Core types. AgvSim lists both anyway, for clarity.</aside>
+</section>
+<section class="slide" id="s-namespaces" data-id="namespaces" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">Namespaces are names; folders are only a habit</h2>
+<div class="reveal r3 cols2 top">
+<div>
+<p class="label">Core: three folders, one namespace</p>
+<pre class="code"><span class="c">// Model/Cell.cs</span>
+namespace <span class="a">AgvSim.Core</span>;
+<span class="c">// Engine/Simulation.cs</span>
+namespace <span class="a">AgvSim.Core</span>;
+<span class="c">// Interfaces/IPathPlanner.cs</span>
+namespace <span class="a">AgvSim.Core</span>;</pre>
+</div>
+<div>
+<p class="label">Algorithms: namespace follows folder</p>
+<pre class="code"><span class="c">// PathPlanners/AStar.cs</span>
+namespace AgvSim.Algorithms<span class="a">.PathPlanners</span>;
+<span class="c">// Registry.cs</span>
+using AgvSim.Algorithms.PathPlanners;
+using AgvSim.Core;</pre>
+</div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">The compiler ignores folders. A namespace can span projects, and one project can hold many namespaces.</p>
+<p class="reveal r6 cpp" style="margin-top:16px">C++: same idea as namespace, and using is like using namespace, but scoped to one file</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>6 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A **namespace** is only a name prefix for types, such as `AgvSim.Core.Cell`. The folder a file sits in does not matter to the compiler. Matching folders to namespaces is just a habit.
+
+## Key words on this slide
+- **namespace**: groups type names so they do not clash. Same idea as a C++ `namespace`. The full name of a type is namespace + type name.
+- **namespace X;** (with a semicolon): a file-scoped namespace. Everything in the file belongs to X, with no extra braces or indentation. The older form `namespace X { ... }` still works.
+- **using X;**: lets you write `Cell` instead of `AgvSim.Core.Cell` in this file. Like C++ `using namespace`, but it only affects this one file, so it can never leak the way a `using` in a header can.
+- **global using X;**: the same, for every file in the project. ImplicitUsings (slide 4) generates some of these.
+- **Folder**: where the file sits. Only for humans.
+- **Assembly**: the `.dll` a type is compiled into. A third, separate idea: one namespace can span several assemblies, and one assembly can hold many namespaces.
+
+## In AgvSim
+- **AgvSim.Core** breaks the habit on purpose: its folders `Model`, `Engine` and `Interfaces` all say `namespace AgvSim.Core;`. Other code then needs one `using` line to see all Core types.
+- **AgvSim.Algorithms** follows the habit: `PathPlanners/AStar.cs` is in `AgvSim.Algorithms.PathPlanners`. `Registry.cs` adds `using` lines for the namespaces it needs.
+- Both styles are legal. The editor may show a style hint about the mismatch; it is not an error.</aside>
+</section>
+<section class="slide" id="s-internal" data-id="internal" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">The project boundary is also an access boundary</h2>
+<div class="reveal r3 cols2 top wide-left">
+<pre class="code"><span class="c">// src/AgvSim.Core/Model/Agent.cs</span>
+public <span class="a">sealed</span> class Agent
+{
+    public Cell Position { get; <span class="a">internal set;</span> }
+    public AgentStatus Status { get; <span class="a">internal set;</span> }
+}</pre>
+<div class="rows">
+<div class="row"><span class="k">public</span><span class="v">Any project that references this one.</span></div>
+<div class="row"><span class="k">internal</span><span class="v">Only code in the same project (.dll). The default for top-level types.</span></div>
+<div class="row"><span class="k">private</span><span class="v">Only this type. The default for members.</span></div>
+<div class="row"><span class="k">sealed</span><span class="v">No subclass allowed, like C++ final.</span></div>
+</div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Anyone can read an AGV’s position, but only the engine inside Core can move it.</p>
+<p class="reveal r6 cpp" style="margin-top:16px">C++: internal is like friend for a whole library at once. C++ has no exact match.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>7 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+C# has one more access level than C++: **internal**, which means &quot;visible only inside this project&quot;. AgvSim uses it so that everyone can read an AGV&#x27;s position, but only the engine can change it.
+
+## Key words on this slide
+- **public**: usable by any project that references this one.
+- **internal**: usable only by code in the same project (the same `.dll`). This is the default for a class with no modifier. C++ has no exact match; it is like declaring the whole library a `friend`.
+- **private**: usable only inside this type. The default for members.
+- **sealed**: nobody may inherit from this class. Same as C++ `final`. It tells readers &quot;not designed for inheritance&quot; and lets the runtime make calls faster.
+- **Property { get; internal set; }**: looks like a field but is really a getter and a setter method. Here the getter is public and the setter is internal. The compiler creates the hidden field for you. C++: a private member with a public `get()` and a restricted `set()`.
+
+## In AgvSim
+`src/AgvSim.Core/Model/Agent.cs`: `Position` and `Status` have a public get and an internal set. Code in AgvSim.Algorithms or AgvSim.Server can read them. If a planner tries `agent.Position = ...`, the build fails, because only code inside AgvSim.Core may set it. So a buggy algorithm cannot teleport an AGV.
+
+## Also exists
+`protected` (subclasses), `protected internal` (subclass or same project), `private protected` (subclass and same project). Tests can be given access to internal members with `InternalsVisibleTo`; AgvSim does not need that yet.</aside>
+</section>
+<section class="slide" id="s-partial" data-id="partial" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Organization</p>
+<h2 class="reveal r2 title">A partial class is one class written in several files</h2>
+<div class="reveal r3 cols2 top">
+<div>
+<p class="label">You write</p>
+<pre class="code sm"><span class="c">// GridMapParser.cs</span>
+public <span class="a">partial</span> class GridMapParser
+{
+    [GeneratedRegex(@"^\d+x\d+$")]
+    private static <span class="a">partial</span> Regex SizeLine();
+}</pre>
+</div>
+<div>
+<p class="label">A generator writes, into obj/</p>
+<pre class="code sm"><span class="c">// GridMapParser.g.cs (generated)</span>
+public <span class="a">partial</span> class GridMapParser
+{
+    private static <span class="a">partial</span> Regex SizeLine()
+        =&gt; <span class="c">/* compiled matcher */</span>;
+}</pre>
+</div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Why: tools can regenerate their file at any time without touching your code. The compiler merges all parts into one class.</p>
+<p class="reveal r6 kw" style="margin-top:16px">Illustration only: AgvSim has no partial classes yet.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>8 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A **partial class** is one class whose code is spread over several files. The compiler joins the parts into one class. It exists mainly so that a code-generating tool can own one file while you own another.
+
+## Key words on this slide
+- **partial**: written on every part. All parts must be in the same project and namespace. At run time there is no trace of the split.
+- **Partial method**: a method declared without a body in one part (like a C++ prototype) and given a body in another part, usually generated.
+- **Generator / generated file (.g.cs)**: a tool that writes C# code during the build, into the `obj/` folder. Your file stays untouched, so the tool can regenerate its part at any time.
+- **[GeneratedRegex(...)]**: an attribute (a label in square brackets) that asks a generator to write a fast regular-expression matcher for you. Attributes are metadata that tools read; they are not C++ macros.
+
+## Why it exists
+C++ handles generated code with separate files and `#include` (Qt moc, protobuf). C# has no include, so partial classes fill that role. Common uses:
+- Visual designers: `Form1.cs` (yours) and `Form1.Designer.cs` (rewritten by the designer).
+- Source generators: regex, JSON serialization, logging.
+- Top-level programs: the hidden `Program` class is partial (slide 13).
+
+## In AgvSim
+The example on the slide is an illustration; AgvSim has no partial classes yet. To see generated code, build the Server and look for `*.g.cs` files under `obj/Debug/net10.0/`.</aside>
+</section>
+<section class="slide" id="s-build" data-id="build" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Build and run</p>
+<h2 class="reveal r2 title">dotnet build: restore, compile to IL, copy to bin</h2>
+<svg style="margin-top:48px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-build-title cs-build-desc" width="1680" height="464" viewBox="-8 -8 1680 464"><title id="cs-build-title">What dotnet build does</title><desc id="cs-build-desc">Your code is restored, compiled by Roslyn and written as an assembly of IL; obj holds intermediate files and bin holds what you run.</desc><defs><marker id="cs-build-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="cs-build-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="cs-build-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="cs-build-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M368 56L432 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><path d="M800 56L864 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><path d="M1232 56L1296 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><path d="M616 112L616 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><path d="M1048 112L1048 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><path d="M1480 112L1480 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-build-default)"/><rect rx="9" x="0" y="0" width="368" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="368" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Your code</text><text x="24" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">.cs files + .csproj</text><rect rx="9" x="432" y="0" width="368" height="112" fill="#FFFFFF"/><rect rx="9" x="432" y="0" width="368" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="456" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Restore</text><text x="456" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">NuGet packages, lock</text><rect rx="9" x="864" y="0" width="368" height="112" fill="#FFFFFF"/><rect rx="9" x="864" y="0" width="368" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="888" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Compile</text><text x="888" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">MSBuild runs Roslyn</text><rect rx="9" x="1296" y="0" width="368" height="112" fill="#FFFFFF"/><rect rx="9" x="1296" y="0" width="368" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="1320" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Assembly (.dll)</text><text x="1320" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">IL + metadata</text><rect rx="9" x="432" y="216" width="800" height="112" fill="#FFFFFF"/><rect rx="9" x="432" y="216" width="800" height="112" fill="#F4F4F2" stroke="#111111" stroke-width="3"/><text x="456" y="265" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">obj/</text><text x="456" y="301" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">restore results, generated .g.cs, half-built files</text><rect rx="9" x="1296" y="216" width="368" height="112" fill="#FFFFFF"/><rect rx="9" x="1296" y="216" width="368" height="112" fill="#F4F4F2" stroke="#111111" stroke-width="3"/><text x="1320" y="265" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">bin/</text><text x="1320" y="301" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">what you run</text><text x="0" y="404" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="start">C++: preprocess, compile to machine code, link.  C#: no preprocessor pass, no link step.</text><text x="0" y="440" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">The output is still IL, a portable bytecode. Machine code is made later, at run time.</text></svg>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>9 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+`dotnet build` turns your `.cs` files into a `.dll` that contains **IL**, not machine code. It does this in one compiler call per project, with no separate link step.
+
+## The steps on the diagram
+- **Restore**: reads every PackageReference and ProjectReference, downloads missing NuGet packages, and writes the result to `obj/project.assets.json`. It runs automatically and needs the network only the first time.
+- **Generate**: writes small helper files into `obj/`, such as the global `using` lines.
+- **Compile**: MSBuild calls **Roslyn**, the C# compiler, once per project with all `.cs` files and the referenced `.dll` files. Out comes one assembly.
+- **Copy**: the new `.dll`, its `.pdb` debug symbols, referenced `.dll` files and config files go into `bin/Debug/net10.0/`.
+
+## Key words
+- **IL (Intermediate Language)**: a bytecode that is the same on every CPU. A program called the JIT turns it into machine code later, while the program runs (slide 11). Because IL is high-level, tools like ILSpy can turn a `.dll` back into readable C#. Never put secrets in a `.dll`.
+- **Roslyn**: the name of the C# compiler (`csc`). Your editor uses the same engine for errors and IntelliSense.
+- **Assembly (.dll)**: the compiled output of one project: IL plus metadata. Slide 12.
+- **obj/** and **bin/**: scratch space and final output. Next slide.
+
+## Compared with C++
+C++: preprocess (`#include` pastes text), compile each `.cpp` to an object file, then link. C#: no preprocessor pass, no object files, no linker. Errors are reported for the whole project at once, and a project whose files did not change is skipped.</aside>
+</section>
+<section class="slide" id="s-binobj" data-id="binobj" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Build and run</p>
+<h2 class="reveal r2 title">bin is what runs; obj is the build’s scratch space</h2>
+<table class="reveal r3 tt" style="margin-top:40px;font-size:26px" data-compact="1"><tbody>
+<tr><th>File</th><th>Folder</th><th>What it is</th></tr>
+<tr class="hl"><td class="m">AgvSim.Cli.dll</td><td>bin</td><td class="s">Your code as IL plus metadata. This is the program.</td></tr>
+<tr><td class="m">AgvSim.Cli.exe</td><td>bin</td><td class="s">A small native launcher (apphost) that starts .NET and loads the .dll</td></tr>
+<tr><td class="m">AgvSim.Core.dll, …Algorithms.dll</td><td>bin</td><td class="s">Referenced projects, copied next to the app</td></tr>
+<tr><td class="m">*.runtimeconfig.json</td><td>bin</td><td class="s">Which runtime to load: Microsoft.NETCore.App 10.0</td></tr>
+<tr><td class="m">*.deps.json, *.pdb</td><td>bin</td><td class="s">Dependency list for the loader; debug symbols</td></tr>
+<tr><td class="m">project.assets.json</td><td>obj</td><td class="s">Restore result: every package and version, resolved</td></tr>
+<tr><td class="m">*.GlobalUsings.g.cs</td><td>obj</td><td class="s">Generated global using lines</td></tr>
+</tbody></table>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Both are safe to delete; the next build recreates them. Neither belongs in git.</p>
+<p class="reveal r6 kw" style="margin-top:16px">Path: src/AgvSim.Cli/bin/Debug/net10.0/</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>10 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Every project gets two folders next to its `.csproj`: **bin** holds what you run, and **obj** holds the build&#x27;s working files. Both can be deleted at any time; the next build recreates them. Neither belongs in git.
+
+## The files in the table
+- **AgvSim.Cli.dll**: your program, as IL plus metadata. All your code is in here.
+- **AgvSim.Cli.exe**: a small native launcher (the apphost). It finds the installed .NET runtime and asks it to load the `.dll`. Running the `.exe` and running `dotnet AgvSim.Cli.dll` do the same thing.
+- **AgvSim.Core.dll, AgvSim.Algorithms.dll**: the referenced projects, copied next to the app so they are found at run time.
+- **runtimeconfig.json**: tells the launcher which runtime to start, here `Microsoft.NETCore.App 10.0`.
+- **deps.json**: the list of `.dll` files the app needs and where to find them.
+- **.pdb**: debug symbols, so the debugger can map machine code back to your source lines. Same idea as a C++ `.pdb`.
+- **project.assets.json** (obj): the result of restore: every package and version.
+- **GlobalUsings.g.cs** (obj): the generated `using` lines.
+
+## Folder layout
+`bin/&lt;Configuration&gt;/&lt;TargetFramework&gt;/`, for example `bin/Debug/net10.0/`. C++: like a CMake build directory, but one per project, inside the source tree.
+
+## When something is strange
+After switching branches or changing packages, delete `bin` and `obj` in that project and build again. `dotnet publish -c Release` makes a folder you can copy to another computer.
+
+## In AgvSim
+`.vscode/launch.json` points the debugger at `AgvSim.Cli.dll`, not the `.exe`, because the debugger starts the runtime itself.</aside>
+</section>
+<section class="slide" id="s-run" data-id="run" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Build and run</p>
+<h2 class="reveal r2 title">dotnet run: a runtime starts, then compiles your code as it is called</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-run-title cs-run-desc" width="1680" height="268" viewBox="-8 -8 1680 268"><title id="cs-run-title">What dotnet run does</title><desc id="cs-run-desc">A launcher starts the host, the host starts the CLR, and the JIT compiles each method to machine code the first time Main&#x27;s code calls it.</desc><defs><marker id="cs-run-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="cs-run-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="cs-run-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="cs-run-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M296 68L342 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-run-default)"/><path d="M638 68L684 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-run-default)"/><path d="M980 68L1026 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-run-default)"/><path d="M1322 68L1368 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#cs-run-default)"/><path d="M1516 136L1516 176Q1516 184 1508 184L1182 184Q1174 184 1174 176L1174 136" fill="none" stroke="#C8241B" stroke-width="5" stroke-dasharray="12,8" marker-end="url(#cs-run-accent)"/><text x="1345.0" y="214.9" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">each new method is compiled on its first call</text><rect rx="9" x="0" y="0" width="296" height="136" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="296" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="45" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Launcher</text><text x="24" y="81" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">AgvSim.Cli.exe</text><text x="24" y="113" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">or dotnet x.dll</text><rect rx="9" x="342" y="0" width="296" height="136" fill="#FFFFFF"/><rect rx="9" x="342" y="0" width="296" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="366" y="45" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Host</text><text x="366" y="81" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">reads</text><text x="366" y="113" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">runtimeconfig.json</text><rect rx="9" x="684" y="0" width="296" height="136" fill="#FFFFFF"/><rect rx="9" x="684" y="0" width="296" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="708" y="45" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">CLR starts</text><text x="708" y="81" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">GC, type loader,</text><text x="708" y="113" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">loads your .dll</text><rect rx="9" x="1026" y="0" width="296" height="136" fill="#FFFFFF"/><rect rx="9" x="1026" y="0" width="296" height="136" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="1050" y="45" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">JIT</text><text x="1050" y="81" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">IL to x64 code,</text><text x="1050" y="113" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">per method</text><rect rx="9" x="1368" y="0" width="296" height="136" fill="#FFFFFF"/><rect rx="9" x="1368" y="0" width="296" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1392" y="45" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Main runs</text><text x="1392" y="81" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">hot methods are</text><text x="1392" y="113" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">re-JITted faster</text></svg>
+<div class="reveal r4 spacer"></div>
+<div class="reveal r5 cols2" style="margin-top:0">
+<div class="item"><h3>CLR</h3><p class="desc">The runtime: loads assemblies, checks types, runs the garbage collector, handles exceptions and threads.</p><p class="cpp">C++: libc + the OS loader + a memory manager</p></div>
+<div class="item"><h3>JIT</h3><p class="desc">Turns one method’s IL into machine code the first time it runs, then optimizes hot methods again.</p><p class="cpp">C++: all of this happened at compile time</p></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>11 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+When you start a C# program, a native launcher starts the .NET runtime (the **CLR**), the CLR loads your `.dll`, and the **JIT** compiles each method to machine code the first time it is called. Machine code is made at run time, not at build time.
+
+## The steps on the diagram
+- **Launcher**: `AgvSim.Cli.exe` or the `dotnet` command. Native code.
+- **Host**: reads `runtimeconfig.json`, finds the installed .NET 10 runtime, and loads it.
+- **CLR starts**: sets up the garbage collector, the type loader and the thread pool, then loads your `.dll` and finds `Main`.
+- **JIT**: compiles `Main` to x64 code, then every other method on its first call.
+- **Main runs**: other `.dll` files (like AgvSim.Core) load only when one of their types is first used.
+
+## Key words
+- **CLR (Common Language Runtime)**: the engine that runs .NET programs. It loads assemblies, checks types, manages memory with the garbage collector, and handles exceptions and threads. C++: like the C runtime, the OS loader and a memory manager combined.
+- **JIT (just-in-time compiler)**: turns one method&#x27;s IL into machine code the first time it runs. Methods that run often are compiled again later with stronger optimization (tiered compilation). C++: all of this happened at compile time.
+- **Red dashed loop**: shows that the JIT keeps working while the program runs.
+
+## Why it matters for AgvSim
+The first call to a planner includes JIT time, so the first measured planning time is slower. Compare averages over many calls, not the first one.
+
+## Closer to C++ if you need it
+Native AOT (`&lt;PublishAot&gt;true&lt;/PublishAot&gt;`) compiles everything to one native `.exe` ahead of time, with no JIT at run time.</aside>
+</section>
+<section class="slide" id="s-assemblies" data-id="assemblies" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Build and run</p>
+<h2 class="reveal r2 title">An assembly is a library that carries its own description</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>One project, one assembly</h3><p class="desc">A .dll holds IL, full type metadata and a manifest: its name, version and what it needs.</p><p class="kw mono">AgvSim.Core.dll</p><p class="cpp">C++: a .so or .dll plus its headers, in one file</p></div>
+<div class="item"><h3>Loaded by name at run time</h3><p class="desc">There is no static linking. The loader finds each assembly when its first type is used.</p><p class="kw">deps.json · lazy load</p><p class="cpp">C++: like dlopen, done for you</p></div>
+<div class="item"><h3>Exe or library is a flag</h3><p class="desc">Both are .dll files of IL. An app just has an entry point and a runtimeconfig.</p><p class="kw mono">OutputType Exe</p><p class="cpp">C++: two different link outputs</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">So Tests can load AgvSim.Core.dll and call it directly; no export macros or ABI rules.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>12 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+An **assembly** is the compiled output of one project. It is like a C++ `.dll` that also carries its own header inside: code, a full description of its types, and a list of what it needs.
+
+## Key words on this slide
+- **Assembly**: one per project. Contains IL, metadata and a **manifest** (its name, version, and the other assemblies it depends on). Example: `AgvSim.Core.dll`.
+- **Metadata**: the type descriptions inside the assembly. Other projects compile against it, and **reflection** lets code inspect it at run time.
+- **Reflection**: code that looks at types while the program runs: list properties, read attributes, create objects by name. In AgvSim, the JSON serializer uses it to turn snapshots into JSON in the Server, and xUnit uses it to find test methods marked `[Fact]`.
+- **Loaded by name, lazily**: there is no static linking. The runtime loads an assembly the first time one of its types is used, using `deps.json` to find it. C++: like `dlopen`, done for you.
+- **Exe or library is a flag**: both are `.dll` files of IL. An app simply has an entry point (`Main`) and a `runtimeconfig.json`.
+- **NuGet package**: a zip file that contains one or more assemblies plus a list of dependencies.
+
+## C++ problems that disappear
+- No `__declspec(dllexport)`: every public type can be used.
+- Fewer binary compatibility (ABI) breaks: field layouts are resolved by the runtime, so adding a field in Core usually does not force Algorithms to rebuild. Changing a public method signature still breaks callers.
+- No choice between static and shared linking.
+
+## What you trade
+The .NET runtime must be installed (or bundled with the app), and startup includes loading and JIT.</aside>
+</section>
+<section class="slide" id="s-main" data-id="main" aria-label="Slide 13">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Entry points</p>
+<h2 class="reveal r2 title">Every app has one Main; top-level statements just hide it</h2>
+<div class="reveal r3 cols2 top">
+<div>
+<p class="label">You write: src/AgvSim.Cli/Program.cs</p>
+<pre class="code sm">using AgvSim.Algorithms;
+using AgvSim.Core;
+
+if (args.Length == 0)
+{
+    Console.WriteLine("Usage: …");
+    return 1;
+}
+var scenario = Scenario.Load(args[0]);
+…
+return 0;</pre>
+</div>
+<div>
+<p class="label">The compiler generates</p>
+<pre class="code sm">internal <span class="a">partial</span> class Program
+{
+    static int <span class="a">&lt;Main&gt;$</span>(string[] args)
+    {
+        <span class="c">// your statements</span>
+    }
+}</pre>
+<div class="rows" style="margin-top:32px">
+<div class="row"><span class="k">args</span><span class="v">Command line words after --</span></div>
+<div class="row"><span class="k">return int</span><span class="v">The process exit code</span></div>
+</div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>13 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Every C# app starts in one method called **Main**. With **top-level statements** you write only the body, and the compiler wraps it in a hidden class and method for you.
+
+## Key words on this slide
+- **Main**: the entry point, like C++ `main`. The classic form is `static int Main(string[] args) { ... }` inside any class. It may return `void`, `int`, `Task` or `Task&lt;int&gt;`.
+- **Top-level statements**: plain statements at the top of one file, outside any class. The compiler generates `class Program` with a method called `&lt;Main&gt;$`. The odd name is on purpose, so you cannot call it yourself.
+- **args**: the command-line words after `--` in `dotnet run -- ...`. Unlike C++ `argv`, it does not include the program name.
+- **return int**: the process exit code. AgvSim.Cli returns 1 when no scenario file is given and 0 on success.
+- **internal partial class Program**: the generated class is partial, so another file could add members to it (slide 8).
+
+## How the compiler picks the signature
+It looks at what you use: you read `args`, so it takes `string[] args`; you `return 1`, so it returns `int`; if you used `await`, it would become `async Task&lt;int&gt;`.
+
+## In AgvSim
+- `src/AgvSim.Cli/Program.cs`: checks `args`, loads a scenario with `Scenario.Load(args[0])`, runs the simulation, prints a table.
+- `src/AgvSim.Server/Program.cs`: also top-level statements (next slide).
+- Core and Algorithms are libraries: no entry point at all. The Tests project has none either; the test runner is the host.
+
+## Compared with C++
+No global constructor order problem: static fields are set up the first time their class is used, not before `main`.</aside>
+</section>
+<section class="slide" id="s-host" data-id="host" aria-label="Slide 14">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Entry points</p>
+<h2 class="reveal r2 title">In the server, Main builds a host and hands over control</h2>
+<div class="reveal r3 cols2 top wide-left">
+<pre class="code sm"><span class="c">// src/AgvSim.Server/Program.cs</span>
+var builder = WebApplication.<span class="a">CreateBuilder</span>(args);
+builder.Services.AddSingleton&lt;SimulationHost&gt;();
+builder.Services.AddHostedService(…);
+
+var app = builder.<span class="a">Build</span>();
+
+var api = app.MapGroup("/api");
+api.MapGet("/state", (SimulationHost host)
+    =&gt; host.Snapshot());
+api.MapPost("/play", …);
+
+app.<span class="a">Run</span>();   <span class="c">// blocks until Ctrl+C</span></pre>
+<div class="rows">
+<div class="row"><span class="k">CreateBuilder</span><span class="v">Reads config (appsettings.json, env vars), sets up logging and the Kestrel web server.</span></div>
+<div class="row"><span class="k">Services</span><span class="v">Registers objects the framework may create for you (next slide).</span></div>
+<div class="row"><span class="k">Build</span><span class="v">Freezes the setup and creates the app.</span></div>
+<div class="row"><span class="k">Map…</span><span class="v">Routes: URL plus HTTP verb to a lambda.</span></div>
+<div class="row"><span class="k">Run</span><span class="v">Starts background services, listens on :5080, waits.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>14 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+The server&#x27;s `Main` does very little itself. It configures a **host** (a ready-made application frame from ASP.NET Core), then calls `Run()`, which hands control to the framework. From then on your code runs only when something calls it: an HTTP request, or the background clock.
+
+## Key words on this slide
+- **WebApplication.CreateBuilder(args)**: starts the setup. It reads configuration (`appsettings.json`, environment variables, command-line args), sets up logging to the console, and prepares **Kestrel**, the built-in web server.
+- **builder.Services**: the list of objects the framework may create for you. This is dependency injection (next slide). AgvSim registers `SimulationHost` here.
+- **AddHostedService**: registers a background service, code that keeps running while the app is up. AgvSim&#x27;s simulation clock is one.
+- **Build()**: freezes the setup and creates the app object.
+- **MapGroup / MapGet / MapPost**: connect a URL and an HTTP method to a function. `app.MapGroup(&quot;/api&quot;)` puts every route under `/api`. `api.MapGet(&quot;/state&quot;, ...)` answers `GET /api/state`. This style is called a &quot;minimal API&quot;.
+- **Lambda** `(SimulationHost host) =&gt; host.Snapshot()`: an inline function, like a C++ lambda. The framework fills in its parameters for you.
+- **Run()**: starts the background services, listens on port 5080, and blocks until you press Ctrl+C.
+
+## Compared with C++
+Like a framework that owns the event loop (Qt&#x27;s `app.exec()`, or a Boost.Asio `io_context.run()`): you register handlers first, then give up control.
+
+## In AgvSim
+`src/AgvSim.Server/Program.cs` shows all five steps, in this order.</aside>
+</section>
+<section class="slide" id="s-di" data-id="di" aria-label="Slide 15">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Entry points</p>
+<h2 class="reveal r2 title">Dependency injection: register once, receive it as a parameter</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Register</h3><p class="desc">Tell the container which class to make and how long it lives.</p><p class="kw mono">AddSingleton&lt;SimulationHost&gt;()</p></div>
+<div class="item"><span class="num">2</span><h3>Receive</h3><p class="desc">Name the type as a parameter of an endpoint or constructor. The framework passes the instance in.</p><p class="kw mono">(SimulationHost host) =&gt; …</p></div>
+<div class="item"><span class="num">3</span><h3>Lifetime</h3><p class="desc">Singleton: one for the app. Scoped: one per request. Transient: new every time.</p><p class="kw">AGV-FMS uses one singleton</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">One SimulationHost is shared by every request and by the background clock.</p>
+<p class="reveal r6 cpp" style="margin-top:16px">C++: passing a shared pointer into every constructor by hand, automated by a factory table</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>15 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+**Dependency injection (DI)** means: you do not create shared objects yourself. You register a class once, and whenever an endpoint or constructor asks for it as a parameter, the framework hands you the instance.
+
+## Key words on this slide
+- **Container**: the framework&#x27;s table of &quot;type to create, and how long it lives&quot;. `builder.Services` is how you fill it.
+- **Register**: `builder.Services.AddSingleton&lt;SimulationHost&gt;()` says &quot;make one SimulationHost and reuse it&quot;.
+- **Receive**: name the type as a parameter, for example `(SimulationHost host) =&gt; host.Snapshot()`. The framework looks it up and passes it in. Constructors work the same way.
+- **Lifetime**: how long one instance lives.
+- **Singleton**: one instance for the whole app.
+- **Scoped**: one instance per web request.
+- **Transient**: a new instance every time it is asked for.
+
+## Why it exists
+Without DI you pass shared objects by hand through every constructor, or use globals. DI keeps classes free of &quot;who creates what&quot;, and tests can register a fake instead of the real class.
+
+## Compared with C++
+Like creating one `std::shared_ptr&lt;SimulationHost&gt;` in `main` and passing it into every handler, except a factory table does the passing for you.
+
+## In AgvSim
+One `SimulationHost` singleton is shared by every HTTP request and by the background clock. That is also why it needs a lock (slide 17): several threads use the same object.</aside>
+</section>
+<section class="slide" id="s-valueref" data-id="valueref" aria-label="Slide 16">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Runtime model</p>
+<h2 class="reveal r2 title">The type decides: class is a reference, struct is a value</h2>
+<div class="reveal r3 cols2">
+<div class="item"><h3>class: always by reference</h3><p class="desc">Created on the managed heap. Variables hold a reference; copying copies the reference, not the object.</p><p class="kw mono">sealed class Agent · Simulation · GridMap</p><p class="cpp">C++: like always holding a shared_ptr&lt;T&gt;, without the count</p></div>
+<div class="item"><h3>struct: always by value</h3><p class="desc">Stored inline, in a local or inside another object. Assignment copies all fields.</p><p class="kw mono">readonly record struct Cell(int X, int Y)</p><p class="cpp">C++: a plain T held by value</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Cell is a small struct, so a Dictionary&lt;Cell, …&gt; holds the X and Y values directly, with no extra heap objects.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>16 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+In C++ you choose per variable: `T`, `T*`, `T&amp;` or a smart pointer. In C# the **type** decides once: a `class` is always used by reference, a `struct` is always used by value.
+
+## Key words on this slide
+- **class**: a reference type. Objects live on the managed heap (memory the garbage collector looks after). A variable holds a reference to the object. Copying the variable copies the reference, so both variables point at the same object. C++: like always holding a `shared_ptr&lt;T&gt;`, but without a reference count.
+- **struct**: a value type. Stored inline: in a local variable, or inside another object or array. Assignment copies all the fields. C++: a plain `T` held by value.
+- **record struct**: a struct where the compiler also writes equality, hashing and `ToString` for you. `record struct Cell(int X, int Y)` declares the two fields in one line.
+- **readonly**: the fields can never change after creation. Safer to copy and to use as a dictionary key.
+- **Dictionary&lt;Cell, ...&gt;**: a hash map, like `std::unordered_map`. Because `Cell` is a small struct, the X and Y values sit directly in the map, with no extra heap objects.
+
+## In AgvSim
+- **Classes**: `Agent`, `Simulation`, `GridMap`. They have identity: there is one AGV object that many parts of the code refer to.
+- **Struct**: `Cell` (`src/AgvSim.Core/Model/Cell.cs`). A position is just a value; two equal positions are interchangeable.
+
+## Rule of thumb
+Small data with no identity (a position, a time window): struct. Things with identity or a lifetime: class.</aside>
+</section>
+<section class="slide" id="s-gc" data-id="gc" aria-label="Slide 17">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Runtime model</p>
+<h2 class="reveal r2 title">Memory is the GC’s job; other resources still need scope</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>GC frees memory</h3><p class="desc">No delete and no destructor at scope end. Unreachable objects are reclaimed later, in generations.</p><p class="kw">new without delete</p><p class="cpp">C++: no equivalent; not RAII</p></div>
+<div class="item"><h3>IDisposable + using</h3><p class="desc">Files, sockets and timers implement Dispose(). A using block calls it on exit, even after an exception.</p><p class="kw mono">using var f = File.OpenRead(p);</p><p class="cpp">C++: RAII, but you must opt in</p></div>
+<div class="item"><h3>lock { … }</h3><p class="desc">Takes a monitor and releases it when the block ends. SimulationHost guards the simulation this way.</p><p class="kw mono">lock (_lock) _running = false;</p><p class="cpp">C++: std::lock_guard</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Rule: if a type has Dispose(), put it in a using. Everything else, just let go.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>17 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+In C#, the **garbage collector (GC)** frees memory for you, some time after an object is no longer used. But files, sockets and locks still need to be released at a known moment, so C# gives you `using` and `lock` blocks for those.
+
+## Key words on this slide
+- **Garbage collector**: part of the CLR. It finds objects that nothing refers to any more and frees them. There is no `delete`, and no destructor runs when a variable goes out of scope.
+- **Generations**: the GC sorts objects by age. New objects are checked often and cheaply; long-lived ones rarely. Most objects die young, so this is fast.
+- **new without delete**: you create objects with `new` and simply stop using them.
+- **IDisposable / Dispose()**: an interface for types that hold something other than memory, like an open file. `Dispose()` releases it.
+- **using**: calls `Dispose()` automatically when the block or the method ends, even if an exception is thrown. `using var f = File.OpenRead(p);` closes the file at the end of the enclosing block. C++: this is RAII, but you must opt in by writing `using`.
+- **lock (obj) { ... }**: only one thread at a time may run code locked on the same object. The lock is released when the block ends, even after an exception. C++: `std::lock_guard&lt;std::mutex&gt;`.
+
+## In AgvSim
+`src/AgvSim.Server/SimulationHost.cs` uses `lock (_lock)` around every change to the simulation, because the background clock and HTTP requests run on different threads.
+
+## The rule
+If a type has `Dispose()`, put it in a `using`. For everything else, just stop using it and let the GC clean up.</aside>
+</section>
+<section class="slide" id="s-async" data-id="async" aria-label="Slide 18">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Runtime model</p>
+<h2 class="reveal r2 title">async/await: wait without blocking a thread</h2>
+<div class="reveal r3 cols2 top wide-left">
+<pre class="code sm"><span class="c">// src/AgvSim.Server/SimulationHost.cs</span>
+protected override <span class="a">async Task</span> ExecuteAsync(
+    CancellationToken stoppingToken)
+{
+    while (!stoppingToken.IsCancellationRequested)
+    {
+        lock (_lock) { <span class="c">/* step if running */</span> }
+        <span class="a">await</span> Task.Delay(delayMs, stoppingToken);
+    }
+}</pre>
+<div class="rows">
+<div class="row"><span class="k">Task</span><span class="v">A result that arrives later. Like std::future, but you can chain it.</span></div>
+<div class="row"><span class="k">await</span><span class="v">Pause here, free the thread, continue when ready.</span></div>
+<div class="row"><span class="k">async</span><span class="v">The compiler rewrites the method into a state machine.</span></div>
+<div class="row"><span class="k">Cancellation­Token</span><span class="v">A polite stop signal, passed down every call.</span></div>
+</div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 cpp">C++: the same idea as C++20 co_await, with the thread pool and scheduler already built in</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>18 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+`async` and `await` let a method wait for something (a timer, a network reply) without blocking a thread. While it waits, the thread goes off to do other work, and the method continues later where it left off.
+
+## Key words on this slide
+- **Task**: an object that represents work that finishes later, possibly with a result (`Task&lt;T&gt;`). C++: like `std::future`, but you can attach &quot;what to do next&quot; to it.
+- **await**: &quot;pause this method here until the task is done, and free the thread meanwhile&quot;. When the task completes, the rest of the method continues, usually on a thread-pool thread.
+- **async**: marks a method that uses `await`. The compiler rewrites it into a small state machine that can stop and resume. C++: the same idea as C++20 coroutines (`co_await`), but the thread pool and scheduler are already built in.
+- **CancellationToken**: a polite stop signal. The caller can request a stop; the method checks `IsCancellationRequested`, or passes the token to calls like `Task.Delay`, which then end early.
+- **protected override**: this method replaces a virtual method from the base class `BackgroundService`. Same idea as C++ `override`.
+- **ExecuteAsync**: the method a background service must provide. The host calls it once at startup and stops it at shutdown.
+
+## In AgvSim
+`src/AgvSim.Server/SimulationHost.cs`: `ExecuteAsync` loops until the server stops. Each loop it steps the simulation inside a `lock` (if it is running), then `await Task.Delay(...)` waits until the next tick without holding a thread. That delay sets the speed (1 to 60 ticks per second).</aside>
+</section>
+<section class="slide" id="s-smaller" data-id="smaller" aria-label="Slide 19">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Runtime model</p>
+<h2 class="reveal r2 title">Three smaller differences that surprise C++ developers</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Generics are not templates</h3><p class="desc">Type-checked once, and kept in the .dll as real generic types. No duck typing; you state limits with where.</p><p class="kw mono">PriorityQueue&lt;Cell, (int F, int H)&gt;</p><p class="cpp">C++: templates plus concepts, minus metaprogramming</p></div>
+<div class="item"><h3>Nullable annotations</h3><p class="desc">With Nullable on, Route? may be null and Route may not. The compiler warns; the runtime does not check.</p><p class="kw mono">Route? FindPath(PathRequest r)</p><p class="cpp">C++: like a pointer vs a reference, as a warning</p></div>
+<div class="item"><h3>Exceptions everywhere</h3><p class="desc">Errors are exceptions, not return codes. They are cheap until thrown, and a catch can filter with when.</p><p class="kw mono">catch (Exception ex) when (…)</p><p class="cpp">C++: same model, used far more often</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Also worth a look in the repo: properties, LINQ, lambdas, and yield return in Cell.Neighbours4().</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>19 / 21</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Three things look familiar but behave differently from C++: generics, null handling and exceptions.
+
+## Generics are not templates
+- **Generic type**, like `PriorityQueue&lt;Cell, (int F, int H)&gt;`: a type with a type parameter. C# checks the generic code once, when it is written, and keeps it as a real generic type in the `.dll`. C++ templates are checked only when you use them, separately for each type.
+- **No duck typing**: inside a generic method you can only call what you have promised exists. You promise with `where`, for example `where T : IComparable&lt;T&gt;`. C++: like concepts, without template metaprogramming.
+- **(int F, int H)**: a tuple with named fields, a quick unnamed struct. Used here as the A* priority (F = total estimate, H = remaining estimate).
+
+## Nullable annotations
+- With **Nullable** on (slide 4), `Route?` may be null and `Route` may not. The compiler warns when you use a maybe-null value without checking. The runtime does not check anything. C++: like the difference between a pointer and a reference, but only as warnings.
+- Example: `Route? FindPath(PathRequest r)` returns null when no path exists.
+
+## Exceptions everywhere
+- Errors are reported with exceptions, not return codes. They cost almost nothing until one is thrown.
+- `catch (Exception ex) when (...)`: the `when` filter decides whether this catch block handles the exception at all.
+
+## Also worth a look in the repo
+- **Properties**: getter and setter that look like a field (slide 7).
+- **LINQ**: query methods on collections, like `.Where(...)` and `.Select(...)`, close to C++20 ranges.
+- **yield return**: in `Cell.Neighbours4()` it produces the four neighbours one at a time, like a simple generator.</aside>
+</section>
+<section class="slide" id="s-cheatsheet" data-id="cheatsheet" aria-label="Slide 20">
+<div class="frame ">
+<p class="reveal r1 eyebrow">Summary</p>
+<h2 class="reveal r2 title">C++ to C#, side by side</h2>
+<table class="reveal r3 tt" style="margin-top:28px;font-size:26px" data-compact="1"><tbody>
+<tr><th>C++</th><th>C#</th><th>In AGV-FMS</th></tr>
+<tr><td class="c">CMakeLists target</td><td class="m">.csproj</td><td class="s">src/AgvSim.Core/AgvSim.Core.csproj</td></tr>
+<tr><td class="c">#include + link</td><td class="m">ProjectReference</td><td class="s">Cli references Core and Algorithms</td></tr>
+<tr><td class="c">vcpkg / Conan</td><td class="m">PackageReference</td><td class="s">Tests use xunit from NuGet</td></tr>
+<tr><td class="c">.so / .dll + .h</td><td class="m">assembly (.dll)</td><td class="s">bin/Debug/net10.0/AgvSim.Core.dll</td></tr>
+<tr><td class="c">machine code at build</td><td class="m">IL, JIT at run</td><td class="s">Any method’s first call</td></tr>
+<tr><td class="c">int main()</td><td class="m">top-level statements</td><td class="s">src/AgvSim.Cli/Program.cs</td></tr>
+<tr><td class="c">friend (library-wide)</td><td class="m">internal</td><td class="s">Agent.Position { get; internal set; }</td></tr>
+<tr><td class="c">destructor / RAII</td><td class="m">IDisposable, using</td><td class="s">lock (_lock) in SimulationHost</td></tr>
+<tr><td class="c">std::future, co_await</td><td class="m">Task, async/await</td><td class="s">ExecuteAsync, /api/stream</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>20 / 21</span></div>
+</div>
+<aside class="notes">## How to read this table
+Each row is a C++ idea, its closest C# equivalent, and where it appears in AgvSim. The match is never exact; the slide number tells you where the differences are explained.
+
+## Row by row
+- **CMakeLists target → .csproj**: one build unit, one output (slides 3 and 4).
+- **#include + link → ProjectReference**: the compiler reads the other project&#x27;s metadata, so no headers (slide 5).
+- **vcpkg / Conan → PackageReference**: libraries from NuGet, downloaded by restore (slide 5).
+- **.so / .dll + .h → assembly**: one `.dll` holds code and its own description (slide 12).
+- **Machine code at build → IL, JIT at run**: the build makes bytecode; the JIT makes machine code on each method&#x27;s first call (slides 9 and 11).
+- **int main() → top-level statements**: the compiler writes Main for you (slide 13).
+- **friend (library-wide) → internal**: visible inside one project only (slide 7).
+- **destructor / RAII → IDisposable, using**: memory is the GC&#x27;s job; other resources use `using` and `lock` (slide 17).
+- **std::future, co_await → Task, async/await**: wait without blocking a thread (slide 18).
+
+## Tip
+When C# code puzzles you, ask &quot;what would the C++ version be?&quot;, then check this table for where the analogy breaks.</aside>
+</section>
+<section class="slide" id="s-tryit" data-id="tryit" aria-label="Slide 21">
+<div class="frame ">
+<p class="reveal r1 eyebrow">Next</p>
+<h2 class="reveal r2 title">Three small experiments to see it for yourself</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Look inside obj and bin</h3><p class="desc">Build, then open the generated GlobalUsings.g.cs and the files in bin/Debug/net10.0.</p><p class="kw mono">dotnet build · src/AgvSim.Cli/obj/</p></div>
+<div class="item"><span class="num">2</span><h3>Break the layering</h3><p class="desc">In a Core file, add using AgvSim.Algorithms. The build fails: Core has no reference to it.</p><p class="kw">Then undo the change</p></div>
+<div class="item"><span class="num">3</span><h3>Move a file</h3><p class="desc">Move Cell.cs from Model/ to Engine/. It still builds, because the namespace line did not change.</p><p class="kw">Folders are for humans</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Write down the questions these raise, and look them up as you go.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>21 / 21</span></div>
+</div>
+<aside class="notes">## Why these three experiments
+Each one makes an idea from the deck visible on your own PC in a few minutes, with nothing to install.
+
+## 1. Look inside obj and bin
+- Run `dotnet build` in the repo folder.
+- Open `src/AgvSim.Cli/obj/Debug/net10.0/AgvSim.Cli.GlobalUsings.g.cs`: these are the `using` lines ImplicitUsings adds (slide 4).
+- Open `src/AgvSim.Cli/bin/Debug/net10.0/`: find the `.dll`, the `.exe` launcher, `runtimeconfig.json` and the copied Core and Algorithms `.dll` files (slide 10).
+
+## 2. Break the layering
+- In any file in `src/AgvSim.Core`, add `using AgvSim.Algorithms;` at the top and build.
+- The build fails: Core has no reference to Algorithms, so that namespace does not exist for it. This is the one-way arrow from slide 5 at work.
+- Undo the change afterwards.
+
+## 3. Move a file
+- Move `src/AgvSim.Core/Model/Cell.cs` into the `Engine` folder and build.
+- It still builds, because the file still says `namespace AgvSim.Core;`. Folders are only for humans (slide 6).
+- Move it back afterwards.
+
+## Questions
+Write down your questions as you go, and look them up in the official C# docs.</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 21</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

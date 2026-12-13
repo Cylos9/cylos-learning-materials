@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">Comparison · FMS links</p>
+<h2 class="title">Which option fits which link in an AGV fleet manager</h2>
+<table class="tt" style="margin-top:32px;font-size:26px" data-compact="1"><tbody>
+<tr><th></th><th>WMS link</th><th>AGV link</th><th>Doors, chargers</th><th>FMS services</th><th>Inside a module</th></tr>
+<tr><td style="white-space:nowrap">UDP socket</td><td class="no">No</td><td class="fit">Fits</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+<tr><td style="white-space:nowrap">HTTPS</td><td class="fit">Fits</td><td class="s">Possible</td><td class="s">Rare</td><td class="s">Possible</td><td class="no">No</td></tr>
+<tr><td style="white-space:nowrap">Service proxy</td><td class="s">Legacy</td><td class="no">No</td><td class="no">No</td><td class="s">Legacy</td><td class="no">No</td></tr>
+<tr><td style="white-space:nowrap">MSMQ</td><td class="s">Possible</td><td class="no">No</td><td class="no">No</td><td class="fit">Fits</td><td class="no">No</td></tr>
+<tr><td style="white-space:nowrap">Modbus</td><td class="no">No</td><td class="s">Rare</td><td class="fit">Fits</td><td class="no">No</td><td class="no">No</td></tr>
+<tr><td style="white-space:nowrap">Intra-process</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="fit">Fits</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: typical use; your vendors may differ</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+Each column is one kind of link in an FMS. "Fits" marks the usual choice among these six. "Possible" means it works and is sometimes used. "Legacy" means you meet it in existing systems but would not pick it for new work. "Rare" means it happens with some vendors.
+
+## Column by column
+- **WMS link**: orders in, status out. Usually another company's system. HTTPS (REST) is the norm today. Older systems may offer WCF/SOAP (use a proxy) or drop messages in an MSMQ queue.
+- **AGV link**: commands out, status in, many times a second, over Wi-Fi. Vendor protocols are often UDP or TCP. Some vehicles offer an HTTP API. The standard alternative not in this list is **VDA 5050 over MQTT** (see the MSMQ deck, slides 23 to 24).
+- **Doors, chargers**: PLC signals, so Modbus TCP (or Modbus RTU on a serial port). Some modern chargers have an HTTP API; others use OPC UA, another industrial protocol not in this list.
+- **FMS services**: separate Windows services of the same system on one or more PCs. MSMQ is the classic Windows choice. HTTPS or gRPC work too. WCF is the legacy RPC choice.
+- **Inside a module**: tasks within one process. Always in-process: channels, concurrent collections, events.
+
+## How to use the table
+Start from the link, not from the technology. Ask: who is on the other end, what do they support, how fast and how reliable must it be? Then pick the simplest option that meets that.</aside>
+</section>

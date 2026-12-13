@@ -1,0 +1,8 @@
+<section id="split">
+<p class="eyebrow">01 Client and server</p>
+<h2 class="title">Two programs: the C# server thinks, the browser draws</h2>
+<svg class="fig" style="margin-top:56px"></svg>
+<p class="kw" style="margin-top:24px">The server owns the simulation. The browser only shows it and sends buttons.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>Server: src/AgvSim.Server, a C# ASP.NET Core program. It owns the simulation, steps it on a clock, answers control requests and streams the state. Client: the web/ folder, a React + TypeScript app. It draws the grid, AGVs, routes and collisions, and sends Play, Pause, Step, speed and scenario changes. Neither can do the other's job: the browser cannot run the C# engine, and the server has no screen.</aside>
+</section>

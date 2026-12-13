@@ -1,0 +1,26 @@
+<section class="cover">
+<div class="cover-bar"></div>
+<p class="eyebrow">Learning · AGV fleet management</p>
+<h1 class="display">Networking basics for AGV systems</h1>
+<p class="lead">IP addresses, ports, TCP and UDP, broadcast, firewalls and Wi-Fi: how a message finds the right AGV, and how to check it when it does not.</p>
+<div class="spacer"></div>
+<p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+<aside>## What this deck is for
+An FMS is a networked program. It takes orders from a WMS over the office network, talks to 10 to 20 AGVs over Wi-Fi, reads PLCs and I/O modules on an equipment network, and pushes live data to a display. When something "doesn't connect", the cause is almost always one of a few basic ideas: the wrong address, the wrong port, a firewall, or a lost packet. This deck explains those ideas from the ground up, with examples from an AGV system.
+
+## The two questions that started it
+- **If there are many AGVs on the network, how does a UDP packet reach the right one?** Short answer: every AGV has its own IP address, and the FMS sends to that address. Slides 4 to 6 build up to it, and slide 9 answers it directly.
+- **What is a port?** A number that picks which program on a machine gets the packet. Slides 7 and 8.
+
+## How the deck is organized
+- **Slides 2 to 6**: machines and addresses. The network map, the layers of a packet, IP addresses, subnets and gateways, and MAC addresses with ARP.
+- **Slides 7 to 12**: programs and delivery. Ports, a port table, one socket talking to many AGVs, TCP and UDP, byte streams and framing, and unicast, broadcast and multicast.
+- **Slides 13 to 16**: running a real site. Fixed addresses and names, firewalls, separate networks, and Wi-Fi.
+- **Slides 17 to 20**: putting it together. Every FMS link on the wire, MQTT brokers (VDA 5050), the six commands to check a network, and a troubleshooting order.
+
+## How to use the notes
+Each note starts with the idea in plain words, then explains every keyword on the slide, with the nearest C++ (Winsock or BSD sockets) idea where there is one, and an AGV example. The addresses used (192.168.10.x for AGVs and so on) are made-up examples, not a real site.
+
+## Related deck
+The protocol comparison deck explains each protocol in the FMS (UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol) one by one: ../../../20-comm-protocols/deck.html . This deck explains the network underneath all of them.</aside>
+</section>

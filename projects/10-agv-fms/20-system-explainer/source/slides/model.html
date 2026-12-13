@@ -1,0 +1,7 @@
+<section id="model">
+<p class="eyebrow">06 Data model</p>
+<h2 class="title">Five small types describe the whole world</h2>
+<table class="tt"><thead><tr><th style="width:260px">Type</th><th>Holds</th><th style="width:560px">Key rule</th></tr></thead><tbody><tr><td class="m">Cell</td><td>A grid position (X, Y). A record struct, so two cells with the same X and Y are equal.</td><td class="s">Neighbours4: up, down, left, right</td></tr><tr><td class="m">GridMap</td><td>Width, height, blocked cells, and lists of pickup, drop and parking cells.</td><td class="s">Parsed from a text file, one character per cell</td></tr><tr><td class="m">Route</td><td>The list of cells an AGV will occupy, one per tick, starting where it stands.</td><td class="s">Waiting = the same cell twice; Goal = last cell</td></tr><tr><td class="m">Agent</td><td>Id, Position, Home, Status, Goal, current Plan and PlanStep (index into the plan).</td><td class="s">Only the engine changes it; algorithms read it</td></tr><tr><td class="m">TransportTask</td><td>Pickup cell, drop cell, created tick, completed tick.</td><td class="s">Lead time = completed minus created</td></tr></tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>7 / 19</span></div>
+<aside>Route is not called Path because System.IO.Path already uses that name in C#. A Route always starts at the AGV's current cell, so Route.At(step) gives where it should be after that many ticks.</aside>
+</section>

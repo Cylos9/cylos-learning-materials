@@ -1,0 +1,27 @@
+<section id="valueref">
+<p class="eyebrow">04 Runtime model</p>
+<h2 class="title">The type decides: class is a reference, struct is a value</h2>
+<div class="cols2">
+<div class="item"><h3>class: always by reference</h3><p class="desc">Created on the managed heap. Variables hold a reference; copying copies the reference, not the object.</p><p class="kw mono">sealed class Agent · Simulation · GridMap</p><p class="cpp">C++: like always holding a shared_ptr&lt;T&gt;, without the count</p></div>
+<div class="item"><h3>struct: always by value</h3><p class="desc">Stored inline, in a local or inside another object. Assignment copies all fields.</p><p class="kw mono">readonly record struct Cell(int X, int Y)</p><p class="cpp">C++: a plain T held by value</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Cell is a small struct, so a Dictionary&lt;Cell, …&gt; holds the X and Y values directly, with no extra heap objects.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>16 / 21</span></div>
+<aside>## The idea in plain words
+In C++ you choose per variable: `T`, `T*`, `T&amp;` or a smart pointer. In C# the **type** decides once: a `class` is always used by reference, a `struct` is always used by value.
+
+## Key words on this slide
+- **class**: a reference type. Objects live on the managed heap (memory the garbage collector looks after). A variable holds a reference to the object. Copying the variable copies the reference, so both variables point at the same object. C++: like always holding a `shared_ptr&lt;T&gt;`, but without a reference count.
+- **struct**: a value type. Stored inline: in a local variable, or inside another object or array. Assignment copies all the fields. C++: a plain `T` held by value.
+- **record struct**: a struct where the compiler also writes equality, hashing and `ToString` for you. `record struct Cell(int X, int Y)` declares the two fields in one line.
+- **readonly**: the fields can never change after creation. Safer to copy and to use as a dictionary key.
+- **Dictionary&lt;Cell, ...&gt;**: a hash map, like `std::unordered_map`. Because `Cell` is a small struct, the X and Y values sit directly in the map, with no extra heap objects.
+
+## In AgvSim
+- **Classes**: `Agent`, `Simulation`, `GridMap`. They have identity: there is one AGV object that many parts of the code refer to.
+- **Struct**: `Cell` (`src/AgvSim.Core/Model/Cell.cs`). A position is just a value; two equal positions are interchangeable.
+
+## Rule of thumb
+Small data with no identity (a position, a time window): struct. Things with identity or a lifetime: class.</aside>
+</section>

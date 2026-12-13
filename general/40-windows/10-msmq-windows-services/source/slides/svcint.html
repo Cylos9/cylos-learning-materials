@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">01 Windows services · underneath</p>
+<h2 class="title">The SCM reads settings from the registry and launches your exe</h2>
+<svg style="margin-top:48px"></svg>
+<div class="spacer"></div>
+<p class="callout">One process can host several services, but .NET services almost always host one.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services; Win32 Services docs</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Every installed service is just a set of values in the registry: which `.exe` to run, under which account, and when to start it. At boot, the SCM reads that list and starts the services marked Automatic. When it starts yours, it runs the `.exe`, waits for it to connect back, and from then on sends it commands.
+
+## Step by step
+- 1. **Install**: `sc.exe create` (or an installer) writes a key under `HKLM\SYSTEM\CurrentControlSet\Services\<name>`. Values include `ImagePath` (the exe), `ObjectName` (the account) and `Start` (2 = automatic, 3 = manual, 4 = disabled).
+- 2. **Start**: the SCM creates the process, logged on as the service account.
+- 3. **Connect**: your `Main` calls `StartServiceCtrlDispatcher`. This connects the process to the SCM over a pipe. The main thread then waits inside this call for the whole life of the service.
+- 4. **ServiceMain**: the SCM asks the dispatcher to start `ServiceMain` on a new thread. ServiceMain registers a control handler and reports "Running".
+- 5. **Control**: when you click Stop, the SCM sends the Stop code to the handler. Your code stops its work and reports "Stopped".
+
+## Key words
+- **SCM (services.exe)**: started by `wininit.exe` during boot. It is the parent of every service process.
+- **Registry**: the Windows configuration database. Linux comparison: `/etc/systemd/system/*.service` files.
+- **StartServiceCtrlDispatcher**: the Win32 call that turns a normal exe into a service. If you run a service exe by double-clicking, this call fails, because no SCM is waiting. That is why service exes "do nothing" when run by hand, unless written to also run as a console app.
+- **svchost.exe**: many Windows built-in services share one process called svchost. Your services each get their own process.
+
+## In .NET
+`ServiceBase.Run` (.NET Framework) and `UseWindowsService` / `AddWindowsService` (modern .NET) make these calls for you.</aside>
+</section>

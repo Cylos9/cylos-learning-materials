@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">The big picture</p>
+<h2 class="title">Every machine in an AGV system has an address</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: example layout; all addresses are made up</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+Before talking about protocols, picture the machines and the cables (or radio) between them. A typical AGV site has three small networks joined by a router:
+- The **office network**, where the WMS and people's PCs live.
+- The **AGV network**, where the FMS PC sits and where AGVs join over Wi-Fi through **access points**.
+- The **equipment network**, with PLCs and I/O modules (doors, lamps, conveyors).
+
+Every box in the drawing has an **IP address**, such as 192.168.10.5. To send anything to a machine, you need its address. That is the whole point of this slide.
+
+## Key words on this slide
+- **Network (subnet)**: a group of machines that can reach each other directly, without a router in between. The text after each zone name, like `192.168.10.0/24`, names the group. Slide 5 explains how to read it.
+- **IP address**: the number that identifies one machine (more exactly, one network card) on an IP network. Written as four numbers from 0 to 255, for example `192.168.10.12`. Slide 4.
+- **.11, .12, .13**: shorthand for `192.168.10.11` and so on. Inside one network, only the last number changes from machine to machine.
+- **Router**: a box that joins networks and passes packets between them. It usually also contains a **firewall**, which decides which packets may pass (slide 14).
+- **Wi-Fi access point (AP)**: a radio base station. It turns Wi-Fi frames from the AGVs into normal wired network frames. To the FMS, an AGV on Wi-Fi looks like any other machine on the network. The dashed lines are radio links.
+- **Switch** (not drawn): the box that the cables in one network plug into. It forwards each frame to the right cable using MAC addresses (slide 6). The solid lines inside a zone stand for a switch.
+- **PLC (programmable logic controller)** and **I/O module**: industrial controllers wired to motors, sensors, door drives and lamps. The FMS talks to them with Modbus or MC Protocol.
+
+## Why the networks are separated
+Safety and calm. The office network is busy and full of PCs that get viruses. AGVs and PLCs need short, steady delays, and old industrial protocols have no passwords, so anyone who can reach a PLC can command it. Slide 15 covers this.
+
+## Nearest C++ idea
+None needed yet. Everything later in the deck (sockets, `sendto`, `connect`) needs one of these addresses as its first argument.</aside>
+</section>

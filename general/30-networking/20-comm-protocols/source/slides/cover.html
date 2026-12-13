@@ -1,0 +1,26 @@
+<section class="cover">
+<div class="cover-bar"></div>
+<p class="eyebrow">Learning · AGV fleet management</p>
+<h1 class="display">How the parts of an FMS talk</h1>
+<p class="lead">UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol, in-process threads and service proxies: what each one is, how it behaves, and why each link in the FMS uses the one it does.</p>
+<div class="spacer"></div>
+<p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+<aside>## What this deck is for
+A fleet management system (FMS) talks to many things: the warehouse system above it, the AGVs on the floor, PLCs and I/O devices, a display, a database, and its own parts. Each of those links has different needs, so each uses a different way of communicating. This deck explains the ones used in a C# FMS made of several Windows services:
+- **UDP**: small packets to and from each AGV.
+- **HTTPS**: orders from the WMS.
+- **WebSocket**: live data pushed to the display UI.
+- **MSMQ**: work and log records passed between the Windows services; a logger service writes the logs to SQL.
+- **Modbus**: other I/O, such as doors and signal lamps.
+- **MC Protocol**: Mitsubishi MELSEC PLCs.
+- **In-process**: C# threads inside one service sharing memory.
+- **Service proxy**: a WCF-style RPC option, kept for comparison.
+
+## How the deck is organized
+- **Slide 2**: the map of what talks to what.
+- **Slides 3 to 18**: two slides per option. The first is a drawing of how it works. The second has a short C# example and three points: what it is good at, what to watch out for, and its job in the FMS.
+- **Slides 19 to 22**: rough speeds, a behaviour table, a table of why each link uses its option, and observations.
+
+## How to use the notes
+Each note starts with the idea in plain words, then explains the keywords on the slide, with the nearest C++ idea where there is one.</aside>
+</section>

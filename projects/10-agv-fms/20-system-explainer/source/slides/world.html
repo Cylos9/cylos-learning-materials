@@ -1,0 +1,13 @@
+<section id="world">
+<p class="eyebrow">02 Rules of the world</p>
+<h2 class="title">Time is ticks, space is a grid, an AGV is one cell</h2>
+<div class="cols3">
+<div class="item"><h3>Time</h3><p class="desc">One tick: every AGV moves one cell or waits. All values are integers, and the same seed always gives exactly the same run.</p><p class="kw">Step(), Seed, determinism test</p></div>
+<div class="item"><h3>Space</h3><p class="desc">A grid of square cells, 4-connected (no diagonals). Shelves block cells; P is a pickup cell, D a drop cell, H a parking cell.</p><p class="kw">GridMap, Cell.Neighbours4</p></div>
+<div class="item"><h3>Vehicles</h3><p class="desc">An AGV fills exactly one cell and has no heading or speed in version 1. It carries one load at a time, from pickup to drop.</p><p class="kw">Agent, TransportTask</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Footprints, turning and acceleration come later. The slots stay the same; only the world model grows.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>3 / 19</span></div>
+<aside>Discrete ticks keep every algorithm easy to reason about: a route is just a list of cells, one per tick. Real vehicles come later, once the core ideas are clear.</aside>
+</section>

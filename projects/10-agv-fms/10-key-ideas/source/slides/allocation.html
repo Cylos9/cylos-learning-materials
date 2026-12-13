@@ -1,0 +1,11 @@
+<section id="allocation">
+<p class="eyebrow">06 Task allocation</p>
+<h2 class="title">AGV dispatching is a pickup-and-delivery problem solved online</h2>
+<div class="cols3">
+<div class="item"><h3>Class</h3><p class="desc">Each AGV carries one load, each order needs one AGV, and each AGV keeps a queue of future orders.</p><p class="kw">ST-SR-TA · Gerkey &amp; Matarić 2004</p></div>
+<div class="item"><h3>Objective</h3><p class="desc">For a batch, finish everything soonest (makespan). For a steady stream, maximise orders per hour and cut waiting time.</p><p class="kw">makespan vs throughput</p></div>
+<div class="item"><h3>Methods</h3><p class="desc">Start with simple rules such as “nearest free AGV”, then move to smarter matching and search when you need better results.</p><p class="kw">rules → Hungarian → auctions → LNS → MILP</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>9 / 21</span></div>
+<aside>In the Gerkey and Mataric taxonomy this is ST-SR-TA: single-task robots, single-robot tasks, time-extended assignment. For a fixed batch the goal is makespan; for a continuous stream, which is our case, the goal is throughput and waiting time. Start with simple rules such as nearest free AGV, then try the Hungarian method, auctions, large neighbourhood search or MILP when the simple rule is the bottleneck.</aside>
+</section>

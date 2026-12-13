@@ -1,0 +1,8 @@
+<section id="stack">
+<p class="eyebrow">10 Recommendation</p>
+<h2 class="title">Our stack: a windowed planner feeding a reservation executor</h2>
+<svg class="fig" style="margin-top:40px"></svg>
+<p class="kw" style="margin-top:24px">Red: the two core pieces. The executor keeps safety independent of timing, so planners can be swapped freely.</p>
+<div class="footer"><span>Source: Traffic control layers doc</span><span>1 / 1</span></div>
+<aside>Five parts: (1) task assignment scoring travel time, a congestion penalty and order age; (2) a central RHCR-style windowed planner, prioritized + SIPP or windowed PBS, window 10–20 steps or the longest single-lane stretch, re-plan every 1–5 s and on events within a hard time budget; (3) a reservation executor granting node and edge locks in the plan's passing order (ADG style), freeing a lock only on confirmed exit; (4) a deadlock detector with recovery; (5) one-way lanes or guidance weights in dense areas. Why: windowed planning matches full-route throughput for a stream at a fraction of compute; 100 vehicles rules out optimal full-route planners; planning above locks beat rules alone in two studies. This stack is proposed, not yet confirmed.</aside>
+</section>

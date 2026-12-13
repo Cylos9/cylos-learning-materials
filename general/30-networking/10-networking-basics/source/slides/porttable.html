@@ -1,0 +1,39 @@
+<section>
+<p class="eyebrow">Ports</p>
+<h2 class="title">Ports you will meet around an AGV system</h2>
+<table class="tt" style="margin-top:36px;font-size:26px" data-compact="1"><tbody>
+<tr><th>Port</th><th>Protocol</th><th>Used for</th><th>Note</th></tr>
+<tr><td class="m">TCP 443</td><td>HTTPS, WebSocket (wss)</td><td class="s">WMS orders, display UI</td><td class="s">80 for plain HTTP or ws</td></tr>
+<tr class="hl"><td class="m">UDP 5000</td><td>Vendor AGV protocol</td><td>Commands and status</td><td>Example only: set by the AGV maker</td></tr>
+<tr><td class="m">TCP 502</td><td>Modbus TCP</td><td class="s">Doors, lamps, I/O modules</td><td class="s">802 with TLS</td></tr>
+<tr><td class="m">set in PLC</td><td>MC Protocol (SLMP)</td><td class="s">Mitsubishi PLCs</td><td class="s">No fixed port: set in the PLC</td></tr>
+<tr><td class="m">TCP 1801</td><td>MSMQ</td><td class="s">Queues between PCs</td><td class="s">Plus RPC ports 135, 2101-2105</td></tr>
+<tr><td class="m">TCP 1433</td><td>SQL Server</td><td class="s">Log and order database</td><td class="s">Named instances may differ</td></tr>
+<tr><td class="m">TCP 1883</td><td>MQTT</td><td class="s">VDA 5050 vehicles</td><td class="s">8883 with TLS</td></tr>
+<tr><td class="m">TCP 4840</td><td>OPC UA</td><td class="s">Modern PLCs and machines</td><td class="s">Common in new equipment</td></tr>
+<tr><td class="m">49152-65535</td><td>Ephemeral</td><td class="s">Client end of connections</td><td class="s">Picked by Windows</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: IANA port registry; Microsoft Learn, MSMQ and SQL Server ports; modbus.org; VDA 5050</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+Most protocols have a **well-known port**, so a client can find the server without asking. Knowing the common ones lets you read a firewall rule or a Wireshark trace at a glance, and spot quickly when something listens on the wrong one.
+
+## Row by row
+- **TCP 443**: HTTPS. WebSocket starts as an HTTP request and then "upgrades" the same connection, so it uses the web server's port too: `wss://` on 443, `ws://` on 80. In development, ASP.NET Core often uses 5000 and 5001 instead, which can clash with an AGV port of 5000 on TCP (not on UDP).
+- **UDP 5000**: the number used in our examples. A real AGV maker documents its own ports. Some use one port for commands and another for status.
+- **TCP 502**: Modbus TCP. The FMS is the client and connects to port 502 on each I/O device. **802** is the official port for Modbus over TLS, which few devices support.
+- **MC Protocol (SLMP)**: Mitsubishi PLCs have no fixed port. You open a port in the PLC's Ethernet settings (in GX Works), choose TCP or UDP and binary or ASCII, and the FMS must use the same. Write the settings down.
+- **TCP 1801**: MSMQ between computers. Remote reads and some management also use RPC: port 135 and 2101, 2103 and 2105, and UDP 1801 and 3527 for other features. Sending to a private queue on the same PC does not use the network at all.
+- **TCP 1433**: the default SQL Server instance. A **named instance** (like `PC\SQLEXPRESS`) uses a dynamic port found through the SQL Browser service on UDP 1434.
+- **TCP 1883 / 8883**: MQTT, plain and TLS. VDA 5050 AGVs connect to an MQTT broker (slide 18).
+- **TCP 4840**: OPC UA, the modern industrial standard. Not in our reference FMS, but you will meet it on new PLCs and machines.
+- **49152 to 65535**: the default **ephemeral** (dynamic) range on Windows. The client end of each outgoing connection gets one of these.
+
+## The three ranges
+- **0 to 1023**: well-known ports (HTTP, HTTPS, Modbus).
+- **1024 to 49151**: registered ports (SQL Server 1433, MQTT 1883, MSMQ 1801).
+- **49152 to 65535**: dynamic or private ports.
+IANA keeps the official registry. Registration is a convention, not a rule: nothing stops a device from using any port.
+
+## How to check
+`netstat -ano` lists every port in use and the process ID that owns it. In PowerShell, `Get-NetTCPConnection -State Listen` and `Get-NetUDPEndpoint` do the same with nicer output.</aside>
+</section>

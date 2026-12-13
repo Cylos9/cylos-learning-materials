@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Four layers: browser, web server, plug-ins, engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#FFFFFF;color:#111111;padding:72px 80px}
+.frame{max-width:1280px;margin:0 auto}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#C8241B;margin-bottom:8px}
+h1{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:40px;line-height:46px;font-weight:700;margin-bottom:32px}
+.diagram-container{width:100%;overflow-x:auto}
+svg{width:100%;min-width:1280px;display:block}
+.note{font-size:15px;color:#3D3D3D;margin-top:24px;padding-top:16px;border-top:1px solid #111111}
+.src{font-size:13px;color:#6E6E6E;margin-top:8px}
+@media print{.diagram-container{overflow-x:visible}svg{min-width:0}}
+</style>
+</head>
+<body>
+<div class="frame">
+<p class="eyebrow">03 Architecture</p>
+<h1>Four layers: browser, web server, plug-ins, engine</h1>
+<div class="diagram-container">
+<svg viewBox="0 0 1280 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-swiss-title architecture-swiss-desc">
+<title id="architecture-swiss-title">AGV simulator architecture: four layers</title>
+<desc id="architecture-swiss-desc">The browser calls the ASP.NET server, which controls SimulationHost; SimulationHost and the CLI both run the Core engine, and algorithms plug into its two slots, ITrafficPlanner and IExecutor.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker>
+<marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker>
+<style>
+.nn{font-family:Inter,system-ui,sans-serif;font-size:20px;font-weight:600;fill:#111111}
+.sl{font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:400;fill:#6E6E6E}
+.al{font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:500;fill:#3D3D3D}
+.zl{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#111111}
+.zt{font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:400;fill:#3D3D3D}
+</style>
+</defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="24" y="392" width="1232" height="184" fill="#F4F4F2"/>
+<text x="44" y="552" class="zt"><tspan class="zl">AgvSim.Core</tspan> · the simulation engine: owns time, AGVs and safety</text>
+<path d="M280 68H416" fill="none" stroke="#3D3D3D" stroke-width="3" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<rect x="300" y="36" width="96" height="22" fill="#FFFFFF"/><text x="348" y="52" class="al" text-anchor="middle">REST + SSE</text>
+<path d="M1108 112V208" fill="none" stroke="#3D3D3D" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="1118" y="150" width="79" height="22" fill="#FFFFFF"/><text x="1124" y="166" class="al" text-anchor="start">controls</text>
+<path d="M172 296V392" fill="none" stroke="#3D3D3D" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="182" y="334" width="112" height="22" fill="#FFFFFF"/><text x="188" y="350" class="al" text-anchor="start">runs N ticks</text>
+<path d="M1108 296V392" fill="none" stroke="#3D3D3D" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="1118" y="334" width="112" height="22" fill="#FFFFFF"/><text x="1124" y="350" class="al" text-anchor="start">calls Step()</text>
+<path d="M484 296V416" fill="none" stroke="#C8241B" stroke-width="3" marker-end="url(#arrow-accent)"/>
+<path d="M796 296V416" fill="none" stroke="#C8241B" stroke-width="3" marker-end="url(#arrow-accent)"/>
+<rect x="601" y="334" width="79" height="22" fill="#FFFFFF"/><text x="640" y="350" class="al" style="fill:#C8241B" text-anchor="middle">plugs in</text>
+<rect x="44" y="24" width="232" height="88" fill="#FFFFFF"/><rect x="44" y="24" width="232" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="68" y="62" class="nn">Browser</text><text x="68" y="90" class="sl">React GUI, draws the map</text>
+<rect x="420" y="24" width="816" height="88" fill="#FFFFFF"/><rect x="420" y="24" width="816" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="444" y="62" class="nn">AgvSim.Server</text><text x="444" y="90" class="sl">ASP.NET Core on :5080, REST /api/* and SSE /api/stream</text>
+<rect x="44" y="208" width="256" height="88" fill="#FFFFFF"/><rect x="44" y="208" width="256" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="68" y="246" class="nn">AgvSim.Cli</text><text x="68" y="274" class="sl">headless run, prints table</text>
+<rect x="356" y="208" width="568" height="88" fill="#FFFFFF"/><rect x="356" y="208" width="568" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="380" y="246" class="nn">AgvSim.Algorithms</text><text x="380" y="274" class="sl">Registry: AStar, Independent, PlanFollower</text>
+<rect x="980" y="208" width="256" height="88" fill="#FFFFFF"/><rect x="980" y="208" width="256" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="1004" y="246" class="nn">SimulationHost</text><text x="1004" y="274" class="sl">clock, 1 to 60 ticks/s</text>
+<rect x="44" y="416" width="256" height="88" fill="#FFFFFF"/><rect x="44" y="416" width="256" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="68" y="454" class="nn">Tasks</text><text x="68" y="482" class="sl">generator + assigner</text>
+<rect x="356" y="416" width="256" height="88" fill="#FFFFFF"/><rect x="356" y="416" width="256" height="88" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="3"/><text x="380" y="454" class="nn">ITrafficPlanner</text><text x="380" y="482" class="sl">slot: proposes routes</text>
+<rect x="668" y="416" width="256" height="88" fill="#FFFFFF"/><rect x="668" y="416" width="256" height="88" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="3"/><text x="692" y="454" class="nn">IExecutor</text><text x="692" y="482" class="sl">slot: approves steps</text>
+<rect x="980" y="416" width="256" height="88" fill="#FFFFFF"/><rect x="980" y="416" width="256" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="2"/><text x="1004" y="454" class="nn">Referee</text><text x="1004" y="482" class="sl">collisions + metrics</text>
+</svg>
+</div>
+<p class="note">Red: the slots where algorithms plug in. Arrows mean “calls”. The CLI and the server are two front doors to the same engine. In development the browser reaches the server through the Vite dev server (:5173).</p>
+<p class="src">Source: AGV-FMS repo, branch milestone-1-skeleton</p>
+</div>
+</body>
+</html>

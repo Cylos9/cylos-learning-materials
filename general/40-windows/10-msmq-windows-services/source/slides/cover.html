@@ -1,0 +1,21 @@
+<section class="cover">
+<div class="cover-bar"></div>
+<p class="eyebrow">Learning · for a C++ developer</p>
+<h1 class="display">MSMQ and Windows services</h1>
+<p class="lead">What they are, how to work with them from C#, and how they run underneath. This is the plumbing that lets a system's processes start on their own and pass messages to each other.</p>
+<div class="spacer"></div>
+<p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+<aside>## What this deck is for
+Many Windows systems, especially older industrial and business ones, are made of several programs that run in the background on Windows and pass work to each other. Two Microsoft technologies make that happen:
+- **Windows services**: how a program runs in the background, starts at boot, and restarts if it crashes.
+- **MSMQ (Microsoft Message Queuing)**: how one program hands a message to another without both having to be ready at the same moment.
+
+## How the deck is organized
+- **Part 1, Windows services** (slides 3 to 10): what a service is, its life cycle, who runs it, under which account, how to manage one, how to write one in C#.
+- **Part 2, MSMQ in use** (slides 11 to 17): queues, queue names, messages, sending, receiving, transactions.
+- **Part 3, MSMQ underneath** (slides 18 to 20): how a message really travels and where it is stored.
+- **Part 4, Today** (slides 21 to 26): which .NET versions can use MSMQ, its legacy status and alternatives, how MSMQ compares with MQTT and ROS 2, and a small try-it.
+
+## How to use the notes
+Each note starts with the idea in plain words, then explains every keyword on the slide, with the nearest C++ or Linux idea where one exists. Code examples use `System.Messaging` because an existing system built on MSMQ is most likely a .NET Framework program.</aside>
+</section>

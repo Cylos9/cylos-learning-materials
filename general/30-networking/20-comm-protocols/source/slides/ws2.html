@@ -1,0 +1,40 @@
+<section>
+<p class="eyebrow">03 WebSocket · in practice</p>
+<h2 class="title">The right tool for a live display, as long as you handle reconnects</h2>
+<div class="cols2 code-left">
+<pre class="code sm">// server: ASP.NET Core, push AGV poses
+app.UseWebSockets();
+app.Map(&quot;/live&quot;, async (HttpContext ctx) =&gt; {
+    using var ws =
+        await ctx.WebSockets.AcceptWebSocketAsync();
+    await foreach (var p in poses.ReadAllAsync())
+        await ws.SendAsync(Json(p),
+            WebSocketMessageType.Text, true, default);
+});
+
+// browser (JavaScript)
+const ws = new WebSocket(&quot;wss://fms:5001/live&quot;);
+ws.onmessage = e =&gt; draw(JSON.parse(e.data));</pre>
+<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Pushing many small updates to a browser with little delay and no polling. Works through normal web ports.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Connections drop: the page must reconnect and reload full state. A slow browser can fall behind; send latest values, not every change.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">The display UI: AGV positions, order states, alarms. Commands from the UI can go back over it, or over HTTPS.</p></div></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, WebSockets in ASP.NET Core; SignalR</span><span>1 / 23</span></div>
+<aside>## The idea in plain words
+A WebSocket is the standard way to give a browser a live view. The code is short. The real work is in what happens when the connection breaks or the browser is slow.
+
+## The code, line by line
+- `app.UseWebSockets()`: turns on WebSocket support in ASP.NET Core.
+- `app.Map("/live", ...)`: runs this function for each browser that connects to `/live`.
+- `AcceptWebSocketAsync()`: finishes the handshake (the 101 answer) and gives you the open connection.
+- `await foreach (var p in poses.ReadAllAsync())`: waits for each new pose from a channel inside the process (slides 15 and 16) and sends it. A real server gives each browser its own channel, or uses SignalR, which does this for you.
+- `SendAsync(..., Text, true, ...)`: sends one text message; `true` means "this is the whole message".
+- In the browser, `onmessage` runs for each message; `draw` updates the map.
+
+## Keywords in the three points
+- **Reconnect**: Wi-Fi blips, laptop sleep and server restarts close the socket. The page should retry with a growing delay, then ask for a full **snapshot** before applying new updates.
+- **Falling behind (back pressure)**: if the FMS sends 20 AGVs × 10 updates a second and a browser reads slowly, messages pile up. Sending only the latest pose per AGV, at a fixed rate such as 5 per second, keeps it bounded.
+- **SignalR**: Microsoft's library on top of WebSockets. It handles reconnects, sends to groups of clients, and lets the server call named functions in the browser. The Web GUI deck uses it.
+- "**(I guess)**" in the description: whether the UI really uses raw WebSockets or SignalR, the browser side looks the same.
+
+## In the FMS
+One WebSocket per open display. The dispatcher publishes state into an in-process channel; the web part reads it and pushes to each browser.</aside>
+</section>

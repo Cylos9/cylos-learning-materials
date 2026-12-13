@@ -1,0 +1,35 @@
+<section>
+<p class="eyebrow">08 Service proxy · in practice</p>
+<h2 class="title">Easy to call, but every call can be slow, fail, or time out</h2>
+<div class="cols2 code-left">
+<pre class="code sm">[ServiceContract]
+public interface IOrderService {
+    [OperationContract]
+    int CreateOrder(OrderDto o);
+}
+
+// client: build a proxy at run time
+var f = new ChannelFactory&lt;IOrderService&gt;(
+    new NetTcpBinding(), &quot;net.tcp://fms:8090/orders&quot;);
+IOrderService proxy = f.CreateChannel();
+int id = proxy.CreateOrder(dto); // looks local</pre>
+<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Typed calls with return values and errors, and little code to write between .NET programs.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Hides the network: timeouts, faulted channels and version changes. New projects mostly use gRPC or HTTPS.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Not on the map. An option when one service needs an immediate answer from another.</p></div></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, WCF client support policy; CoreWCF</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+A proxy is pleasant to use: a method call with types checked by the compiler. The danger is that it looks like a normal call, so code forgets that it can take seconds, throw network errors, or leave the proxy unusable.
+
+## The code, line by line
+- `[ServiceContract]` / `[OperationContract]`: attributes that mark the interface and its methods as remotely callable.
+- `ChannelFactory<IOrderService>`: builds proxies for this interface. `NetTcpBinding` picks fast binary messages over TCP. The address `net.tcp://fms:8090/orders` says where the service host listens.
+- `CreateChannel()`: returns an object that implements `IOrderService`. Each method call becomes a message.
+
+## Keywords in the three points
+- **Timeout**: each binding has `SendTimeout` (1 minute by default). A stuck service blocks the caller that long unless you shorten it.
+- **Faulted channel**: after certain errors, a WCF channel goes to the Faulted state and every later call fails. You must `Abort()` it and create a new one. This is a classic source of bugs.
+- **Versioning**: adding or renaming a method or field must be done carefully so old clients keep working.
+- **gRPC**: the modern RPC choice in .NET. Contracts are written in `.proto` files, messages are compact binary over HTTP/2, and clients exist for most languages.
+
+## For our FMS
+If the WMS you connect to only offers a WCF/SOAP service, a generated proxy is the quickest way in. For our own new interfaces, use HTTPS (or gRPC if both sides are ours and need speed).</aside>
+</section>

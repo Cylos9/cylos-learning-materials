@@ -1,0 +1,37 @@
+<section>
+<p class="eyebrow">01 Windows services · in C#</p>
+<h2 class="title">Modern .NET: a worker app plus one line, AddWindowsService</h2>
+<pre class="code sm" style="margin-top:32px"><span class="c">// .NET 8 / 10, package Microsoft.Extensions.Hosting.WindowsServices</span>
+var builder = Host.CreateApplicationBuilder(args);
+<span class="a">builder.Services.AddWindowsService(o =&gt; o.ServiceName = "AgvDispatch");</span>
+builder.Services.AddHostedService&lt;QueueWorker&gt;();
+builder.Build().Run();
+<span class="c">// ...</span>
+public sealed class QueueWorker : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {   <span class="c">/* handle one message */</span>   await Task.Delay(100, stop); }
+    }
+}</pre>
+<div class="spacer"></div>
+<p class="callout">The same exe runs as a console app when started by hand, and as a service when the SCM starts it.</p>
+<div class="footer"><span>Source: Microsoft Learn, Create Windows Service using BackgroundService</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Modern .NET does not have `ServiceBase` style code in the template. Instead you write a normal **worker app** (a background program using the Generic Host, the same host AgvSim's web server uses) and add one line, `AddWindowsService`. When the SCM starts the exe, it behaves as a service; when you run it from a terminal or press F5, it behaves as a console app. Debugging becomes easy.
+
+## Key words on this slide
+- **Host.CreateApplicationBuilder**: creates the Generic Host: dependency injection, configuration, logging. Explained in the C# deck.
+- **AddWindowsService**: from NuGet package `Microsoft.Extensions.Hosting.WindowsServices`. It detects if the SCM started the process. If so, it connects to the SCM, reports status, logs to the Event Log, and sets the working folder to the exe's folder (fixing the System32 surprise).
+- **AddHostedService&lt;T&gt;**: registers a class that the host starts and stops.
+- **BackgroundService**: base class with one method, `ExecuteAsync`. Put your loop there.
+- **CancellationToken stop**: fires when the SCM sends Stop. Pass it to every wait so the loop ends quickly. C++20: `std::stop_token`.
+- **Task.Delay**: an asynchronous sleep that does not block a thread.
+
+## Install
+Publish (`dotnet publish -c Release`), then `sc.exe create AgvDispatch binPath= "C:\agv\Dispatch.exe"`. Same as slide 7.
+
+## Watch out
+On .NET Framework, `ServiceBase` is the way. On modern .NET, `ServiceBase` also exists (package `System.ServiceProcess.ServiceController`), but the worker template is the recommended path.</aside>
+</section>

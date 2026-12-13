@@ -1,0 +1,32 @@
+<section id="tryit">
+<p class="eyebrow">Next</p>
+<h2 class="title">Three small experiments to see it for yourself</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Look inside obj and bin</h3><p class="desc">Build, then open the generated GlobalUsings.g.cs and the files in bin/Debug/net10.0.</p><p class="kw mono">dotnet build · src/AgvSim.Cli/obj/</p></div>
+<div class="item"><span class="num">2</span><h3>Break the layering</h3><p class="desc">In a Core file, add using AgvSim.Algorithms. The build fails: Core has no reference to it.</p><p class="kw">Then undo the change</p></div>
+<div class="item"><span class="num">3</span><h3>Move a file</h3><p class="desc">Move Cell.cs from Model/ to Engine/. It still builds, because the namespace line did not change.</p><p class="kw">Folders are for humans</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Write down the questions these raise, and look them up as you go.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>21 / 21</span></div>
+<aside>## Why these three experiments
+Each one makes an idea from the deck visible on your own PC in a few minutes, with nothing to install.
+
+## 1. Look inside obj and bin
+- Run `dotnet build` in the repo folder.
+- Open `src/AgvSim.Cli/obj/Debug/net10.0/AgvSim.Cli.GlobalUsings.g.cs`: these are the `using` lines ImplicitUsings adds (slide 4).
+- Open `src/AgvSim.Cli/bin/Debug/net10.0/`: find the `.dll`, the `.exe` launcher, `runtimeconfig.json` and the copied Core and Algorithms `.dll` files (slide 10).
+
+## 2. Break the layering
+- In any file in `src/AgvSim.Core`, add `using AgvSim.Algorithms;` at the top and build.
+- The build fails: Core has no reference to Algorithms, so that namespace does not exist for it. This is the one-way arrow from slide 5 at work.
+- Undo the change afterwards.
+
+## 3. Move a file
+- Move `src/AgvSim.Core/Model/Cell.cs` into the `Engine` folder and build.
+- It still builds, because the file still says `namespace AgvSim.Core;`. Folders are only for humans (slide 6).
+- Move it back afterwards.
+
+## Questions
+Write down your questions as you go, and look them up in the official C# docs.</aside>
+</section>

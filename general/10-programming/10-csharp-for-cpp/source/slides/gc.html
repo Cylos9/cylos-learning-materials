@@ -1,0 +1,28 @@
+<section id="gc">
+<p class="eyebrow">04 Runtime model</p>
+<h2 class="title">Memory is the GC’s job; other resources still need scope</h2>
+<div class="cols3">
+<div class="item"><h3>GC frees memory</h3><p class="desc">No delete and no destructor at scope end. Unreachable objects are reclaimed later, in generations.</p><p class="kw">new without delete</p><p class="cpp">C++: no equivalent; not RAII</p></div>
+<div class="item"><h3>IDisposable + using</h3><p class="desc">Files, sockets and timers implement Dispose(). A using block calls it on exit, even after an exception.</p><p class="kw mono">using var f = File.OpenRead(p);</p><p class="cpp">C++: RAII, but you must opt in</p></div>
+<div class="item"><h3>lock { … }</h3><p class="desc">Takes a monitor and releases it when the block ends. SimulationHost guards the simulation this way.</p><p class="kw mono">lock (_lock) _running = false;</p><p class="cpp">C++: std::lock_guard</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Rule: if a type has Dispose(), put it in a using. Everything else, just let go.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>17 / 21</span></div>
+<aside>## The idea in plain words
+In C#, the **garbage collector (GC)** frees memory for you, some time after an object is no longer used. But files, sockets and locks still need to be released at a known moment, so C# gives you `using` and `lock` blocks for those.
+
+## Key words on this slide
+- **Garbage collector**: part of the CLR. It finds objects that nothing refers to any more and frees them. There is no `delete`, and no destructor runs when a variable goes out of scope.
+- **Generations**: the GC sorts objects by age. New objects are checked often and cheaply; long-lived ones rarely. Most objects die young, so this is fast.
+- **new without delete**: you create objects with `new` and simply stop using them.
+- **IDisposable / Dispose()**: an interface for types that hold something other than memory, like an open file. `Dispose()` releases it.
+- **using**: calls `Dispose()` automatically when the block or the method ends, even if an exception is thrown. `using var f = File.OpenRead(p);` closes the file at the end of the enclosing block. C++: this is RAII, but you must opt in by writing `using`.
+- **lock (obj) { ... }**: only one thread at a time may run code locked on the same object. The lock is released when the block ends, even after an exception. C++: `std::lock_guard&lt;std::mutex&gt;`.
+
+## In AgvSim
+`src/AgvSim.Server/SimulationHost.cs` uses `lock (_lock)` around every change to the simulation, because the background clock and HTTP requests run on different threads.
+
+## The rule
+If a type has `Dispose()`, put it in a `using`. For everything else, just stop using it and let the GC clean up.</aside>
+</section>

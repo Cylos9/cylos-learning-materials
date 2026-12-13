@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Web GUI Basics</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1600px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:72px}
+.cols2.wide-left{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:56px}
+.item{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.42;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.grid3x2 .item{padding-top:22px;gap:10px}
+.grid3x2 .item h3{font-size:32px}
+.grid3x2 .item .desc{font-size:26px}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:48px;line-height:1;font-weight:700;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:30px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:48px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1200px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.mono,code{font-family:'JetBrains Mono',Consolas,monospace}
+.code{margin:0;padding:28px 32px;background:var(--surface-raised);font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.5;color:var(--ink);white-space:pre}
+.code .c{color:var(--ink-subtle)}
+.code .a{color:var(--accent)}
+.sig{margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.45;color:var(--accent)}
+.label{margin:0 0 20px;font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt{margin-top:56px;width:1664px;border-collapse:collapse;font-size:28px}
+.tt th{text-align:left;padding:18px 24px 18px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:20px 24px 20px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink);vertical-align:top;line-height:1.35}
+.tt td.m{font-family:'JetBrains Mono',Consolas,monospace;font-size:25px;white-space:nowrap}
+.tt td.s{color:var(--ink-muted)}
+.tt tr.hl td{color:var(--accent)}
+.tt.half{width:100%;margin-top:0}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--rule-soft);font-size:26px;line-height:1.35}
+.row:first-child{border-top:2px solid var(--rule)}
+.row .k{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;color:var(--ink)}
+.row .v{color:var(--ink-muted)}
+a{color:var(--accent)}
+.tt[data-compact] td{padding:14px 24px 14px 0}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">Web GUI basics · AGV simulator</p>
+<h1 class="reveal r3 display">How the simulator's web GUI works</h1>
+<p class="reveal r4 lead">Client and server, HTTP and ports, the browser versus a runtime, and the tools that build the React app.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Based on the doc “Web GUI Basics”</p>
+</div>
+<aside class="notes">This deck is the slide version of the Web GUI Basics doc. The doc stays as the detailed reference; the slides give the picture in order: two programs, how they talk, where they listen, which tools build the page, and what happens when you open it.</aside>
+</section>
+<section class="slide" id="s-split" data-id="split" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Client and server</p>
+<h2 class="reveal r2 title">Two programs: the C# server thinks, the browser draws</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wg-split-title wg-split-desc" width="1680" height="256" viewBox="-8 -8 1680 256"><title id="wg-split-title">Client and server</title><desc id="wg-split-desc">The browser sends control requests to the C# server; the server streams the simulation state back.</desc><defs><marker id="wg-split-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="wg-split-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="wg-split-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="wg-split-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M560 72L1104 72" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-split-default)"/><path d="M1104 168L560 168" fill="none" stroke="#C8241B" stroke-width="5" stroke-dasharray="12,8" marker-end="url(#wg-split-accent)"/><text x="832.0" y="56.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">control · POST</text><text x="832.0" y="198.9" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">state · SSE stream</text><rect rx="9" x="0" y="0" width="560" height="240" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="560" height="240" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="81" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Browser (client)</text><text x="24" y="117" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">web/ · React + TypeScript</text><text x="24" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">draws grid, AGVs, routes</text><text x="24" y="181" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">sends Play, Pause, Step</text><rect rx="9" x="1104" y="0" width="560" height="240" fill="#FFFFFF"/><rect rx="9" x="1104" y="0" width="560" height="240" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1128" y="81" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">C# server</text><text x="1128" y="117" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">src/AgvSim.Server · ASP.NET Core</text><text x="1128" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">owns and steps the simulation</text><text x="1128" y="181" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">answers control, streams state</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">The server owns the simulation. The browser only shows it and sends buttons.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>2 / 12</span></div>
+</div>
+<aside class="notes">Server: src/AgvSim.Server, a C# ASP.NET Core program. It owns the simulation, steps it on a clock, answers control requests and streams the state. Client: the web/ folder, a React + TypeScript app. It draws the grid, AGVs, routes and collisions, and sends Play, Pause, Step, speed and scenario changes. Neither can do the other&#x27;s job: the browser cannot run the C# engine, and the server has no screen.</aside>
+</section>
+<section class="slide" id="s-http" data-id="http" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 How they talk</p>
+<h2 class="reveal r2 title">They talk with HTTP requests that carry JSON</h2>
+<div class="reveal r3 cols2"><div><p class="label">Request: a method and a path</p><pre class="code">GET /api/state</pre><p class="kw" style="margin-top:24px">GET reads something. POST asks the server to do something.</p></div><div><p class="label">Response: a status and a JSON body</p><pre class="code">200 OK
+{ "tick": 42,
+  "agvs": [ ... ] }</pre><p class="kw" style="margin-top:24px">JSON is plain text that both C# and TypeScript can read.</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>3 / 12</span></div>
+</div>
+<aside class="notes">HTTP is the request-and-reply language of the web. Every request names a method (GET to read, POST to act) and a path. The reply has a status code (200 means OK) and a body. Here the body is JSON, a plain-text format for objects and lists. A set of such URLs is called a REST API.</aside>
+</section>
+<section class="slide" id="s-url" data-id="url" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Addresses</p>
+<h2 class="reveal r2 title">A URL has four parts</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wg-url-title wg-url-desc" width="1680" height="184" viewBox="-8 -8 1680 184"><title id="wg-url-title">Parts of a URL</title><desc id="wg-url-desc">http://localhost:5080/api/state splits into protocol, machine, port and path.</desc><defs><marker id="wg-url-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="wg-url-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="wg-url-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="wg-url-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="9" x="0" y="0" width="392" height="168" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="392" height="168" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="196.0" y="63" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="600" text-anchor="middle">http://</text><text x="196.0" y="99" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">protocol</text><text x="196.0" y="131" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">how to talk</text><rect rx="9" x="424" y="0" width="392" height="168" fill="#FFFFFF"/><rect rx="9" x="424" y="0" width="392" height="168" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="620.0" y="63" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="600" text-anchor="middle">localhost</text><text x="620.0" y="99" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">machine</text><text x="620.0" y="131" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">this computer</text><rect rx="9" x="848" y="0" width="392" height="168" fill="#FFFFFF"/><rect rx="9" x="848" y="0" width="392" height="168" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="1044.0" y="63" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="600" text-anchor="middle">:5080</text><text x="1044.0" y="99" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">port</text><text x="1044.0" y="131" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">launchSettings.json</text><rect rx="9" x="1272" y="0" width="392" height="168" fill="#FFFFFF"/><rect rx="9" x="1272" y="0" width="392" height="168" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1468.0" y="63" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="36" font-weight="600" text-anchor="middle">/api/state</text><text x="1468.0" y="99" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">path</text><text x="1468.0" y="131" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">mapped in Program.cs</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">Every API call in the project uses this shape; only the path changes.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>4 / 12</span></div>
+</div>
+<aside class="notes">http is the protocol. localhost means this same computer. 5080 is the port, set in src/AgvSim.Server/Properties/launchSettings.json. /api/state is the path, mapped to code in Program.cs. Change the port in launchSettings.json and the browser must use the new number too.</aside>
+</section>
+<section class="slide" id="s-ports" data-id="ports" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Ports</p>
+<h2 class="reveal r2 title">You open port 5173; Vite forwards /api to port 5080</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wg-ports-title wg-ports-desc" width="1680" height="216" viewBox="-8 -8 1680 216"><title id="wg-ports-title">Ports</title><desc id="wg-ports-desc">The browser opens Vite on port 5173; Vite forwards /api requests to the C# server on port 5080.</desc><defs><marker id="wg-ports-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="wg-ports-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="wg-ports-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="wg-ports-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M400 60L632 60" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-ports-default)"/><path d="M1032 60L1264 60" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#wg-ports-accent)"/><text x="508.0" y="44.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">opens :5173</text><text x="1140.0" y="43.5" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">forwards /api</text><rect rx="9" x="0" y="0" width="400" height="120" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="400" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="53" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Browser</text><text x="24" y="89" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">the page you look at</text><rect rx="9" x="632" y="0" width="400" height="120" fill="#FFFFFF"/><rect rx="9" x="632" y="0" width="400" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="656" y="53" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Vite :5173</text><text x="656" y="89" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">dev server, Node.js</text><rect rx="9" x="1264" y="0" width="400" height="120" fill="#FFFFFF"/><rect rx="9" x="1264" y="0" width="400" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1288" y="53" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">C# server :5080</text><text x="1288" y="89" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">AgvSim.Server, .NET</text><text x="832" y="168" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="400" text-anchor="middle">set in web/vite.config.ts</text><text x="1464" y="168" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="400" text-anchor="middle">set in launchSettings.json</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">A port is a numbered door on one computer. Only one program can listen at each door.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>5 / 12</span></div>
+</div>
+<aside class="notes">Port 5173 belongs to Vite, the dev server (set in web/vite.config.ts). This is the one you open in the browser. Port 5080 belongs to the C# server. Vite forwards every request that starts with /api to 5080, so the page only ever talks to one address. If you see “address already in use”, another program (often an old copy of the server) still holds that port: close it and start again.</aside>
+</section>
+<section class="slide" id="s-runtime" data-id="runtime" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">05 Browser versus runtime</p>
+<h2 class="reveal r2 title">The browser is a sandbox; a runtime is not</h2>
+<table class="reveal r3 tt" style="margin-top:56px"><thead><tr><th style="width:420px"></th><th style="width:560px">Browser</th><th>Runtime (.NET, Node.js)</th></tr></thead><tbody><tr><td>Runs code</td><td>JavaScript inside a page</td><td class="s">A program on your computer</td></tr><tr><td>Reads your files</td><td>Only through a file dialog</td><td class="s">Yes</td></tr><tr><td>Listens on a port</td><td>No</td><td class="s">Yes</td></tr><tr><td>In AGV-FMS</td><td>Runs the React GUI</td><td class="s">.NET runs the server; Node.js runs Vite</td></tr></tbody></table>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>6 / 12</span></div>
+</div>
+<aside class="notes">The browser deliberately limits what page code can do, so a web page cannot read your disk or open a port. A runtime runs programs with normal computer access. That is why the server and Vite need a runtime, and the GUI needs a browser.</aside>
+</section>
+<section class="slide" id="s-node" data-id="node" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">06 Node.js</p>
+<h2 class="reveal r2 title">Node.js is the browser's JavaScript engine, without the sandbox</h2>
+<div class="reveal r3 cols3"><div class="item"><span class="num">1</span><h3>V8 engine</h3><p class="desc">The same engine that runs JavaScript in Chrome, packaged as a program.</p><p class="kw">node</p></div><div class="item"><span class="num">2</span><h3>No sandbox</h3><p class="desc">It can read files and open ports, like any program.</p><p class="kw">fs, http</p></div><div class="item"><span class="num">3</span><h3>Runs the tools</h3><p class="desc">npm and Vite are JavaScript programs, so they need Node.js.</p><p class="kw">npm, Vite</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>7 / 12</span></div>
+</div>
+<aside class="notes">Node.js lets JavaScript run outside a browser. In this project you never write Node.js code yourself: it only runs the build tools (npm and Vite). The app&#x27;s own code runs in the browser.</aside>
+</section>
+<section class="slide" id="s-tools" data-id="tools" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 The tool chain</p>
+<h2 class="reveal r2 title">Four tools, four jobs</h2>
+<table class="reveal r3 tt" style="margin-top:56px"><thead><tr><th style="width:260px">Tool</th><th style="width:620px">Job</th><th>In AGV-FMS</th></tr></thead><tbody><tr><td>Node.js</td><td>Runs JavaScript programs on your computer</td><td class="s">Runs npm and Vite</td></tr><tr><td>npm</td><td>Downloads packages</td><td class="s">npm install fills web/node_modules from npmjs.com</td></tr><tr><td>Vite</td><td>Dev server</td><td class="s">npm run dev: translates .tsx, serves 5173, reloads, forwards /api</td></tr><tr><td>React</td><td>Draws the page from data</td><td class="s">App.tsx and GridView.tsx turn a snapshot into an SVG grid</td></tr></tbody></table>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>8 / 12</span></div>
+</div>
+<aside class="notes">Order of use: install Node.js once; npm install once per clone (and when packages change); npm run dev each time you work. React is a library, not a program: it is one of the packages npm downloads, and Vite serves the code that uses it.</aside>
+</section>
+<section class="slide" id="s-build" data-id="build" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">08 Develop and ship</p>
+<h2 class="reveal r2 title">Develop with npm run dev, ship with npm run build</h2>
+<div class="reveal r3 cols2"><div class="item"><h3>npm run dev</h3><p class="desc">A live server on port 5173. Save a file and the page reloads at once.</p><p class="kw">For daily work</p></div><div class="item"><h3>npm run build</h3><p class="desc">Writes plain, optimized files to web/dist. No Vite needed to serve them.</p><p class="kw">For a finished version</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>9 / 12</span></div>
+</div>
+<aside class="notes">During development Vite translates TypeScript on the fly. A build does the translation once and writes static files, which any web server (including the C# server) can hand out.</aside>
+</section>
+<section class="slide" id="s-flow" data-id="flow" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">09 Opening the page</p>
+<h2 class="reveal r2 title">Opening the page, step by step</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wg-flow-title wg-flow-desc" width="1680" height="516" viewBox="-8 -8 1680 516"><title id="wg-flow-title">Opening the page</title><desc id="wg-flow-desc">The browser loads the app from Vite, loads setup data, opens the live stream, then sends control requests.</desc><defs><marker id="wg-flow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="wg-flow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="wg-flow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="wg-flow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M200 84L200 500" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M832 84L832 500" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M1464 84L1464 500" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M200 150L826 150" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-flow-default)"/><path d="M832 204L206 204" fill="none" stroke="#6E6E6E" stroke-width="4" stroke-dasharray="12,8" marker-end="url(#wg-flow-soft)"/><path d="M200 276L1458 276" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-flow-default)"/><path d="M200 348L1458 348" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-flow-default)"/><path d="M1464 402L206 402" fill="none" stroke="#C8241B" stroke-width="5" stroke-dasharray="12,8" marker-end="url(#wg-flow-accent)"/><path d="M200 474L1458 474" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#wg-flow-default)"/><text x="516.0" y="134.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">1  GET /  (the app)</text><text x="516.0" y="188.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">page + code</text><text x="516.0" y="260.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">2  GET /api/options, /scenario, /map</text><text x="516.0" y="332.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">3  GET /api/stream  (stays open)</text><text x="1148.0" y="386.0" fill="#C8241B" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">data: snapshot, after every step</text><text x="516.0" y="458.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">4  POST /api/play, /pause, /step, /speed/{n}</text><rect rx="9" x="20" y="0" width="360" height="84" fill="#FFFFFF"/><rect rx="9" x="20" y="0" width="360" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="200.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">Browser</text><rect rx="9" x="652" y="0" width="360" height="84" fill="#FFFFFF"/><rect rx="9" x="652" y="0" width="360" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="832.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">Vite :5173</text><rect rx="9" x="1284" y="0" width="360" height="84" fill="#FFFFFF"/><rect rx="9" x="1284" y="0" width="360" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1464.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">C# server :5080</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">Red: the live stream. The server pushes every new snapshot; control replies carry no state.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>10 / 12</span></div>
+</div>
+<aside class="notes">1. Open the page: the browser loads the app from Vite on 5173. 2. Load setup: GET /api/options, /api/scenario and /api/map fill the menus and draw the grid. 3. Open the live stream: GET /api/stream with EventSource. The connection stays open and SimulationHost.cs writes a snapshot to it after every change. 4. Control: POST /api/play, /pause, /step, /speed/{n} and /reset. Their replies carry no state; the change shows up in the next snapshot on the stream.</aside>
+</section>
+<section class="slide" id="s-clock" data-id="clock" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">10 Who keeps time</p>
+<h2 class="reveal r2 title">The server keeps time; the browser only watches</h2>
+<div class="reveal r3 cols3"><div class="item"><span class="num">1</span><h3>Clock on the server</h3><p class="desc">SimulationHost.ExecuteAsync calls Simulation.Step() 1 to 60 times a second.</p><p class="kw">SimulationHost.cs</p></div><div class="item"><span class="num">2</span><h3>Push, not poll</h3><p class="desc">After each step the server writes a snapshot to the open stream.</p><p class="kw">Server-Sent Events</p></div><div class="item"><span class="num">3</span><h3>Draw on arrival</h3><p class="desc">React redraws the grid whenever a new snapshot arrives.</p><p class="kw">EventSource, React state</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>11 / 12</span></div>
+</div>
+<aside class="notes">Keeping the clock on the server means the simulation speed does not depend on how fast the browser draws. Server-Sent Events are one-way, server to browser, which is all the GUI needs; buttons use ordinary POST requests.</aside>
+</section>
+<section class="slide" id="s-glossary" data-id="glossary" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">11 Glossary</p>
+<h2 class="reveal r2 title">Words to know</h2>
+<div class="reveal r3 rows" style="margin-top:48px"><div class="row"><span class="k">HTTP</span><span class="v">The request-and-reply language of the web</span></div><div class="row"><span class="k">GET / POST</span><span class="v">Read something / ask the server to do something</span></div><div class="row"><span class="k">JSON</span><span class="v">Plain-text objects and lists</span></div><div class="row"><span class="k">REST API</span><span class="v">A set of URLs a program answers</span></div><div class="row"><span class="k">SSE</span><span class="v">Server-Sent Events: a stream the server keeps writing to</span></div><div class="row"><span class="k">EventSource</span><span class="v">The browser's built-in SSE reader</span></div><div class="row"><span class="k">Proxy</span><span class="v">A program that forwards requests (Vite forwards /api)</span></div><div class="row"><span class="k">Dev server</span><span class="v">Serves the app while you code and reloads on save</span></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>12 / 12</span></div>
+</div>
+<aside class="notes">Each of these appears in the code: EventSource in the web app, SSE and REST in Program.cs, the proxy in vite.config.ts.</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 12</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

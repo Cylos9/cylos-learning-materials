@@ -1,0 +1,13 @@
+<section id="plugins">
+<p class="eyebrow">10 Milestone 1 plug-ins</p>
+<h2 class="title">The first plug-ins are deliberately naive baselines</h2>
+<div class="cols3">
+<div class="item"><h3>AStar</h3><p class="desc">Explores cells in order of f = g + h: steps so far plus Manhattan distance to the goal. Ties go to the smaller h.</p><p class="kw">PathPlanners/AStar.cs; PriorityQueue, came-from map</p></div>
+<div class="item"><h3>Independent</h3><p class="desc">Calls the path planner once per AGV, alone. Ignores everyone else, so routes cross and collide.</p><p class="kw">TrafficPlanners/IndependentPlanner.cs</p></div>
+<div class="item"><h3>PlanFollower</h3><p class="desc">Approves every AGV every tick. No run-time safety at all, which is what milestone 2 adds.</p><p class="kw">Executors/PlanFollower.cs</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Baseline result (2,000 ticks, 10 AGVs): 98 tasks per 1,000 ticks, but 203 collisions. Traffic control must close that gap.</p>
+<div class="footer"><span>Source: docs/milestone-1.md; docs/algorithms/astar.md</span><span>11 / 19</span></div>
+<aside>A wrong algorithm is not hidden: AGVs still move, and the referee counts every conflict. That is why the baseline shows high throughput with many collisions; a safe algorithm will trade some throughput for zero collisions.</aside>
+</section>

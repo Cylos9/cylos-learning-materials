@@ -1,0 +1,30 @@
+<section id="assemblies">
+<p class="eyebrow">02 Build and run</p>
+<h2 class="title">An assembly is a library that carries its own description</h2>
+<div class="cols3">
+<div class="item"><h3>One project, one assembly</h3><p class="desc">A .dll holds IL, full type metadata and a manifest: its name, version and what it needs.</p><p class="kw mono">AgvSim.Core.dll</p><p class="cpp">C++: a .so or .dll plus its headers, in one file</p></div>
+<div class="item"><h3>Loaded by name at run time</h3><p class="desc">There is no static linking. The loader finds each assembly when its first type is used.</p><p class="kw">deps.json · lazy load</p><p class="cpp">C++: like dlopen, done for you</p></div>
+<div class="item"><h3>Exe or library is a flag</h3><p class="desc">Both are .dll files of IL. An app just has an entry point and a runtimeconfig.</p><p class="kw mono">OutputType Exe</p><p class="cpp">C++: two different link outputs</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">So Tests can load AgvSim.Core.dll and call it directly; no export macros or ABI rules.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>12 / 21</span></div>
+<aside>## The idea in plain words
+An **assembly** is the compiled output of one project. It is like a C++ `.dll` that also carries its own header inside: code, a full description of its types, and a list of what it needs.
+
+## Key words on this slide
+- **Assembly**: one per project. Contains IL, metadata and a **manifest** (its name, version, and the other assemblies it depends on). Example: `AgvSim.Core.dll`.
+- **Metadata**: the type descriptions inside the assembly. Other projects compile against it, and **reflection** lets code inspect it at run time.
+- **Reflection**: code that looks at types while the program runs: list properties, read attributes, create objects by name. In AgvSim, the JSON serializer uses it to turn snapshots into JSON in the Server, and xUnit uses it to find test methods marked `[Fact]`.
+- **Loaded by name, lazily**: there is no static linking. The runtime loads an assembly the first time one of its types is used, using `deps.json` to find it. C++: like `dlopen`, done for you.
+- **Exe or library is a flag**: both are `.dll` files of IL. An app simply has an entry point (`Main`) and a `runtimeconfig.json`.
+- **NuGet package**: a zip file that contains one or more assemblies plus a list of dependencies.
+
+## C++ problems that disappear
+- No `__declspec(dllexport)`: every public type can be used.
+- Fewer binary compatibility (ABI) breaks: field layouts are resolved by the runtime, so adding a field in Core usually does not force Algorithms to rebuild. Changing a public method signature still breaks callers.
+- No choice between static and shared linking.
+
+## What you trade
+The .NET runtime must be installed (or bundled with the app), and startup includes loading and JIT.</aside>
+</section>

@@ -1,0 +1,30 @@
+<section id="questions">
+<p class="eyebrow">00 The questions</p>
+<h2 class="title">Three questions you asked, plus the ones a C++ developer usually trips on</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>How is it organized?</h3><p class="desc">Solution, projects and references, namespaces vs folders, and why one class can span several files.</p><p class="kw">.slnx · .csproj · namespace · partial</p></div>
+<div class="item"><span class="num">2</span><h3>What happens on run?</h3><p class="desc">Build turns C# into IL, not machine code. A runtime loads it and compiles each method on first call.</p><p class="kw">MSBuild · IL · CLR · JIT · bin/obj</p></div>
+<div class="item"><span class="num">3</span><h3>Where does it start?</h3><p class="desc">A Main method, often hidden by top-level statements. A web app hands control to a host.</p><p class="kw">Main · top-level statements · host · DI</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Added: value vs reference types, GC vs RAII, async/await, and the small things that surprise C++ people.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>2 / 21</span></div>
+<aside>## The idea in plain words
+This slide is the map of the deck. Questions 1 to 3 are the ones you asked. The note under them lists topics that usually confuse C++ developers in their first months of C#.
+
+## Key words on this slide
+- **.slnx**: the solution file. It only lists which projects belong together. Slide 3.
+- **.csproj**: the project file. One project makes one output file. Slide 4.
+- **namespace**: a name prefix for types, like `AgvSim.Core`. Slide 6.
+- **partial**: lets one class be written in several files. Slide 8.
+- **MSBuild**: the build engine behind `dotnet build`. It plays the role of CMake and make together. Slide 9.
+- **IL (Intermediate Language)**: what the C# compiler produces instead of machine code. A portable bytecode. Slide 9.
+- **CLR (Common Language Runtime)**: the program that loads and runs IL. Slide 11.
+- **JIT (just-in-time compiler)**: turns IL into machine code while the program runs. Slide 11.
+- **bin / obj**: the output folder and the scratch folder of a build. Slide 10.
+- **Main / top-level statements**: the entry point, and a shorter way to write it. Slide 13.
+- **host / DI**: how the web server starts and creates objects for you. Slides 14 and 15.
+
+## Why the extra topics
+In C++ you decide memory and lifetime per variable. In C# the language and the runtime decide a lot for you. Knowing these rules early saves many surprises when reading the AgvSim code.</aside>
+</section>

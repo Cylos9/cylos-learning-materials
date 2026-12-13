@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">01 Windows services</p>
+<h2 class="title">A service is a normal .exe that Windows starts and watches for you</h2>
+<div class="cols3">
+<div class="item"><h3>No window, no user</h3><p class="desc">It runs in the background, even before anyone logs in and after they log off.</p><p class="kw">background process · daemon</p></div>
+<div class="item"><h3>Started by Windows</h3><p class="desc">The Service Control Manager starts it at boot or on demand, and can restart it after a crash.</p><p class="kw">SCM · start type · recovery</p></div>
+<div class="item"><h3>Follows a contract</h3><p class="desc">It tells the SCM when it has started, and stops cleanly when asked.</p><p class="kw">ServiceMain · control handler</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Linux comparison: a daemon with a systemd unit. "Microsoft service" usually means exactly this.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+A **Windows service** is a program that runs in the background and is managed by Windows itself rather than by a user. You do not double-click it. Windows starts it, keeps an eye on it, and stops it at shutdown.
+
+## Key words on this slide
+- **Background process**: a process with no window and no console. It cannot show a message box to the user (slide 6 explains why).
+- **Service Control Manager (SCM)**: the Windows component (`services.exe`) that owns the list of services and starts and stops them. It starts very early at boot.
+- **Start type**: when the SCM starts the service. **Automatic** (at boot), **Automatic (Delayed Start)** (shortly after boot, so boot is faster), **Manual** (only when asked), **Disabled** (never).
+- **Recovery**: what the SCM does if the process dies: restart it, run a program, or reboot the PC. You configure it per service.
+- **ServiceMain**: the function the SCM calls to start your service's work. In C# you never write it by hand; `OnStart` or `ExecuteAsync` is called for you.
+- **Control handler**: a callback that receives commands such as Stop, Pause or Shutdown. In C# this becomes `OnStop` or the cancellation of `ExecuteAsync`.
+
+## Nearest C++ / Linux idea
+If you have written a Linux daemon: the unit file is the registry entry, `systemctl` is `sc.exe`, and `SIGTERM` is the Stop control code. If you wrote a Win32 service in C++, you called `StartServiceCtrlDispatcher` and `RegisterServiceCtrlHandlerEx` yourself; .NET wraps those calls.
+
+## Try it
+Press Win+R, type `services.msc`, and look at the list. Sort by Status. Find "Message Queuing" if MSMQ is installed: MSMQ itself is a Windows service.</aside>
+</section>

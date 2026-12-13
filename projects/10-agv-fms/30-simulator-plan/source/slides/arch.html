@@ -1,0 +1,8 @@
+<section id="arch">
+<p class="eyebrow">02 Architecture</p>
+<h2 class="title">The engine owns time and safety; algorithms only propose</h2>
+<svg class="fig" style="margin-top:56px"></svg>
+<p class="kw" style="margin-top:24px">Red: the engine's own checks. A buggy planner shows up as a counted collision, not a hidden one.</p>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>Each tick the engine hands the world state to three swappable slots, applies the approved moves, then checks the result itself. IPathPlanner: single-agent search (A*, space-time A*, SIPP). ITrafficPlanner: multi-agent coordination (Independent, Prioritized, Windowed, CBS, PIBT). IExecutor: run-time rules (plan follower, node reservation, ADG). The engine also decides when to replan: on a new task, every h ticks, or when an AGV falls behind. So the same planner can run once or windowed and repeated.</aside>
+</section>

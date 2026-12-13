@@ -1,0 +1,8 @@
+<section id="roadmap">
+<p class="eyebrow">04 Algorithms roadmap</p>
+<h2 class="title">Start from the industry baseline, add one idea at a time</h2>
+<svg class="fig" style="margin-top:56px"></svg>
+<p class="kw" style="margin-top:24px">Red: the starting point, rolling node reservation as commonly used in industry.</p>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>Stage 0: A*, shortest path ignoring others; shows collisions when nothing coordinates. Stage 1: rolling node reservation k nodes ahead (common industry baseline) plus a wait-for-graph deadlock detector; safe, but waits and jams in narrow aisles. Stage 2: space-time A* (waiting is a move) and prioritized planning with a reservation table; fast, can fail for low-priority AGVs. Stage 3: SIPP (search free time intervals, much faster), windowed RHCR-style planning (scales to a stream) and the ADG executor (keeps the planned passing order under delays). Stage 4: CBS (optimal, slow beyond a few AGVs) and PIBT (very fast, short-sighted).</aside>
+</section>

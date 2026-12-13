@@ -1,0 +1,12 @@
+<section id="problems">
+<p class="eyebrow">02 The problem</p>
+<h2 class="title">An FMS solves two coupled problems</h2>
+<div class="cols2">
+<div class="item"><span class="num">1</span><h3>Task allocation</h3><p class="desc">Which AGV takes which order, and when.</p><p class="kw">MRTA, PDPTW, Hungarian, auctions</p></div>
+<div class="item"><span class="num">2</span><h3>Traffic management</h3><p class="desc">Every AGV reaches its goal fast, with no collisions or deadlocks.</p><p class="kw">MAPF, CBS, time windows, ADG</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Coupled: allocation needs travel times, and travel times depend on traffic.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>4 / 21</span></div>
+<aside>Task allocation decides which AGV takes which order and when; traffic management gets every AGV to its goal quickly without collisions or deadlocks. They are coupled: a good assignment needs realistic travel times, but travel times depend on how congested the traffic plan is. Most systems solve them in sequence and feed delays back.</aside>
+</section>

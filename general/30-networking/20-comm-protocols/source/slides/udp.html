@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">01 UDP socket · how it works</p>
+<h2 class="title">UDP: small packets out to each AGV, status packets back</h2>
+<svg style="margin-top:48px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, UdpClient and Socket classes</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+The FMS has one C# class that owns a **UDP socket** (`UdpClient`). The scheduler hands it a command such as "AGV 7, go to node 42". The class turns that into a few bytes, adds a sequence number, and sends it as one **datagram** to the AGV's IP address over Wi-Fi. Each AGV sends status packets back to the same socket, many times a second.
+
+## Key words on this slide
+- **UDP (User Datagram Protocol)**: a way to send single packets over an IP network. There is no connection to open, and no guarantee the packet arrives.
+- **AGV link class**: our own C# class (for example `UdpAgvLink`). It hides the socket from the rest of the FMS, and it is where sequence numbers, acks and timeouts live.
+- **UdpClient**: the .NET class for a UDP socket. `SendAsync` sends one datagram to an address and port; `ReceiveAsync` waits for the next one from anyone. Underneath is `System.Net.Sockets.Socket`.
+- **Port 5000**: the number that picks which program on a PC gets the packet. The FMS and each AGV agree on the ports. 5000 is just an example.
+- **Datagram**: one self-contained packet. Each one is delivered whole or not at all, but may be lost, duplicated, or arrive out of order.
+- **Command / status**: the FMS sends commands; each AGV sends status (position, battery, errors) every 100 ms or so. The status arrow is dashed because any single status packet may be lost.
+
+## Why people use UDP for AGVs
+- Very low overhead and no connection to keep alive. When Wi-Fi drops for a moment, there is no broken connection to rebuild: the next packet just gets through.
+- Old news is useless: if a status packet is lost, the next one, 100 ms later, is newer anyway. TCP would hold back the new packet until the old one is resent.
+
+## Nearest C++ idea
+Exactly `socket(AF_INET, SOCK_DGRAM, 0)`, `sendto()` and `recvfrom()`. `UdpClient` is a thin wrapper over the same calls.</aside>
+</section>

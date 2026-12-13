@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">01 Windows services · summary</p>
+<h2 class="title">Four rules that prevent most service bugs</h2>
+<div class="grid3x2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="item"><h3>Return from start quickly</h3><p class="desc">Start a thread or task, then return. Slow start-up hits the 30-second timeout.</p></div>
+<div class="item"><h3>Stop when asked</h3><p class="desc">Check the stop flag or token often, and finish the current message before exiting.</p></div>
+<div class="item"><h3>Use full paths</h3><p class="desc">The working folder is System32. Build paths from the exe's own folder.</p></div>
+<div class="item"><h3>Log, do not show</h3><p class="desc">No windows in session 0. Write to a log file or the Event Log.</p></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Almost every "my service does not work" problem comes from one of these four rules. Check them first when reading or debugging service code.
+
+## Each rule
+- **Return from start quickly**: `OnStart` or the host start must finish within about 30 seconds. Opening a database or waiting for another service inside `OnStart` can exceed it. Symptom: Error 1053, "The service did not respond to the start or control request in a timely fashion".
+- **Stop when asked**: if the service ignores Stop, the SCM waits, then the user sees "service could not be stopped", and at shutdown Windows kills it. If it was in the middle of a message without a transaction, that message can be lost. Transactions (slide 16) fix that.
+- **Use full paths**: `File.ReadAllText("config.json")` looks in `C:\Windows\System32`. Use `Path.Combine(AppContext.BaseDirectory, "config.json")`.
+- **Log, do not show**: `MessageBox.Show` in a service either does nothing or hangs. Write logs instead. The Event Log is under eventvwr.msc; .NET's `ILogger` can write there.
+
+## A fifth rule for MSMQ services
+Make the service depend on MSMQ, so the SCM starts MSMQ first: `sc.exe config AgvDispatch depend= MSMQ`. Otherwise your service may start before the queue manager and fail to open its queue.</aside>
+</section>

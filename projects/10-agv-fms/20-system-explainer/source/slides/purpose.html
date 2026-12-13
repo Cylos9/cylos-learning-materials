@@ -1,0 +1,13 @@
+<section id="purpose">
+<p class="eyebrow">01 What it is</p>
+<h2 class="title">A test bench: one grid world, swappable algorithms, honest numbers</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Simulator</h3><p class="desc">A C# engine moves AGVs on a warehouse grid, tick by tick, while a steady stream of transport tasks arrives.</p><p class="kw">Simulation, TaskGenerator</p></div>
+<div class="item"><span class="num">2</span><h3>Plug-in algorithms</h3><p class="desc">Planning and traffic rules sit in three slots. Swap them by name in a scenario file or in the GUI, without touching the engine.</p><p class="kw">IPathPlanner, ITrafficPlanner, IExecutor</p></div>
+<div class="item"><span class="num">3</span><h3>Measurements</h3><p class="desc">Every run reports throughput, lead time, collisions and wait time, so approaches can be compared on the same map and seed.</p><p class="kw">Metrics, CollisionChecker</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Out of scope for now: smart order assignment (a fixed rule hands out tasks) and real vehicle dynamics.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>2 / 19</span></div>
+<aside>The goal is learning: each algorithm is one small, commented file so its core idea is easy to read. The engine is the same for every algorithm, which keeps comparisons fair.</aside>
+</section>

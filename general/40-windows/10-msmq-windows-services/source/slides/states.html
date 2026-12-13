@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">01 Windows services</p>
+<h2 class="title">A service moves through a few states, and reports each one</h2>
+<svg style="margin-top:56px"></svg>
+<div class="spacer"></div>
+<p class="callout">If OnStart takes too long (about 30 seconds by default), the SCM gives up and reports the service as failed to start.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+The SCM always knows which state each service is in, because the service tells it. "Start pending" means "I am getting ready", "Running" means "I am working". When you click Stop, the service goes to "Stop pending" while it finishes, then "Stopped".
+
+## The states
+- **Stopped**: not running. Usually the process does not exist.
+- **Start pending**: the SCM launched the process and called your start code. In C#: `OnStart` (.NET Framework) or `StartAsync` of the host (modern .NET).
+- **Running**: your code reported that start-up is done. This is where the real work happens: reading queues, processing orders.
+- **Stop pending**: the SCM asked you to stop. In C#: `OnStop`, or the cancellation token of `ExecuteAsync` fires. Finish the current message, close queues, then return.
+- **Paused**: optional. Most services do not support pause. You will rarely see it.
+
+## Key words
+- **Report status**: a Win32 call, `SetServiceStatus`. .NET calls it for you when `OnStart` returns.
+- **Start timeout**: the SCM waits about 30 seconds (registry value `ServicesPipeTimeout`) for the service to reach Running. So `OnStart` must start a worker thread and return quickly, not do the work itself. This is the most common beginner bug.
+- **Shutdown**: when Windows shuts down, services get a short time to stop. Do not rely on long clean-up.
+
+## Nearest C++ idea
+A state machine with the SCM as the observer. Similar to a thread you start with `std::thread` and stop with a `std::stop_token`.</aside>
+</section>

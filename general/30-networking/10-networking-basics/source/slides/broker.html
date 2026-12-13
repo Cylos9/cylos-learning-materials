@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Another design · MQTT and VDA 5050</p>
+<h2 class="title">With MQTT, devices find each other by topic</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: VDA 5050 (github.com/VDA5050/VDA5050); MQTT 3.1.1 and 5.0, OASIS</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+In the UDP design, the FMS must know every AGV's IP address and both sides send directly. **VDA 5050**, the German standard interface between a fleet manager ("master control") and AGVs, uses a different pattern: **publish and subscribe** through an **MQTT broker**. Every party opens one TCP connection **out** to the broker. The FMS publishes an order on a **topic** that names one AGV; the broker passes it to whoever subscribed to that topic. AGVs publish their state the same way, and the FMS subscribes to all of them.
+
+## Key words on this slide
+- **MQTT**: a light publish and subscribe protocol on TCP (port 1883, or 8883 with TLS). Common in IoT and in AGV fleets that follow VDA 5050.
+- **Broker**: the server in the middle (for example Mosquitto, EMQX or HiveMQ). It keeps the connections and routes messages by topic. It is now a critical part: if it stops, nothing moves, so it needs monitoring.
+- **Topic**: a text path like `uagv/v2/Maker/0002/order`: interface name, major version, manufacturer, serial number, message type. VDA 5050 topics include `order`, `instantActions`, `state`, `visualization`, `connection` and `factsheet`.
+- **Publish / subscribe**: the sender does not know who receives; receivers say what they want. Adding a dashboard that also listens to `state` needs no change in the FMS.
+- **Connects out**: AGVs start the connection to the broker, so they need no inbound firewall rule and no fixed IP address known to the FMS. Only the broker's address must be known.
+- **QoS (quality of service)**: MQTT can deliver at most once (0), at least once (1) or exactly once (2). VDA 5050 uses mostly QoS 0 for orders and state, and handles order updates with its own IDs.
+- **Last will**: a message the broker publishes for a client if its connection drops. VDA 5050 uses it on the `connection` topic, so the FMS learns quickly that an AGV went offline.
+
+## Compared with the UDP design
+- Addressing by name (topic) instead of by IP address, and one TCP connection per device instead of loose datagrams.
+- TCP over Wi-Fi brings head-of-line blocking and reconnects after roaming; the broker adds one hop of delay. In exchange you get a public standard, JSON messages, and mixed fleets from several makers.
+- Our reference FMS uses vendor UDP. The MSMQ deck (slides 23 and 24) compares MSMQ, MQTT and ROS 2 in more depth.
+
+## Nearest C++ idea
+Like an observer pattern across machines, with the broker as the event bus. In C#, the MQTTnet library is the usual client.</aside>
+</section>

@@ -1,0 +1,45 @@
+<section id="partial">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">A partial class is one class written in several files</h2>
+<div class="cols2 top">
+<div>
+<p class="label">You write</p>
+<pre class="code sm"><span class="c">// GridMapParser.cs</span>
+public <span class="a">partial</span> class GridMapParser
+{
+    [GeneratedRegex(@"^\d+x\d+$")]
+    private static <span class="a">partial</span> Regex SizeLine();
+}</pre>
+</div>
+<div>
+<p class="label">A generator writes, into obj/</p>
+<pre class="code sm"><span class="c">// GridMapParser.g.cs (generated)</span>
+public <span class="a">partial</span> class GridMapParser
+{
+    private static <span class="a">partial</span> Regex SizeLine()
+        =&gt; <span class="c">/* compiled matcher */</span>;
+}</pre>
+</div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Why: tools can regenerate their file at any time without touching your code. The compiler merges all parts into one class.</p>
+<p class="kw" style="margin-top:16px">Illustration only: AgvSim has no partial classes yet.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>8 / 21</span></div>
+<aside>## The idea in plain words
+A **partial class** is one class whose code is spread over several files. The compiler joins the parts into one class. It exists mainly so that a code-generating tool can own one file while you own another.
+
+## Key words on this slide
+- **partial**: written on every part. All parts must be in the same project and namespace. At run time there is no trace of the split.
+- **Partial method**: a method declared without a body in one part (like a C++ prototype) and given a body in another part, usually generated.
+- **Generator / generated file (.g.cs)**: a tool that writes C# code during the build, into the `obj/` folder. Your file stays untouched, so the tool can regenerate its part at any time.
+- **[GeneratedRegex(...)]**: an attribute (a label in square brackets) that asks a generator to write a fast regular-expression matcher for you. Attributes are metadata that tools read; they are not C++ macros.
+
+## Why it exists
+C++ handles generated code with separate files and `#include` (Qt moc, protobuf). C# has no include, so partial classes fill that role. Common uses:
+- Visual designers: `Form1.cs` (yours) and `Form1.Designer.cs` (rewritten by the designer).
+- Source generators: regex, JSON serialization, logging.
+- Top-level programs: the hidden `Program` class is partial (slide 13).
+
+## In AgvSim
+The example on the slide is an illustration; AgvSim has no partial classes yet. To see generated code, build the Server and look for `*.g.cs` files under `obj/Debug/net10.0/`.</aside>
+</section>

@@ -1,0 +1,39 @@
+<section>
+<p class="eyebrow">01 UDP socket · in practice</p>
+<h2 class="title">Fast and simple on the wire, but reliability is your job</h2>
+<div class="cols2 code-left">
+<pre class="code sm">using var udp = new UdpClient(5000); // local port
+var agv7 = new IPEndPoint(
+    IPAddress.Parse(&quot;192.168.10.7&quot;), 5000);
+
+// send one command with a sequence number
+byte[] msg = Encode(seq++, &quot;GOTO N42&quot;);
+await udp.SendAsync(msg, agv7, ct);
+
+// receive loop: status from every AGV
+while (!ct.IsCancellationRequested) {
+    var r = await udp.ReceiveAsync(ct);
+    OnStatus(r.RemoteEndPoint, r.Buffer);
+}</pre>
+<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Small, frequent messages to many vehicles with little delay. A lost status is replaced by the next one.</p></div><div class="item"><h3>Watch out</h3><p class="desc">No delivery, order or duplicate guarantees, and no sign that a vehicle has gone. You build acks, retries and timeouts.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">The AGV link, when the vehicle protocol is UDP. Keep it in one class so the scheduler never sees packets.</p></div></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, UdpClient; Socket</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+UDP gives you speed and simplicity, and nothing else. Everything that makes communication dependable (knowing a command arrived, ignoring a duplicate, noticing a vehicle went silent) must be built on top, in our own C# code.
+
+## The code, line by line
+- `new UdpClient(5000)`: opens a UDP socket on local port 5000. One socket can talk to all AGVs.
+- `IPEndPoint`: an IP address plus a port, here AGV 7.
+- `Encode(seq++, ...)`: our own message format. A **sequence number** lets the receiver spot lost, repeated or late packets.
+- `SendAsync(msg, agv7, ct)`: sends one datagram. It returns as soon as the packet is handed to the network card; it does not mean the AGV got it.
+- `ReceiveAsync(ct)`: waits for the next datagram from anyone. `RemoteEndPoint` says which AGV sent it. `ct` (a cancellation token) stops the loop at shutdown.
+
+## Keywords in the three points
+- **Ack (acknowledgement)**: the AGV replies "got command 1234". If no ack comes within a **timeout**, the FMS resends. Because a resend can arrive twice, the AGV must ignore a sequence number it has already seen (**idempotent** handling).
+- **Heartbeat**: if no status arrives from an AGV for, say, 1 second, treat it as lost and stop routing others through its reserved nodes until it is back.
+- **Packet size**: keep each message small (well under about 1400 bytes) so it fits in one network frame and is not split.
+- **One receive loop**: only one task should read from the socket. It hands each status to the rest of the FMS through a channel (slides 15 and 16).
+
+## For our FMS
+Put the UDP code behind an interface such as `IAgvLink` (`SendRoute`, `StatusReceived`). The simulator can then use a fake link with no network, and a later switch to another protocol (for example VDA 5050 over MQTT) changes only that one class.</aside>
+</section>

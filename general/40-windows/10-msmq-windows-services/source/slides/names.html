@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">02 MSMQ · naming</p>
+<h2 class="title">A queue has a path name for humans and a format name for the wire</h2>
+<div class="rows" style="margin-top:56px">
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">.\private$\agv.orders</span><span class="v">Path name. Local private queue. The dot means "this PC".</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">FormatName:DIRECT=OS:PC01\private$\agv.orders</span><span class="v">Private queue on PC01, found by computer name.</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">FormatName:DIRECT=TCP:10.0.0.5\private$\agv.orders</span><span class="v">Same, by IP address. Works without name lookup.</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">PC01\agv.orders</span><span class="v">Path name of a public queue. Looked up in Active Directory.</span></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Rule of thumb: path names to create and open local queues; DIRECT format names to send to another PC.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+You can name a queue in two ways. A **path name** is the friendly form (`.\private$\agv.orders`). MSMQ must translate it, which for remote or public queues needs a lookup. A **format name** says exactly how to reach the queue, so no lookup is needed. In real code you will see both, usually in a config file.
+
+## Each row
+- **`.\private$\agv.orders`**: `.` = this PC, `private$` = the private queue folder, `agv.orders` = queue name. Names are not case-sensitive. Use this with `MessageQueue.Create` and `MessageQueue.Exists`, which only work with path names.
+- **`FormatName:DIRECT=OS:PC01\...`**: DIRECT means "go straight there, do not ask Active Directory". `OS:` means the computer name is resolved by the operating system (DNS or NetBIOS).
+- **`FormatName:DIRECT=TCP:10.0.0.5\...`**: the same, with an IP address. Also `HTTP:` and `HTTPS:` exist (MSMQ over IIS) but are rare.
+- **`PC01\agv.orders`**: a public queue's path name. MSMQ asks Active Directory for its ID, then uses a `PUBLIC=<guid>` format name internally.
+
+## Key words
+- **Path name**: human-readable; translated before use.
+- **Format name**: the "address" MSMQ really uses.
+- **Remote reading**: sending to a remote queue is normal and reliable (store and forward). Receiving from a remote queue works but is slower and fragile; the usual design is "send remote, read local": each service reads only queues on its own PC.
+
+## Nearest C++ idea
+A path name is like a hostname, a format name like a resolved IP address and port.</aside>
+</section>

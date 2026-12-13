@@ -1,0 +1,38 @@
+<section id="async">
+<p class="eyebrow">04 Runtime model</p>
+<h2 class="title">async/await: wait without blocking a thread</h2>
+<div class="cols2 top wide-left">
+<pre class="code sm"><span class="c">// src/AgvSim.Server/SimulationHost.cs</span>
+protected override <span class="a">async Task</span> ExecuteAsync(
+    CancellationToken stoppingToken)
+{
+    while (!stoppingToken.IsCancellationRequested)
+    {
+        lock (_lock) { <span class="c">/* step if running */</span> }
+        <span class="a">await</span> Task.Delay(delayMs, stoppingToken);
+    }
+}</pre>
+<div class="rows">
+<div class="row"><span class="k">Task</span><span class="v">A result that arrives later. Like std::future, but you can chain it.</span></div>
+<div class="row"><span class="k">await</span><span class="v">Pause here, free the thread, continue when ready.</span></div>
+<div class="row"><span class="k">async</span><span class="v">The compiler rewrites the method into a state machine.</span></div>
+<div class="row"><span class="k">Cancellation­Token</span><span class="v">A polite stop signal, passed down every call.</span></div>
+</div>
+</div>
+<div class="spacer"></div>
+<p class="cpp">C++: the same idea as C++20 co_await, with the thread pool and scheduler already built in</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>18 / 21</span></div>
+<aside>## The idea in plain words
+`async` and `await` let a method wait for something (a timer, a network reply) without blocking a thread. While it waits, the thread goes off to do other work, and the method continues later where it left off.
+
+## Key words on this slide
+- **Task**: an object that represents work that finishes later, possibly with a result (`Task&lt;T&gt;`). C++: like `std::future`, but you can attach "what to do next" to it.
+- **await**: "pause this method here until the task is done, and free the thread meanwhile". When the task completes, the rest of the method continues, usually on a thread-pool thread.
+- **async**: marks a method that uses `await`. The compiler rewrites it into a small state machine that can stop and resume. C++: the same idea as C++20 coroutines (`co_await`), but the thread pool and scheduler are already built in.
+- **CancellationToken**: a polite stop signal. The caller can request a stop; the method checks `IsCancellationRequested`, or passes the token to calls like `Task.Delay`, which then end early.
+- **protected override**: this method replaces a virtual method from the base class `BackgroundService`. Same idea as C++ `override`.
+- **ExecuteAsync**: the method a background service must provide. The host calls it once at startup and stops it at shutdown.
+
+## In AgvSim
+`src/AgvSim.Server/SimulationHost.cs`: `ExecuteAsync` loops until the server stops. Each loop it steps the simulation inside a `lock` (if it is running), then `await Task.Delay(...)` waits until the next tick without holding a thread. That delay sets the speed (1 to 60 ticks per second).</aside>
+</section>

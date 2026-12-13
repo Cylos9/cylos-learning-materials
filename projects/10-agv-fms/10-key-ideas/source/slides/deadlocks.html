@@ -1,0 +1,11 @@
+<section id="deadlocks">
+<p class="eyebrow">09 Deadlocks</p>
+<h2 class="title">A deadlock is a cycle of AGVs waiting on each other</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Prevent</h3><p class="desc">Design it out: one-way lanes, passing places, parking off routes.</p></div>
+<div class="item"><span class="num">2</span><h3>Avoid</h3><p class="desc">Release a route only if the AGV can reach a safe spot after it.</p></div>
+<div class="item"><span class="num">3</span><h3>Recover</h3><p class="desc">Detect the wait-for cycle and back one AGV out. Last resort.</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>16 / 21</span></div>
+<aside>A deadlock is a cycle in the wait-for graph: A waits for B, B waits for C, C waits for A. Prevent means designing the layout so cycles cannot form. Avoid means releasing a route only if the AGV can still reach a safe spot afterwards. Recover means detecting the cycle and backing one AGV out, which costs time and should be rare.</aside>
+</section>

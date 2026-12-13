@@ -1,0 +1,8 @@
+<section id="flow">
+<p class="eyebrow">09 Opening the page</p>
+<h2 class="title">Opening the page, step by step</h2>
+<svg class="fig" style="margin-top:40px"></svg>
+<p class="kw" style="margin-top:24px">Red: the live stream. The server pushes every new snapshot; control replies carry no state.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>1. Open the page: the browser loads the app from Vite on 5173. 2. Load setup: GET /api/options, /api/scenario and /api/map fill the menus and draw the grid. 3. Open the live stream: GET /api/stream with EventSource. The connection stays open and SimulationHost.cs writes a snapshot to it after every change. 4. Control: POST /api/play, /pause, /step, /speed/{n} and /reset. Their replies carry no state; the change shows up in the next snapshot on the stream.</aside>
+</section>

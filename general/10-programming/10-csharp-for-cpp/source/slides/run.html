@@ -1,0 +1,31 @@
+<section id="run">
+<p class="eyebrow">02 Build and run</p>
+<h2 class="title">dotnet run: a runtime starts, then compiles your code as it is called</h2>
+<svg class="fig" role="img" width="1664" height="252" viewBox="0 0 1664 252" style="margin-top:40px" aria-label="dotnet run: the launcher starts the host, which reads runtimeconfig.json and starts the CLR; the JIT turns IL into x64 code method by method as Main runs"><defs><marker id='m' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='4' markerHeight='4' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#3D3D3D'/></marker><marker id='ma' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='4' markerHeight='4' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#C8241B'/></marker><marker id='ms' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='4' markerHeight='4' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#6E6E6E'/></marker><marker id='ml' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='4' markerHeight='4' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#1F4E8C'/></marker></defs><g font-family="Inter, Arial, sans-serif"><path d="M296 70L342 70" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#m)"/><path d="M638 70L684 70" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#m)"/><path d="M980 70L1026 70" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#m)"/><path d="M1322 70L1368 70" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#m)"/><path d="M1516 140L1516 184Q1516 196 1504 196L1186 196Q1174 196 1174 184L1174 140" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ma)" stroke-dasharray="12,8"/><rect x="1035.4" y="217.2" width="619.2" height="31.2" fill="#FFFFFF"/><text x="1345" y="240" fill="#C8241B" font-size="24" font-weight="500" text-anchor="middle">each new method is compiled on its first call</text><rect x="0" y="0" width="296" height="140" fill="#FFFFFF"/><rect x="0" y="0" width="296" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="28" y="47.6" fill="#111111" font-size="30" font-weight="600">Launcher</text><text x="28" y="79.6" fill="#6E6E6E" font-size="24">AgvSim.Cli.exe</text><text x="28" y="111.6" fill="#6E6E6E" font-size="24">or dotnet x.dll</text><rect x="342" y="0" width="296" height="140" fill="#FFFFFF"/><rect x="342" y="0" width="296" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="370" y="47.6" fill="#111111" font-size="30" font-weight="600">Host</text><text x="370" y="79.6" fill="#6E6E6E" font-size="24">reads</text><text x="370" y="111.6" fill="#6E6E6E" font-size="24">runtimeconfig.json</text><rect x="684" y="0" width="296" height="140" fill="#FFFFFF"/><rect x="684" y="0" width="296" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="712" y="47.6" fill="#111111" font-size="30" font-weight="600">CLR starts</text><text x="712" y="79.6" fill="#6E6E6E" font-size="24">GC, type loader,</text><text x="712" y="111.6" fill="#6E6E6E" font-size="24">loads your .dll</text><rect x="1026" y="0" width="296" height="140" fill="#FFFFFF"/><rect x="1026" y="0" width="296" height="140" fill="#C8241B" stroke="#C8241B" stroke-width="4" fill-opacity="0.1"/><text x="1054" y="47.6" fill="#111111" font-size="30" font-weight="600">JIT</text><text x="1054" y="79.6" fill="#6E6E6E" font-size="24">IL to x64 code,</text><text x="1054" y="111.6" fill="#6E6E6E" font-size="24">per method</text><rect x="1368" y="0" width="296" height="140" fill="#FFFFFF"/><rect x="1368" y="0" width="296" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1396" y="47.6" fill="#111111" font-size="30" font-weight="600">Main runs</text><text x="1396" y="79.6" fill="#6E6E6E" font-size="24">hot methods are</text><text x="1396" y="111.6" fill="#6E6E6E" font-size="24">re-JITted faster</text></g></svg>
+<div class="spacer"></div>
+<div class="cols2" style="margin-top:0">
+<div class="item"><h3>CLR</h3><p class="desc">The runtime: loads assemblies, checks types, runs the garbage collector, handles exceptions and threads.</p><p class="cpp">C++: libc + the OS loader + a memory manager</p></div>
+<div class="item"><h3>JIT</h3><p class="desc">Turns one method’s IL into machine code the first time it runs, then optimizes hot methods again.</p><p class="cpp">C++: all of this happened at compile time</p></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>11 / 21</span></div>
+<aside>## The idea in plain words
+When you start a C# program, a native launcher starts the .NET runtime (the **CLR**), the CLR loads your `.dll`, and the **JIT** compiles each method to machine code the first time it is called. Machine code is made at run time, not at build time.
+
+## The steps on the diagram
+- **Launcher**: `AgvSim.Cli.exe` or the `dotnet` command. Native code.
+- **Host**: reads `runtimeconfig.json`, finds the installed .NET 10 runtime, and loads it.
+- **CLR starts**: sets up the garbage collector, the type loader and the thread pool, then loads your `.dll` and finds `Main`.
+- **JIT**: compiles `Main` to x64 code, then every other method on its first call.
+- **Main runs**: other `.dll` files (like AgvSim.Core) load only when one of their types is first used.
+
+## Key words
+- **CLR (Common Language Runtime)**: the engine that runs .NET programs. It loads assemblies, checks types, manages memory with the garbage collector, and handles exceptions and threads. C++: like the C runtime, the OS loader and a memory manager combined.
+- **JIT (just-in-time compiler)**: turns one method's IL into machine code the first time it runs. Methods that run often are compiled again later with stronger optimization (tiered compilation). C++: all of this happened at compile time.
+- **Red dashed loop**: shows that the JIT keeps working while the program runs.
+
+## Why it matters for AgvSim
+The first call to a planner includes JIT time, so the first measured planning time is slower. Compare averages over many calls, not the first one.
+
+## Closer to C++ if you need it
+Native AOT (`&lt;PublishAot&gt;true&lt;/PublishAot&gt;`) compiles everything to one native `.exe` ahead of time, with no JIT at run time.</aside>
+</section>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGV-FMS PC setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* VOICE: a calm operator's runbook, one task at a time.
+   IDEA: the laminated setup card taped beside a control-room terminal.
+   PICTURE: a wiring diagram of the two terminals, the browser and the tools behind them.
+   COLOUR and TYPE: Cylos Design System, Runbook theme: slate ground, amber for the one step that matters, steel blue for the second terminal; Space Grotesk, Inter, JetBrains Mono.
+   LAYOUT: one 880px column; OS switch at the top; each step = rule, heading, sentence, command panel. */
+:root{color-scheme:dark;--bg:#13171D;--raised:#181D24;--ink:#E8EAED;--muted:#B8C0CA;--subtle:#9AA3AE;--rule:#2C333D;--soft:#232A33;--accent:#F5A524;--accent2:#82B1E3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:880px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px) 80px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,44px);font-weight:700}
+h2{font-size:24px;font-weight:600;margin-bottom:8px}
+h3{font-size:17px;font-weight:600;margin:20px 0 6px}
+p{margin:0 0 12px;color:var(--muted);max-width:68ch}
+.lead{font-size:19px;color:var(--muted);margin-top:14px}
+a{color:var(--accent2)}
+section{border-top:1px solid var(--rule);padding-top:24px;margin-top:48px}
+.os{display:flex;gap:8px;margin:24px 0 8px;flex-wrap:wrap;align-items:center}
+.os span{font-size:14px;color:var(--subtle);margin-right:4px}
+.os button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--rule);background:var(--raised);color:var(--muted);border-radius:12px;cursor:pointer}
+.os button[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}
+.os button:focus-visible,.copy:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+body[data-os=win] .linux,body[data-os=linux] .win{display:none}
+.fig{background:var(--raised);border:1px solid var(--rule);border-radius:12px;margin-top:28px;padding:12px}
+.fig svg{display:block;width:100%;height:auto}
+.cap{font-size:13px;color:var(--subtle);margin:10px 4px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}
+th{text-align:left;font-weight:500;color:var(--subtle);font-size:13px;border-bottom:1px solid var(--rule);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--soft);padding:12px 10px 12px 0;vertical-align:top;color:var(--muted)}
+td:first-child{color:var(--ink);font-weight:600;white-space:nowrap}
+.term{position:relative;background:var(--raised);border:1px solid var(--rule);border-radius:12px;margin:10px 0 16px}
+.term pre{margin:0;padding:16px 18px;padding-right:84px;font:14.5px/1.7 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);overflow-x:auto}
+.term .c{color:var(--subtle)}
+.term.key{border-color:var(--accent)}
+.copy{position:absolute;top:8px;right:8px;font:500 13px Inter,sans-serif;min-height:36px;padding:0 12px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:8px;cursor:pointer}
+.tag{display:inline-block;font:500 13px "JetBrains Mono",monospace;color:var(--subtle);margin-bottom:4px}
+.tag.t1{color:var(--accent)}.tag.t2{color:var(--accent2)}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.out{font-size:14px;color:var(--subtle);margin:-8px 0 16px}
+ul{color:var(--muted);padding-left:20px;margin:6px 0 12px}li{margin:4px 0}
+.src{font-size:13px;color:var(--subtle)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--soft)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--subtle);font-weight:400}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body data-os="win">
+<div class="wrap">
+
+<h1>Set up your PC for the AGV simulator</h1>
+<p class="lead">Install three tools, get the code, and run it in two terminals. Plan for about 20 minutes, most of it waiting for installers.</p>
+
+<div class="os" role="group" aria-label="Operating system">
+  <span>Show commands for</span>
+  <button id="os-win" aria-pressed="true" data-os="win">Windows 10 / 11</button>
+  <button id="os-linux" aria-pressed="false" data-os="linux">Ubuntu 24.04</button>
+</div>
+
+<div class="fig">
+<svg viewBox="0 0 840 330" role="img" aria-label="Two terminals on your PC: the C# server and the web dev server, joined through the browser">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B8C0CA"/></marker></defs>
+  <g font-family="Inter,system-ui,sans-serif" font-size="15">
+    <text x="20" y="30" font-family="Space Grotesk,Inter,sans-serif" font-size="18" font-weight="600" fill="#E8EAED">Your PC runs two programs; the browser talks only to the web one</text>
+    <!-- tools column -->
+    <rect x="20" y="60" width="200" height="60" rx="10" fill="none" stroke="#2C333D" stroke-width="2"/>
+    <text x="36" y="86" font-weight="600" fill="#E8EAED">Git</text>
+    <text x="36" y="106" font-size="13" fill="#9AA3AE">brings the code down</text>
+    <rect x="20" y="140" width="200" height="60" rx="10" fill="none" stroke="#F5A524" stroke-width="2"/>
+    <text x="36" y="166" font-weight="600" fill="#E8EAED">.NET SDK</text>
+    <text x="36" y="186" font-size="13" fill="#9AA3AE">builds and runs C#</text>
+    <rect x="20" y="220" width="200" height="60" rx="10" fill="none" stroke="#82B1E3" stroke-width="2"/>
+    <text x="36" y="246" font-weight="600" fill="#E8EAED">Node.js + npm</text>
+    <text x="36" y="266" font-size="13" fill="#9AA3AE">builds and serves the GUI</text>
+    <!-- programs -->
+    <rect x="270" y="130" width="230" height="80" rx="10" fill="#F5A524" fill-opacity=".1" stroke="#F5A524" stroke-width="2"/>
+    <text x="286" y="156" font-weight="600" fill="#E8EAED">Terminal 1: C# server</text>
+    <text x="286" y="178" font-size="13" fill="#B8C0CA">AgvSim.Server, the simulation</text>
+    <text x="286" y="196" font-size="13" fill="#B8C0CA">localhost:5080</text>
+    <rect x="270" y="230" width="230" height="80" rx="10" fill="#82B1E3" fill-opacity=".1" stroke="#82B1E3" stroke-width="2"/>
+    <text x="286" y="256" font-weight="600" fill="#E8EAED">Terminal 2: web dev server</text>
+    <text x="286" y="278" font-size="13" fill="#B8C0CA">Vite, serves web/ (React)</text>
+    <text x="286" y="296" font-size="13" fill="#B8C0CA">localhost:5173</text>
+    <rect x="270" y="50" width="230" height="60" rx="10" fill="none" stroke="#2C333D" stroke-width="2"/>
+    <text x="286" y="76" font-weight="600" fill="#E8EAED">AGV-FMS folder</text>
+    <text x="286" y="96" font-size="13" fill="#9AA3AE">your copy of the repo</text>
+    <!-- browser -->
+    <rect x="600" y="230" width="220" height="80" rx="10" fill="none" stroke="#E8EAED" stroke-width="2"/>
+    <text x="616" y="256" font-weight="600" fill="#E8EAED">Browser</text>
+    <text x="616" y="278" font-size="13" fill="#B8C0CA">open localhost:5173</text>
+    <text x="616" y="296" font-size="13" fill="#B8C0CA">grid, controls, metrics</text>
+    <!-- arrows -->
+    <g stroke="#B8C0CA" stroke-width="2" fill="none">
+      <path d="M220 90H268" marker-end="url(#ar)"/>
+      <path d="M220 170H268" marker-end="url(#ar)"/>
+      <path d="M220 250H268" marker-end="url(#ar)"/>
+      <path d="M598 270H502" marker-end="url(#ar)"/>
+      <path d="M440 228V212" marker-end="url(#ar)"/>
+    </g>
+    <text x="520" y="262" font-size="13" fill="#9AA3AE">page</text>
+    <text x="452" y="224" font-size="13" fill="#9AA3AE">/api forwarded</text>
+  </g>
+</svg>
+<p class="cap">The browser loads the page from Terminal 2. Its calls to <code>/api</code> are forwarded to Terminal 1, where the C# simulation runs.</p>
+</div>
+
+<section>
+<h2>What each tool is, and what it does here</h2>
+<p>Three tools are required. An editor is optional but makes the walkthroughs easier.</p>
+<table class="stack">
+<thead><tr><th>Tool</th><th>What it is</th><th>Its role in AGV-FMS</th><th>Version</th></tr></thead>
+<tbody>
+<tr><td>Git</td><td>Version control: keeps the history of the code and syncs it with GitHub.</td><td>Clones the private repo, pulls each milestone branch I push, and pushes your own changes.</td><td>2.x</td></tr>
+<tr><td>.NET SDK</td><td>Microsoft's C# toolkit: compiler, runtime, the <code>dotnet</code> command and the NuGet package client.</td><td>Builds the five C# projects in <code>src/</code> and <code>tests/</code>, runs the tests, the CLI and the server.</td><td>10.0 LTS (10.0.404 today)</td></tr>
+<tr><td>Node.js + npm</td><td>A JavaScript runtime outside the browser; npm is its package manager and comes with it.</td><td>Runs Vite, which compiles the TypeScript in <code>web/</code> and serves the GUI; npm installs its 23 packages.</td><td>26 LTS (26.14.0 today)</td></tr>
+<tr><td>Editor (optional)</td><td>VS Code with the C# Dev Kit extension, or Visual Studio or Rider if you already use one.</td><td>Reading code, jumping to definitions, setting breakpoints in an algorithm.</td><td>any current</td></tr>
+</tbody></table>
+<p class="out">Staying on .NET 9 instead: change <code>net10.0</code> to <code>net9.0</code> in the five <code>.csproj</code> files. Note that .NET 9 stopped getting security fixes on November 10, 2026.</p>
+</section>
+
+<section>
+<h2>Install the tools</h2>
+<div class="win">
+<p>Use <code>winget</code>, Windows' own package manager, in PowerShell. Each line installs one tool from its official publisher. Windows may ask for administrator approval.</p>
+<div class="term key"><button class="copy">Copy</button><pre>winget install --id Git.Git -e
+winget install Microsoft.DotNet.SDK.10
+winget install --id OpenJS.NodeJS.LTS -e
+<span class="c"># optional editor</span>
+winget install --id Microsoft.VisualStudioCode -e</pre></div>
+<p>Then <b>close and reopen PowerShell</b> so it sees the new commands. If you prefer clicking through installers, the same files are on <a href="https://git-scm.com/downloads">git-scm.com</a>, <a href="https://dotnet.microsoft.com/download/dotnet/10.0">dotnet.microsoft.com</a> and <a href="https://nodejs.org/en/download">nodejs.org</a>.</p>
+</div>
+<div class="linux">
+<p>Git and the .NET 10 SDK come from Ubuntu's own repository. Ubuntu's Node.js is too old for Vite, so install Node with nvm, the version manager that nodejs.org points to.</p>
+<div class="term key"><button class="copy">Copy</button><pre>sudo apt update
+sudo apt install -y git dotnet-sdk-10.0 gh
+<span class="c"># Node.js via nvm (downloads and runs nvm's install script from GitHub)</span>
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash
+<span class="c"># open a new terminal, then:</span>
+nvm install 26</pre></div>
+<p>On Ubuntu 22.04, add Microsoft's package feed first: see <a href="https://learn.microsoft.com/dotnet/core/install/linux">Install .NET on Linux</a>. <code>gh</code> is GitHub's command-line tool, used below to sign in.</p>
+</div>
+</section>
+
+<section>
+<h2>Check that all three answer</h2>
+<div class="term"><button class="copy">Copy</button><pre>git --version
+dotnet --version
+node --version
+npm --version</pre></div>
+<p class="out">Expect <code>git version 2.x</code>, <code>10.0.x</code>, <code>v26.x</code> and <code>11.x</code> or similar. A "not recognized" error means the terminal was opened before the install: open a new one.</p>
+</section>
+
+<section>
+<h2>Get the code</h2>
+<div class="win"><p>The repo is private. On the first clone, Git opens a browser window to sign in to GitHub; approve it once and Git remembers.</p></div>
+<div class="linux"><p>The repo is private. Sign in once with <code>gh</code>, which also lets <code>git</code> use that sign-in.</p>
+<div class="term"><button class="copy">Copy</button><pre>gh auth login
+gh auth setup-git</pre></div></div>
+<div class="term"><button class="copy">Copy</button><pre>git clone https://github.com/Cylos9/AGV-FMS.git
+cd AGV-FMS
+git switch milestone-1-skeleton</pre></div>
+</section>
+
+<section>
+<h2>Run the tests and one headless run</h2>
+<p>The first build downloads the test packages from nuget.org, so it takes a minute.</p>
+<div class="term"><button class="copy">Copy</button><pre>dotnet test
+dotnet run --project src/AgvSim.Cli -- scenarios/baseline-independent.json</pre></div>
+<p class="out">Expect <code>Passed! - Failed: 0, Passed: 13</code>, then a metrics table ending with <code>Collisions 203 (vertex 179, edge 24)</code>.</p>
+</section>
+
+<section>
+<h2>Start the GUI in two terminals</h2>
+<p>Start the server first; leave both terminals open while you use the GUI. Stop either with <code>Ctrl+C</code>.</p>
+<span class="tag t1">Terminal 1, in AGV-FMS</span>
+<div class="term"><button class="copy">Copy</button><pre>dotnet run --project src/AgvSim.Server</pre></div>
+<span class="tag t2">Terminal 2, in AGV-FMS</span>
+<div class="term"><button class="copy">Copy</button><pre>cd web
+npm install
+npm run dev</pre></div>
+<p>Open <a href="http://localhost:5173">http://localhost:5173</a>. Press Play: AGVs drive, red crosses mark collisions. <code>npm install</code> is needed only the first time and after package changes.</p>
+</section>
+
+<section>
+<h2>What downloads the first time</h2>
+<ul>
+<li><b>From nuget.org</b> (on <code>dotnet test</code>): xunit 2.9.3, xunit.runner.visualstudio 3.1.4, Microsoft.NET.Test.Sdk 17.14.1, coverlet.collector 6.0.4 and their dependencies. Stored in your user's NuGet cache.</li>
+<li><b>From npmjs.com</b> (on <code>npm install</code>): react, react-dom, vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom; 23 packages in all, stored in <code>web/node_modules</code>.</li>
+<li>Nothing else: the GUI loads no web fonts or scripts from the internet.</li>
+</ul>
+</section>
+
+<section>
+<h2>If something goes wrong</h2>
+<table class="stack">
+<thead><tr><th>You see</th><th>Do this</th></tr></thead>
+<tbody>
+<tr><td>"dotnet" or "node" not recognized</td><td>Close and reopen the terminal (on Ubuntu, for Node, run <code>nvm use 26</code>).</td></tr>
+<tr><td>NETSDK1045: does not support targeting .NET 10.0</td><td>An older SDK is being used. Install the .NET 10 SDK, or switch the projects to <code>net9.0</code> as noted above.</td></tr>
+<tr><td>GUI shows "Cannot reach the server"</td><td>Terminal 1 is not running, or still starting. Start it, then reload the page.</td></tr>
+<tr><td>Port 5080 or 5173 already in use</td><td>Stop the other program, or change the port in <code>src/AgvSim.Server/Properties/launchSettings.json</code> and <code>web/vite.config.ts</code>.</td></tr>
+<tr><td>Vite complains about the Node version</td><td>Vite 8 needs Node 20.19 or newer. Install Node 26 as above.</td></tr>
+</tbody></table>
+</section>
+
+<section>
+<p class="src">Versions checked on December 6, 2026. Sources: <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 downloads</a>, <a href="https://dotnet.microsoft.com/platform/support/policy">.NET support policy</a>, <a href="https://learn.microsoft.com/dotnet/core/install/windows">Install .NET on Windows</a>, <a href="https://nodejs.org/about/releases/">Node.js releases</a>, <a href="https://github.com/nvm-sh/nvm">nvm</a>, <a href="https://learn.microsoft.com/windows/package-manager/winget">winget</a>.</p>
+</section>
+</div>
+
+<script>
+{
+  const setOs = os => {
+    document.body.dataset.os = os;
+    for (const b of document.querySelectorAll('.os button')) b.setAttribute('aria-pressed', String(b.dataset.os === os));
+    try { localStorage.setItem('agv-setup-os', os); } catch (e) {}
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('agv-setup-os'); } catch (e) {}
+  if (saved === 'win' || saved === 'linux') setOs(saved);
+  for (const b of document.querySelectorAll('.os button')) b.addEventListener('click', () => setOs(b.dataset.os));
+  for (const btn of document.querySelectorAll('.copy')) {
+    btn.addEventListener('click', () => {
+      const text = btn.nextElementSibling.innerText.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
+      navigator.clipboard.writeText(text).then(
+        () => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1500); },
+        () => { btn.textContent = 'Select and copy'; });
+    });
+  }
+}
+</script>
+</body>
+</html>

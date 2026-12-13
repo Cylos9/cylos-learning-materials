@@ -1,0 +1,38 @@
+<section>
+<p class="eyebrow">Try it</p>
+<h2 class="title">A small exercise, on a test PC only</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Turn MSMQ on</h3><p class="desc">Windows Features → Microsoft Message Queue (MSMQ) Server. It is part of Windows; nothing is downloaded.</p></div>
+<div class="item"><span class="num">2</span><h3>Send and peek</h3><p class="desc">Create a private queue in PowerShell, send a message, then look at it in Computer Management.</p></div>
+<div class="item"><span class="num">3</span><h3>Stop and restart</h3><p class="desc">Restart the MSMQ service. Recoverable messages are still there; express ones are gone.</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">On a shared or production system, first ask which queues and services are safe to touch. Never purge a production queue.</p>
+<div class="footer"><span>Source: Microsoft Learn, Install Message Queuing; MSMQ PowerShell module</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+The fastest way to understand MSMQ is to watch a message sit in a queue. You can do this on any Windows 10/11 Pro PC in about ten minutes, with no code. It changes your PC's settings (adds a Windows feature and a service), so do it on a test PC or a VM if you prefer, and you can turn it off again the same way.
+
+## Step 1: turn MSMQ on
+- Start menu, "Turn Windows features on or off", tick **Microsoft Message Queue (MSMQ) Server**, and keep only "MSMQ Server Core". OK.
+- Or, in an admin PowerShell: `Enable-WindowsOptionalFeature -Online -FeatureName MSMQ-Server -All`.
+- This installs from Windows itself, not from the internet. Check: `Get-Service MSMQ` shows Running.
+
+## Step 2: send and peek
+In an admin PowerShell:
+- `New-MsmqQueue -Name test.orders -QueueType Private`
+- `$q = Get-MsmqQueue -Name test.orders`
+- `Send-MsmqQueue -InputObject $q -Body "order 42" -Label "test" -Recoverable`
+- `Send-MsmqQueue -InputObject $q -Body "express one" -Label "express"`
+- `Get-MsmqQueue -Name test.orders | ft QueueName, MessageCount` shows 2.
+- Open `compmgmt.msc`, Message Queuing, Private Queues, test.orders, Queue messages. You see both labels.
+
+## Step 3: restart
+- `Restart-Service MSMQ`, then count again: 1. The recoverable message survived on disk; the express one was in memory only. This is slide 19 in action.
+- `Get-MsmqQueue -Name test.orders | Receive-MsmqQueue` removes it.
+
+## Clean up
+`Remove-MsmqQueue -Name test.orders`, and untick the Windows feature if you do not want MSMQ any more.
+
+## Next step with code
+Write a .NET Framework 4.8 console app (or a .NET 10 app with the `MSMQ.Messaging` package) using slide 15's code. Adding a NuGet package downloads it from nuget.org.</aside>
+</section>

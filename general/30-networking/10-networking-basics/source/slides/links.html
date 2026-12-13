@@ -1,0 +1,33 @@
+<section>
+<p class="eyebrow">Putting it together</p>
+<h2 class="title">Every FMS link: transport, port, who connects</h2>
+<table class="tt" style="margin-top:36px;font-size:26px" data-compact="1"><tbody>
+<tr><th>Link</th><th>Protocol</th><th>Transport</th><th>Port (example)</th><th>Who opens it</th></tr>
+<tr><td>WMS to FMS</td><td>HTTPS</td><td class="s">TCP</td><td class="m">443</td><td class="s">WMS connects to FMS</td></tr>
+<tr><td>FMS to display UI</td><td>WebSocket</td><td class="s">TCP</td><td class="m">443</td><td class="s">Browser connects to FMS</td></tr>
+<tr class="hl"><td>FMS to AGVs</td><td>Vendor protocol</td><td>UDP</td><td class="m">5000</td><td>Either sends any time</td></tr>
+<tr><td>FMS to I/O modules</td><td>Modbus TCP</td><td class="s">TCP</td><td class="m">502</td><td class="s">FMS connects to device</td></tr>
+<tr><td>FMS to PLCs</td><td>MC Protocol</td><td class="s">TCP or UDP</td><td class="m">set in PLC</td><td class="s">FMS connects to PLC</td></tr>
+<tr><td>Service to service</td><td>MSMQ</td><td class="s">local, or TCP</td><td class="m">1801</td><td class="s">Sender's queue manager</td></tr>
+<tr><td>Logger to database</td><td>SQL Server (TDS)</td><td class="s">TCP</td><td class="m">1433</td><td class="s">Logger connects to SQL</td></tr>
+</tbody></table>
+<p class="callout" style="margin-top:40px">"Who opens it" tells you which side needs an inbound firewall rule: the side that is connected to.</p>
+<div class="footer"><span>Source: summary of slides 7 to 14; details per protocol in the comms deck</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+This table applies the whole deck to the reference FMS. For each link, it says which protocol is used, what carries it (TCP or UDP), which port the server side listens on, and which side starts the conversation. With these four facts you can write the firewall rules, set up a test, and know what to look for in Wireshark.
+
+## Row by row
+- **WMS to FMS, HTTPS**: the FMS runs a web server (ASP.NET Core, Kestrel) on TCP 443. The WMS connects in, so the FMS PC needs an inbound rule for 443 from the WMS's address. A name and a certificate for the FMS are needed (slide 13).
+- **Display UI, WebSocket**: the browser loads the page, then opens a WebSocket to the same server and port. After that, the FMS can push data at any time over that one connection.
+- **AGVs, UDP 5000**: no connection; either side sends whenever it wants. The FMS PC needs an inbound rule for UDP 5000 from the AGV network, because status packets arrive on their own. The AGV maker's documentation gives the real ports.
+- **I/O modules, Modbus TCP 502**: the FMS is the Modbus client and connects out to each module. No inbound rule on the FMS PC. The module only answers; it never starts a message, so the FMS polls.
+- **PLCs, MC Protocol**: the port and TCP or UDP choice are set in the PLC's Ethernet parameters. The FMS connects out. Mitsubishi calls the binary frame format **3E** or **4E**; the newer name for the protocol is **SLMP**.
+- **MSMQ**: between services on the same PC, MSMQ uses no network at all. Between PCs, the sending PC's MSMQ service connects to TCP 1801 on the receiver (plus RPC ports for remote reads and management).
+- **SQL Server**: the logger connects out to TCP 1433 on the database server. **TDS** (Tabular Data Stream) is the SQL Server wire protocol.
+
+## Why "who opens it" matters
+A firewall rule is needed only on the side that is **connected to** (the server), for its listening port. The side that connects out uses an ephemeral port and is allowed by default. UDP links where both sides send on their own need rules on both sides.
+
+## More detail
+Each protocol is explained on its own slides, with C# examples, in the communication deck: ../../../20-comm-protocols/deck.html</aside>
+</section>

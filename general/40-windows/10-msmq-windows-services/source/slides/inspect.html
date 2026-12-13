@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">03 MSMQ · inspecting</p>
+<h2 class="title">You can look inside queues without writing code</h2>
+<table class="tt" style="margin-top:40px" data-compact="1"><tbody>
+<tr><th>Task</th><th>Where or command</th></tr>
+<tr><td>Browse queues and messages</td><td class="m">compmgmt.msc → Services and Applications → Message Queuing</td></tr>
+<tr><td>Is MSMQ running?</td><td class="m">Get-Service MSMQ</td></tr>
+<tr class="hl"><td>Queue lengths</td><td class="m">Get-MsmqQueue -QueueType Private | ft QueueName, MessageCount</td></tr>
+<tr><td>Read one message</td><td class="m">Get-MsmqQueue -Name agv.orders | Receive-MsmqQueue -Peek -RetrieveBody</td></tr>
+<tr><td>Empty a queue</td><td class="m">Get-MsmqQueue -Name agv.orders | Clear-MsmqQueue</td></tr>
+<tr><td>Dead letters</td><td class="m">System Queues → Transactional dead-letter messages</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, MSMQ PowerShell module</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+When the system misbehaves, the first question is usually "are messages piling up somewhere?" You can answer it with the Computer Management window or a few PowerShell commands, without touching the code.
+
+## Each row
+- **Computer Management (compmgmt.msc)**: expand Services and Applications, then Message Queuing. You see Outgoing Queues, Private Queues, System Queues. Open a queue to see its messages with label, priority, size and arrival time. Right-click a queue for Properties (including **Security**, where you grant a service account Send/Receive rights), and All Tasks, Purge.
+- **Get-Service MSMQ**: the MSMQ service status. If it is stopped, every send and receive fails.
+- **Get-MsmqQueue**: lists queues with `MessageCount`. `ft` is short for `Format-Table`. A count that keeps rising means the receiver is down or too slow.
+- **Receive-MsmqQueue -Peek -RetrieveBody**: shows the next message, including its body, without removing it. Without `-Peek` it removes the message, so be careful on a real system.
+- **Clear-MsmqQueue**: deletes all messages. Only on test machines, or when you are sure.
+- **Dead-letter queues**: under System Queues. If messages "disappear", look here first; the message's class property says why it failed (for example, sent to a transactional queue without a transaction).
+- **Outgoing queues**: messages waiting for another PC. Their state shows "Connected", "Waiting to connect" or "Inactive". Stuck outgoing queues usually mean a firewall or name problem.
+
+## Key words
+- **Purge**: delete all messages in a queue.
+- **MSMQ PowerShell module**: installed with MSMQ on Windows 8 / Server 2012 and later. Also `New-MsmqQueue`, `Send-MsmqQueue`, `Set-MsmqQueueAcl`.</aside>
+</section>

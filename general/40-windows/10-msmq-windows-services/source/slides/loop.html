@@ -1,0 +1,37 @@
+<section>
+<p class="eyebrow">02 MSMQ · in a service</p>
+<h2 class="title">A service usually runs one receive loop per queue</h2>
+<pre class="code" style="margin-top:40px"><span class="c">// inside ExecuteAsync or the worker thread from slide 8</span>
+while (!stop.IsCancellationRequested)
+{
+    try
+    {
+        using (var tx = new MessageQueueTransaction())
+        {
+            tx.Begin();
+            var m = q.Receive(TimeSpan.FromSeconds(1), tx);   <span class="c">// short timeout: check stop often</span>
+            Handle((Order)m.Body);
+            tx.Commit();
+        }
+    }
+    catch (MessageQueueException e) <span class="a">when (e.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)</span>
+    { <span class="c">/* queue was empty: loop and check stop again */</span> }
+}</pre>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueue.Receive</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+This is the pattern you will most likely find in existing MSMQ code: a loop that waits a short time for a message, handles it, commits, and repeats until the service is asked to stop. The short timeout is what lets the service stop quickly.
+
+## Key words on this slide
+- **Receive loop**: one thread per queue that pulls messages one at a time. Simple and keeps order.
+- **Short timeout (1 second)**: `Receive` cannot be cancelled by a token, so the loop wakes every second to check `stop`. This links slide 10's "stop when asked" rule to MSMQ.
+- **catch ... when (...)**: an **exception filter**. It catches only the timeout error; other errors (queue deleted, access denied) still go up. C++ has no direct equivalent; you would catch and rethrow.
+- **IOTimeout**: the error code for "nothing arrived in time". In this loop it is normal, not an error.
+
+## Other receive styles you may see
+- **BeginReceive / ReceiveCompleted**: an event-based, asynchronous style: `q.ReceiveCompleted += handler; q.BeginReceive();` and in the handler call `EndReceive`, then `BeginReceive` again. It does not support transactional receives directly, so code that uses it on transactional queues often uses `BeginPeek` and then a transactional `Receive`.
+- **Several threads on one queue**: faster, but messages may be processed out of order.
+- **Peek then Receive by Id**: look at the next message without removing it, decide, then `ReceiveById`.
+
+## Nearest C++ idea
+A consumer thread with `while (!stop_requested) { if (queue.wait_pop_for(item, 1s)) handle(item); }`.</aside>
+</section>

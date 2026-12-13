@@ -1,0 +1,25 @@
+<section id="solution">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">Three levels: a solution lists projects; a project owns its files</h2>
+<div class="cols3">
+<div class="item"><h3>Solution</h3><p class="desc">A list of projects for the editor and for one-command builds. It holds no build rules.</p><p class="kw mono">AgvSim.slnx</p><p class="cpp">C++: a VS .sln, or a top CMakeLists with add_subdirectory</p></div>
+<div class="item"><h3>Project</h3><p class="desc">One .csproj makes exactly one output: a .dll library or an .exe app. Settings and references live here.</p><p class="kw mono">src/AgvSim.Core/AgvSim.Core.csproj</p><p class="cpp">C++: one target, add_library or add_executable</p></div>
+<div class="item"><h3>Source files</h3><p class="desc">Every .cs file under the project folder is compiled, in any sub-folder. You never list files.</p><p class="kw mono">Model/Cell.cs · Engine/Simulation.cs</p><p class="cpp">C++: like file(GLOB_RECURSE …), but standard</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">AgvSim has one solution, five projects: Core, Algorithms, Cli, Server, Tests.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>3 / 21</span></div>
+<aside>## The idea in plain words
+C# code is organized in three levels: a **solution** lists projects, each **project** builds one output file, and the project compiles every `.cs` file in its folder.
+
+## Key words on this slide
+- **Solution (AgvSim.slnx)**: a short XML list of projects. It exists so the editor can open everything at once and so one command can build everything. It holds no compiler settings. C++: a Visual Studio `.sln`, or a top-level `CMakeLists.txt` that only calls `add_subdirectory`. Open `AgvSim.slnx`: it just names the four projects under `src/` and the one under `tests/`.
+- **Project (.csproj)**: the real build unit. It names the output type (library or app), the .NET version, and what it depends on. One project always makes exactly one file: a `.dll` library or an app. C++: one CMake target, like `add_library` or `add_executable`. AgvSim has five: Core, Algorithms, Cli, Server, Tests.
+- **Source files**: every `.cs` file under the project folder is compiled automatically, in any sub-folder. You never list files. C++: like `file(GLOB_RECURSE ...)`, but it is the standard behaviour. Example: `src/AgvSim.Core/Model/Cell.cs` and `Engine/Simulation.cs` are both part of AgvSim.Core simply because they sit in that folder.
+
+## What this means in practice
+- `dotnet build` at the repo root finds the `.slnx` and builds all five projects in the right order.
+- `dotnet build src/AgvSim.Cli` builds only the CLI and the projects it needs.
+- To add a new library, add a new folder with a new `.csproj`, then `dotnet sln add` it.
+- There are no headers and no include order. File order does not matter.</aside>
+</section>

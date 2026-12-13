@@ -1,0 +1,32 @@
+<section>
+<p class="eyebrow">01 Windows services · underneath</p>
+<h2 class="title">Each service runs as an account, in a session with no desktop</h2>
+<div class="cols2">
+<div class="item"><h3>Service accounts</h3><p class="desc">The account decides what files, queues and network the service may use. Pick the least powerful one that works.</p><p class="kw mono">LocalSystem · LocalService · NetworkService · NT SERVICE\&lt;name&gt;</p></div>
+<div class="item"><h3>Session 0</h3><p class="desc">Services live in session 0, separate from logged-in users. They cannot show windows or message boxes.</p><p class="kw">session 0 isolation · since Windows Vista</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Two surprises: the working folder is C:\Windows\System32, and a queue created by you may deny access to the service account.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+A service is not "you". It runs under its own Windows account, which may have more or fewer rights than you. And it runs in a separate, invisible session, so it cannot interact with the desktop.
+
+## Service accounts
+- **LocalSystem**: the most powerful account on the PC (more than an administrator). Simple, but a bug or attack in the service can do anything. Many older services use it.
+- **LocalService**: few rights; appears as an anonymous user on the network.
+- **NetworkService**: few rights locally; appears as the computer's account (`DOMAIN\PCNAME$`) on the network.
+- **Virtual account `NT SERVICE\<name>`**: an account created automatically for one service. A good default for new services.
+- **Domain account / gMSA**: a real domain user, or a "group managed service account" whose password Windows rotates. Used when the service needs network rights.
+
+## Session 0
+- **Session**: Windows gives each logged-in user a session with its own desktop. Services run in **session 0**, which has no visible desktop.
+- **Why**: before Vista, services shared the first user's desktop, and a malicious window could attack a powerful service (a "shatter attack"). Microsoft isolated them.
+- **Effect**: no message boxes, no GUI. A service logs to a file or the **Event Log** instead.
+
+## The two surprises
+- **Working folder**: a service starts in `C:\Windows\System32`. Relative paths like `config.json` point there. Use `AppContext.BaseDirectory` to find files next to your exe.
+- **Permissions**: MSMQ queues have their own access lists. If you create a queue as yourself, the service account may get "Access denied". Grant it Send/Receive rights in the queue's properties.
+
+## Nearest Linux idea
+`User=` in a systemd unit, and daemons having no controlling terminal.</aside>
+</section>

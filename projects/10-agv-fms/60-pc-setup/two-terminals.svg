@@ -1,0 +1,43 @@
+<svg viewbox="0 0 840 330" role="img" aria-label="Two terminals on your PC: the C# server and the web dev server, joined through the browser">
+  <defs><marker id="ar" viewbox="0 0 10 10" refx="9" refy="5" markerwidth="7" markerheight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#B8C0CA"></path></marker></defs>
+  <g font-family="Inter,system-ui,sans-serif" font-size="15">
+    <text x="20" y="30" font-family="Space Grotesk,Inter,sans-serif" font-size="18" font-weight="600" fill="#E8EAED">Your PC runs two programs; the browser talks only to the web one</text>
+    <!-- tools column -->
+    <rect x="20" y="60" width="200" height="60" rx="10" fill="none" stroke="#2C333D" stroke-width="2"></rect>
+    <text x="36" y="86" font-weight="600" fill="#E8EAED">Git</text>
+    <text x="36" y="106" font-size="13" fill="#9AA3AE">brings the code down</text>
+    <rect x="20" y="140" width="200" height="60" rx="10" fill="none" stroke="#F5A524" stroke-width="2"></rect>
+    <text x="36" y="166" font-weight="600" fill="#E8EAED">.NET SDK</text>
+    <text x="36" y="186" font-size="13" fill="#9AA3AE">builds and runs C#</text>
+    <rect x="20" y="220" width="200" height="60" rx="10" fill="none" stroke="#82B1E3" stroke-width="2"></rect>
+    <text x="36" y="246" font-weight="600" fill="#E8EAED">Node.js + npm</text>
+    <text x="36" y="266" font-size="13" fill="#9AA3AE">builds and serves the GUI</text>
+    <!-- programs -->
+    <rect x="270" y="130" width="230" height="80" rx="10" fill="#F5A524" fill-opacity=".1" stroke="#F5A524" stroke-width="2"></rect>
+    <text x="286" y="156" font-weight="600" fill="#E8EAED">Terminal 1: C# server</text>
+    <text x="286" y="178" font-size="13" fill="#B8C0CA">AgvSim.Server, the simulation</text>
+    <text x="286" y="196" font-size="13" fill="#B8C0CA">localhost:5080</text>
+    <rect x="270" y="230" width="230" height="80" rx="10" fill="#82B1E3" fill-opacity=".1" stroke="#82B1E3" stroke-width="2"></rect>
+    <text x="286" y="256" font-weight="600" fill="#E8EAED">Terminal 2: web dev server</text>
+    <text x="286" y="278" font-size="13" fill="#B8C0CA">Vite, serves web/ (React)</text>
+    <text x="286" y="296" font-size="13" fill="#B8C0CA">localhost:5173</text>
+    <rect x="270" y="50" width="230" height="60" rx="10" fill="none" stroke="#2C333D" stroke-width="2"></rect>
+    <text x="286" y="76" font-weight="600" fill="#E8EAED">AGV-FMS folder</text>
+    <text x="286" y="96" font-size="13" fill="#9AA3AE">your copy of the repo</text>
+    <!-- browser -->
+    <rect x="600" y="230" width="220" height="80" rx="10" fill="none" stroke="#E8EAED" stroke-width="2"></rect>
+    <text x="616" y="256" font-weight="600" fill="#E8EAED">Browser</text>
+    <text x="616" y="278" font-size="13" fill="#B8C0CA">open localhost:5173</text>
+    <text x="616" y="296" font-size="13" fill="#B8C0CA">grid, controls, metrics</text>
+    <!-- arrows -->
+    <g stroke="#B8C0CA" stroke-width="2" fill="none">
+      <path d="M220 90H268" marker-end="url(#ar)"></path>
+      <path d="M220 170H268" marker-end="url(#ar)"></path>
+      <path d="M220 250H268" marker-end="url(#ar)"></path>
+      <path d="M598 270H502" marker-end="url(#ar)"></path>
+      <path d="M440 228V212" marker-end="url(#ar)"></path>
+    </g>
+    <text x="520" y="262" font-size="13" fill="#9AA3AE">page</text>
+    <text x="452" y="224" font-size="13" fill="#9AA3AE">/api forwarded</text>
+  </g>
+</svg>

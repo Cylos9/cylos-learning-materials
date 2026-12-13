@@ -1,0 +1,7 @@
+<section id="server">
+<p class="eyebrow">13 Server API</p>
+<h2 class="title">The server: REST to control, a stream to report</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:620px">Endpoint (port 5080)</th><th>What it does</th></tr></thead><tbody><tr><td class="m">GET /api/options</td><td>Names of planners, executors and map files (fills the dropdowns)</td></tr><tr><td class="m">GET /api/scenario, /api/map</td><td>The current scenario and the map rows</td></tr><tr><td class="m">GET /api/state</td><td>One Snapshot: tick, AGVs, collisions, metrics</td></tr><tr><td class="m">POST /api/reset</td><td>Body = scenario JSON. Builds a new Simulation</td></tr><tr><td class="m">POST /api/play, /pause, /step</td><td>Start the clock, stop it, or advance exactly one tick</td></tr><tr><td class="m">POST /api/speed/{n}</td><td>Ticks per second, 1 to 60</td></tr><tr><td class="m">GET /api/stream</td><td>Server-Sent Events: a new Snapshot after every change</td></tr></tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>14 / 19</span></div>
+<aside>Program.cs maps the URLs. SimulationHost is a background service: one Simulation, a lock, and a timer that calls Step() at the chosen speed. The lock matters: the timer thread and HTTP requests can touch the simulation at the same time. Every endpoint takes the lock, does its small job, and releases it.</aside>
+</section>

@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGV Fleet Management: Key Ideas</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1560px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:88px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.cols3.tight{margin-top:48px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:48px;margin-top:64px}
+.item{display:flex;flex-direction:column;gap:16px;padding-top:32px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.45;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1;font-weight:700;color:var(--accent)}
+.step{font-size:24px;font-weight:600;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:32px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:64px;margin-bottom:32px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1100px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.statement{background:var(--ink);color:var(--surface)}
+.statement .title.big{font-size:84px;line-height:1.05;color:var(--surface);max-width:1600px}
+.statement .light{color:#C9C9C9}
+.statement .eyebrow.light{color:#FF6B5E}
+.statement .lead.light{color:#D9D9D9}
+.tt{margin-top:88px;width:1664px;border-collapse:collapse;font-size:32px}
+.tt th{text-align:left;padding:24px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:28px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink)}
+a{color:var(--accent)}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">Quick reference</p>
+<h1 class="reveal r3 display">AGV fleet management</h1>
+<p class="reveal r4 lead">Key ideas: what an FMS does, its two core problems, and how they fit together.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Details: “AGV Fleet Management: Understanding the Problem”</p>
+</div>
+<aside class="notes">Quick-reference deck. Every slide maps to a section of the primer doc, which holds the details and sources.</aside>
+</section>
+<section class="slide" id="s-role" data-id="role" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Role</p>
+<h2 class="reveal r2 title">The FMS sits between the warehouse system and the vehicles</h2>
+<svg style="margin-top:48px;margin-bottom:0" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-role-title ki-role-desc" width="1680" height="192" viewBox="-8 -8 1680 192"><title id="ki-role-title">Where the FMS sits</title><desc id="ki-role-desc">The WMS sends transport orders to the FMS and gets status back; the FMS sends vehicle orders to the AGVs and gets their state back.</desc><defs><marker id="ki-role-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-role-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-role-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-role-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M360 72L652 72" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-role-default)"/><path d="M652 120L360 120" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-role-default)"/><path d="M1012 72L1304 72" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-role-default)"/><path d="M1304 120L1012 120" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-role-default)"/><text x="498.0" y="56.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">transport orders</text><text x="514.0" y="150.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">status</text><text x="1150.0" y="56.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">vehicle orders</text><text x="1166.0" y="150.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">state</text><rect rx="9" x="0" y="40" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="40" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="89" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">WMS</text><text x="24" y="125" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">owns orders, inventory</text><rect rx="9" x="652" y="40" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="652" y="40" width="360" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="676" y="89" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">FMS</text><text x="676" y="125" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">owns vehicles and space</text><rect rx="9" x="1304" y="40" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="1304" y="40" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1328" y="89" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AGV</text><text x="1328" y="125" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">owns motion, safety</text></svg>
+<div class="reveal r4 cols3 tight">
+<div class="item"><h3>Two kinds of order</h3><p class="desc">The WMS sends a transport order (move pallet P to B-12). The FMS turns it into vehicle orders: stop points, paths and actions for one AGV.</p><p class="kw">vehicle order = mission, job</p></div>
+<div class="item"><h3>Base and horizon</h3><p class="desc">Only the next part of a route is released. The FMS extends it step by step, so it stays in control of traffic.</p><p class="kw">release piece by piece</p></div>
+<div class="item"><h3>VDA 5050</h3><p class="desc">The open standard for FMS and AGV messages, so AGVs from different vendors can share one fleet.</p><p class="kw">MQTT + JSON · v3.0 (2026)</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc; VDA press release, Apr 2026</span><span>2 / 21</span></div>
+</div>
+<aside class="notes">Terminology: &quot;order&quot; alone means the WMS transport order; VDA 5050 calls the FMS-to-AGV command an order too, so say &quot;vehicle order&quot; for that. Boundaries: the WMS never picks a vehicle or route; the AGV never knows other vehicles&#x27; plans. Releasing only the next part of a route (the base) is the main runtime traffic lever.</aside>
+</section>
+<section class="slide" id="s-architecture" data-id="architecture" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Role · architecture</p>
+<h2 class="reveal r2 title">Inside the FMS: six modules, two feedback loops</h2>
+<svg style="margin-top:32px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-arch-title ki-arch-desc" width="1680" height="584" viewBox="-8 -8 1680 584"><title id="ki-arch-title">Inside the FMS: six modules</title><desc id="ki-arch-desc">Orders flow from the WMS through the order manager, task allocator, path planner and traffic control to the AGVs; AGV state reports update the shared fleet state and map.</desc><defs><marker id="ki-arch-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-arch-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-arch-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="136" width="1664" height="304" fill="#F4F4F2"/><text x="1640" y="166" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="end">FMS (THIS PROJECT)</text><path d="M180 96L180 176" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)" marker-start="url(#ki-arch-default)"/><path d="M392 224L440 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)"/><path d="M808 224L856 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)"/><path d="M1224 224L1272 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)"/><path d="M624 272L624 320" fill="none" stroke="#3D3D3D" stroke-width="4"/><path d="M1040 272L1040 320" fill="none" stroke="#3D3D3D" stroke-width="4"/><path d="M1456 272L1456 472" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)"/><path d="M1272 520L520 520Q512 520 512 512L512 416" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-arch-default)"/><text x="196.0" y="124.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">orders in, status out</text><text x="1472.0" y="380.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">routes</text><text x="892.0" y="504.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">state reports</text><rect rx="9" x="0" y="0" width="360" height="96" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="360" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="41" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">WMS</text><text x="24" y="77" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">orders, priorities</text><rect rx="9" x="24" y="176" width="368" height="96" fill="#FFFFFF"/><rect rx="9" x="24" y="176" width="368" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="48" y="217" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Order manager</text><text x="48" y="253" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">queue, WMS status</text><rect rx="9" x="440" y="176" width="368" height="96" fill="#FFFFFF"/><rect rx="9" x="440" y="176" width="368" height="96" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="464" y="217" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Task allocator</text><text x="464" y="253" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">which AGV, what order</text><rect rx="9" x="856" y="176" width="368" height="96" fill="#FFFFFF"/><rect rx="9" x="856" y="176" width="368" height="96" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="880" y="217" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Path planner</text><text x="880" y="253" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">MAPF, timed routes</text><rect rx="9" x="1272" y="176" width="368" height="96" fill="#FFFFFF"/><rect rx="9" x="1272" y="176" width="368" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1296" y="217" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Traffic control</text><text x="1296" y="253" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">release by ADG</text><rect rx="9" x="24" y="320" width="1200" height="96" fill="#FFFFFF"/><rect rx="9" x="24" y="320" width="1200" height="96" fill="#F4F4F2" stroke="#111111" stroke-width="3"/><text x="48" y="361" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Fleet state and map</text><text x="48" y="397" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">positions, battery, reservations, roadmap graph</text><rect rx="9" x="1272" y="472" width="368" height="96" fill="#FFFFFF"/><rect rx="9" x="1272" y="472" width="368" height="96" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="3"/><text x="1296" y="513" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AGVs / simulator</text><text x="1296" y="549" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">VDA 5050 over MQTT</text></svg>
+<p class="reveal r4 kw">Red: the two core features. The allocator and planner exchange travel-time estimates.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>3 / 21</span></div>
+</div>
+<aside class="notes">Read left to right: the order manager queues WMS orders, the task allocator picks an AGV, the path planner makes timed routes, and traffic control releases them piece by piece (for example with an action dependency graph). AGVs report their state back, which updates the shared fleet state and map. The two loops: allocator and planner exchange travel-time estimates, and AGV state reports feed every module.</aside>
+</section>
+<section class="slide" id="s-problems" data-id="problems" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 The problem</p>
+<h2 class="reveal r2 title">An FMS solves two coupled problems</h2>
+<div class="reveal r3 cols2">
+<div class="item"><span class="num">1</span><h3>Task allocation</h3><p class="desc">Which AGV takes which order, and when.</p><p class="kw">MRTA, PDPTW, Hungarian, auctions</p></div>
+<div class="item"><span class="num">2</span><h3>Traffic management</h3><p class="desc">Every AGV reaches its goal fast, with no collisions or deadlocks.</p><p class="kw">MAPF, CBS, time windows, ADG</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Coupled: allocation needs travel times, and travel times depend on traffic.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>4 / 21</span></div>
+</div>
+<aside class="notes">Task allocation decides which AGV takes which order and when; traffic management gets every AGV to its goal quickly without collisions or deadlocks. They are coupled: a good assignment needs realistic travel times, but travel times depend on how congested the traffic plan is. Most systems solve them in sequence and feed delays back.</aside>
+</section>
+<section class="slide" id="s-challenge" data-id="challenge" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 The problem</p>
+<h2 class="reveal r2 title">What an FMS must handle, in four pictures</h2>
+<svg class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-chal-title ki-chal-desc" width="1680" height="536" viewBox="-8 -8 1680 536"><title id="ki-chal-title">What an FMS must handle</title><desc id="ki-chal-desc">Four panels: orders keep arriving; each order needs a robot; paths must not collide; and real robots run late.</desc><defs><marker id="ki-chal-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-chal-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-chal-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-chal-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="0" width="392" height="360" fill="#F4F4F2"/><rect rx="12" x="424" y="0" width="392" height="360" fill="#F4F4F2"/><rect rx="12" x="848" y="0" width="392" height="360" fill="#F4F4F2"/><rect rx="12" x="1272" y="0" width="392" height="360" fill="#F4F4F2"/><text x="0" y="420" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Orders keep coming</text><text x="0" y="456" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">a steady stream, not a batch</text><text x="424" y="420" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Who takes which order</text><text x="424" y="456" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">match robots to orders</text><text x="848" y="420" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Paths must not collide</text><text x="848" y="456" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">many robots, shared aisles</text><text x="1272" y="420" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Delays will happen</text><text x="1272" y="456" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">plans must survive them</text><rect rx="9" x="40" y="64" width="120" height="48" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="100" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">order</text><rect rx="9" x="40" y="132" width="120" height="48" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="100" y="164" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">order</text><rect rx="9" x="40" y="200" width="120" height="48" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="100" y="232" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">order</text><path d="M168 156H232" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-chal-default)"/><rect rx="9" x="248" y="72" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="304" y="72" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="248" y="144" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="304" y="144" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="248" y="216" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="304" y="216" width="40" height="48" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><text x="40" y="300" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22">new orders every few seconds</text><circle cx="496" cy="84" r="18" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="720" y="62" width="44" height="44" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="496" cy="172" r="18" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="720" y="150" width="44" height="44" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="496" cy="260" r="18" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="720" y="238" width="44" height="44" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><path d="M516 84H712" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ki-chal-accent)"/><path d="M516 172H604Q612 172 612 180V252Q612 260 620 260H712" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-chal-default)"/><path d="M516 260H576Q584 260 584 252V180Q584 172 592 172H712" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-chal-default)"/><text x="496" y="324" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" text-anchor="middle">robots</text><text x="742" y="324" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" text-anchor="middle">orders</text><path d="M904 180H1184M1044 48V312" stroke="#D6D6D3" stroke-width="40"/><circle cx="920" cy="180" r="18" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="1044" cy="64" r="18" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><path d="M942 180H1164" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-chal-default)"/><path d="M1044 86V296" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-chal-default)"/><rect rx="9" x="1020" y="156" width="48" height="48" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="1080" y="148" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="600">same spot?</text><text x="1304" y="92" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22">plan</text><rect rx="9" x="1392" y="68" width="160" height="36" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1304" y="172" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22">real</text><rect rx="9" x="1392" y="148" width="160" height="36" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="2"/><rect rx="9" x="1552" y="148" width="72" height="36" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="3"/><text x="1588" y="224" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">+5 s</text><path d="M1304 264H1632" stroke="#6E6E6E" stroke-width="2" marker-end="url(#ki-chal-soft)"/><text x="1304" y="300" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22">time</text></svg>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Orders keep coming, robots must be assigned, paths must not collide, and delays will happen.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>5 / 21</span></div>
+</div>
+<aside class="notes">The four pictures summarise the whole job. Orders arrive continuously, so there is never an &#x27;all done&#x27; moment. Each order needs a robot, and the choice affects everything after it. Many robots share narrow aisles and junctions, so paths must be coordinated in space and time. Real robots slow down, stop and get blocked, so any plan has to survive delays.</aside>
+</section>
+<section class="slide" id="s-subproblems" data-id="subproblems" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Decomposition</p>
+<h2 class="reveal r2 title">Six sub-problems, each its own research field</h2>
+<div class="reveal r3 grid3x2">
+<div class="item"><h3>Allocation</h3><p class="desc">Match orders to AGVs and decide each AGV's queue.</p></div>
+<div class="item"><h3>Routing</h3><p class="desc">Shortest route on the floor graph, ignoring other AGVs.</p></div>
+<div class="item"><h3>Multi-agent paths</h3><p class="desc">Paths and timings for all AGVs together, with no collisions.</p></div>
+<div class="item"><h3>Deadlocks</h3><p class="desc">Stop AGVs from blocking each other in a waiting cycle.</p></div>
+<div class="item"><h3>Execution</h3><p class="desc">Keep the plan safe when real AGVs run late or stop.</p></div>
+<div class="item"><h3>Charging, parking</h3><p class="desc">Keep batteries up and park idle AGVs off main routes.</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>6 / 21</span></div>
+</div>
+<aside class="notes">Each box is its own research field with its own literature. Allocation is multi-robot task allocation and pickup-and-delivery. Routing is shortest path. Multi-agent paths is MAPF. Deadlocks come from resource-allocation theory. Execution is about robustness to delays. Charging and parking are often handled with simple rules first.</aside>
+</section>
+<section class="slide" id="s-states" data-id="states" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 AGV states</p>
+<h2 class="reveal r2 title">Traffic lives in driving states; allocation acts at transitions</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-states-title ki-states-desc" width="1680" height="408" viewBox="-8 -8 1680 408"><title id="ki-states-title">AGV states in an FMS</title><desc id="ki-states-desc">An idle AGV is assigned an order, drives to pickup, loads, carries and unloads, then returns to idle; it can also leave idle to charge, and any state can fall into a fault.</desc><defs><marker id="ki-states-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-states-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-states-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-states-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="0" width="1664" height="176" fill="#F4F4F2"/><text x="20" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">ORDER EXECUTION</text><path d="M392 100L440 100" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-states-default)"/><path d="M808 100L856 100" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-states-default)"/><path d="M1224 100L1272 100" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-states-default)"/><path d="M147 264L147 152" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ki-states-accent)"/><path d="M1456 152L1456 204Q1456 212 1448 212L277 212Q269 212 269 220L269 264" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-states-default)"/><path d="M392 296L584 296" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ki-states-accent)"/><path d="M584 336L392 336" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-states-default)"/><text x="163.5" y="216.4" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">assign</text><text x="862.5" y="196.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">delivered</text><text x="480.0" y="279.5" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">battery low</text><text x="496.0" y="366.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">charged</text><rect rx="9" x="24" y="48" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="24" y="48" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="48" y="93" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">To pickup</text><text x="48" y="129" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">routing, MAPF, delays</text><rect rx="9" x="440" y="48" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="440" y="48" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="464" y="93" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Loading</text><text x="464" y="129" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">device handshake</text><rect rx="9" x="856" y="48" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="856" y="48" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="880" y="93" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Carrying</text><text x="880" y="129" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">routing, MAPF, delays</text><rect rx="9" x="1272" y="48" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="1272" y="48" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1296" y="93" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Unloading</text><text x="1296" y="129" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">drop confirmation</text><rect rx="9" x="24" y="264" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="24" y="264" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="48" y="309" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Idle / parked</text><text x="48" y="345" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">allocation, where to park</text><rect rx="9" x="584" y="264" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="584" y="264" width="368" height="104" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="608" y="309" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Charging</text><text x="608" y="345" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">when, which charger</text><rect rx="9" x="1272" y="264" width="368" height="104" fill="#FFFFFF"/><rect rx="9" x="1272" y="264" width="368" height="104" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="3" stroke-dasharray="8,6"/><text x="1296" y="309" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Fault</text><text x="1296" y="345" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">from any state: recover</text></svg>
+<p class="reveal r4 kw">Red arrows: decisions made by the task allocator. Order lifecycle: received → queued → assigned → picked up → delivered → reported.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>7 / 21</span></div>
+</div>
+<aside class="notes">Traffic matters while the AGV is driving (to pickup, carrying). The allocator acts at transitions: when an AGV becomes idle it may be assigned an order, and when the battery is low it is sent to charge. Fault can happen in any state and needs a recovery procedure. The order itself has a parallel lifecycle: received, queued, assigned, picked up, delivered, reported.</aside>
+</section>
+<section class="slide" id="s-time" data-id="time" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">05 World model</p>
+<h2 class="reveal r2 title">The floor is a graph; the question is how to treat time</h2>
+<p class="reveal r3 lead">Example: AGV A and B both cross junction J, A at 8 s, B at 20 s.</p>
+<div class="reveal r4 cols3">
+<div class="item"><h3>Discrete ticks</h3><p class="desc">One move per tick. Clash = same node, same tick.</p><p class="kw">MAPF papers · simple</p></div>
+<div class="item"><h3>Time windows</h3><p class="desc">A books J 8–11 s, B 20–23 s. Overlap = wait.</p><p class="kw">accurate · costly, goes stale</p></div>
+<div class="item"><h3>No time</h3><p class="desc">Shortest path, lock J before entering, stop if taken.</p><p class="kw">common in industry · more stops</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc; Pratissoli et al., IEEE T-ASE 2024</span><span>8 / 21</span></div>
+</div>
+<aside class="notes">The same floor graph can be planned three ways. Discrete ticks make collision checks trivial (same node, same tick) and are used in most MAPF papers. Time windows book real time intervals on each node, which is accurate but costly and goes stale when AGVs run late. No-time planning just uses shortest paths plus locks, which is robust but causes more stops.</aside>
+</section>
+<section class="slide" id="s-allocation" data-id="allocation" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">06 Task allocation</p>
+<h2 class="reveal r2 title">AGV dispatching is a pickup-and-delivery problem solved online</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Class</h3><p class="desc">Each AGV carries one load, each order needs one AGV, and each AGV keeps a queue of future orders.</p><p class="kw">ST-SR-TA · Gerkey &amp; Matarić 2004</p></div>
+<div class="item"><h3>Objective</h3><p class="desc">For a batch, finish everything soonest (makespan). For a steady stream, maximise orders per hour and cut waiting time.</p><p class="kw">makespan vs throughput</p></div>
+<div class="item"><h3>Methods</h3><p class="desc">Start with simple rules such as “nearest free AGV”, then move to smarter matching and search when you need better results.</p><p class="kw">rules → Hungarian → auctions → LNS → MILP</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>9 / 21</span></div>
+</div>
+<aside class="notes">In the Gerkey and Mataric taxonomy this is ST-SR-TA: single-task robots, single-robot tasks, time-extended assignment. For a fixed batch the goal is makespan; for a continuous stream, which is our case, the goal is throughput and waiting time. Start with simple rules such as nearest free AGV, then try the Hungarian method, auctions, large neighbourhood search or MILP when the simple rule is the bottleneck.</aside>
+</section>
+<section class="slide" id="s-mapf" data-id="mapf" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 Traffic planning</p>
+<h2 class="reveal r2 title">Four ways to keep two AGVs apart at a junction</h2>
+<svg style="margin-top:40px;margin-bottom:16px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-mapf-title ki-mapf-desc" width="1680" height="544" viewBox="-8 -8 1680 544"><title id="ki-mapf-title">Four ways to keep two AGVs apart</title><desc id="ki-mapf-desc">Prioritized planning, CBS, PIBT and time windows each resolve the junction clash at a different step.</desc><defs><marker id="ki-mapf-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-mapf-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-mapf-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-mapf-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect x="1024" y="40" width="320" height="488" fill="rgba(200,36,27,0.08)"/><text x="1184" y="28" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">WHERE THE CLASH IS SOLVED</text><path d="M656 104L704 104" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M992 104L1040 104" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M1328 104L1376 104" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M656 224L704 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M992 224L1040 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M1328 224L1376 224" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M656 344L704 344" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M992 344L1040 344" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M1328 344L1376 344" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M656 464L704 464" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M992 464L1040 464" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><path d="M1328 464L1376 464" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-mapf-default)"/><rect rx="9" x="368" y="56" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="368" y="56" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="512.0" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Plan A first</text><text x="512.0" y="132" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">shortest path</text><rect rx="9" x="704" y="56" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="704" y="56" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="848.0" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Reserve A</text><text x="848.0" y="132" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">cells + times</text><rect rx="9" x="1040" y="56" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1040" y="56" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1184.0" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Plan B around A</text><text x="1184.0" y="132" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">reservations</text><rect rx="9" x="1376" y="56" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1376" y="56" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1520.0" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">B waits</text><text x="1520.0" y="132" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">one step</text><rect rx="9" x="368" y="176" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="368" y="176" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="512.0" y="216" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Plan A, B alone</text><text x="512.0" y="252" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">ignore others</text><rect rx="9" x="704" y="176" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="704" y="176" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="848.0" y="216" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Find clash</text><text x="848.0" y="252" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">J at t=2</text><rect rx="9" x="1040" y="176" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1040" y="176" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1184.0" y="216" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Branch</text><text x="1184.0" y="252" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">A or B yields</text><rect rx="9" x="1376" y="176" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1376" y="176" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1520.0" y="216" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Keep cheapest</text><text x="1520.0" y="252" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">optimal</text><rect rx="9" x="368" y="296" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="368" y="296" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="512.0" y="336" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Every tick</text><text x="512.0" y="372" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">no full plan</text><rect rx="9" x="704" y="296" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="704" y="296" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="848.0" y="336" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Top priority</text><text x="848.0" y="372" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">takes J</text><rect rx="9" x="1040" y="296" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1040" y="296" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1184.0" y="336" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Others yield</text><text x="1184.0" y="372" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">or step aside</text><rect rx="9" x="1376" y="296" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1376" y="296" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1520.0" y="336" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Raise waiter</text><text x="1520.0" y="372" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">priority</text><rect rx="9" x="368" y="416" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="368" y="416" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="512.0" y="456" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">A books J</text><text x="512.0" y="492" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">8–11 s</text><rect rx="9" x="704" y="416" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="704" y="416" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="848.0" y="456" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">B searches</text><text x="848.0" y="492" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">free windows</text><rect rx="9" x="1040" y="416" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1040" y="416" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1184.0" y="456" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">J busy at 9 s</text><text x="1184.0" y="492" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">B waits</text><rect rx="9" x="1376" y="416" width="288" height="96" fill="#FFFFFF"/><rect rx="9" x="1376" y="416" width="288" height="96" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1520.0" y="456" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="26" font-weight="600" text-anchor="middle">No clash</text><text x="1520.0" y="492" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">real durations</text><text x="0" y="96" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Prioritized</text><text x="0" y="130" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">one AGV at a time</text><text x="0" y="216" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">CBS</text><text x="0" y="250" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">plan, then fix clashes</text><text x="0" y="336" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">PIBT</text><text x="0" y="370" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">decide each tick</text><text x="0" y="456" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Time windows</text><text x="0" y="490" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">prioritized, real time</text></svg>
+<p class="reveal r4 kw">The difference is when a clash is solved: one AGV at a time (prioritized, time windows), by searching all options (CBS), or one step at a time while driving (PIBT).</p>
+<div class="footer"><span>Source: Silver 2005; Sharon et al. 2015; Okumura et al.; FMS primer doc</span><span>10 / 21</span></div>
+</div>
+<aside class="notes">All four methods solve the same junction clash, at a different moment. Prioritized planning plans A first and makes B plan around A&#x27;s reservations. CBS plans everyone alone, finds a clash, and branches. PIBT plans one step at a time, with the highest-priority AGV taking the contested node. Time windows are prioritized planning with real durations instead of ticks.</aside>
+</section>
+<section class="slide" id="s-cbs" data-id="cbs" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 Traffic planning</p>
+<h2 class="reveal r2 title">How CBS finds the best plan: branch on each clash</h2>
+<svg style="margin-top:40px;margin-bottom:16px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-cbs-title ki-cbs-desc" width="1680" height="448" viewBox="-8 -8 1680 448"><title id="ki-cbs-title">A conflict-based search tree</title><desc id="ki-cbs-desc">The root plans A and B alone and finds a clash at J; each branch forbids one AGV from J at t=2, both cost 7, and the first is kept.</desc><defs><marker id="ki-cbs-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-cbs-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-cbs-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-cbs-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M739 152L739 192Q739 200 731 200L368 200Q360 200 360 208L360 256" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-cbs-default)"/><path d="M925 152L925 192Q925 200 933 200L1296 200Q1304 200 1304 208L1304 256" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-cbs-default)"/><text x="549.5" y="184.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">option 1</text><text x="1114.5" y="184.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">option 2</text><rect rx="9" x="552" y="0" width="560" height="152" fill="#FFFFFF"/><rect rx="9" x="552" y="0" width="560" height="152" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="576" y="53" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Root: plan A and B alone</text><text x="576" y="89" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">cost 6 (3 + 3)</text><text x="576" y="121" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">clash: both at J at t=2</text><rect rx="9" x="0" y="256" width="720" height="176" fill="#FFFFFF"/><rect rx="9" x="0" y="256" width="720" height="176" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="24" y="305" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Constraint: A not at J, t=2</text><text x="24" y="341" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">replan A only: A waits 1 step</text><text x="24" y="373" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">cost 7, no clash</text><text x="24" y="405" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">solution</text><rect rx="9" x="944" y="256" width="720" height="176" fill="#FFFFFF"/><rect rx="9" x="944" y="256" width="720" height="176" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="968" y="305" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Constraint: B not at J, t=2</text><text x="968" y="341" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">replan B only: B waits 1 step</text><text x="968" y="373" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">cost 7, no clash</text><text x="968" y="405" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">equally good; either works</text></svg>
+<p class="reveal r4 kw">CBS always expands the cheapest node next, so the first clash-free node is optimal. Many clashes means a big tree, hence slow.</p>
+<div class="footer"><span>Source: Sharon et al., Artificial Intelligence 2015</span><span>11 / 21</span></div>
+</div>
+<aside class="notes">CBS (conflict-based search) has two levels. The low level plans each AGV alone. The high level looks for the first clash and creates two children, each forbidding one AGV from that place and time. It always expands the cheapest node, so the first clash-free node is optimal. With many clashes the tree grows quickly, which is why CBS is slow on dense fleets.</aside>
+</section>
+<section class="slide" id="s-layers" data-id="layers" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 Traffic planning</p>
+<h2 class="reveal r2 title">Traffic control has three layers, and every stack needs the last one</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Route planner</h3><p class="desc">Plans each AGV's full timed route to its goal, before a batch or when re-planning. Best quality, but plans go stale when timing slips.</p><p class="kw">CBS, prioritized, time windows</p></div>
+<div class="item"><span class="num">2</span><h3>Windowed planner</h3><p class="desc">Plans only the next few steps for all AGVs and repeats every few seconds, like MPC. Near full-route quality for much less compute.</p><p class="kw">RHCR, PIBT</p></div>
+<div class="item"><span class="num">3</span><h3>Execution rules</h3><p class="desc">Locks the next nodes and edges and frees them once the AGV has passed. Keeps AGVs apart even when they run late.</p><p class="kw">ADG, zone control, node locks</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Planning layers set route quality. The execution layer makes driving safe.</p>
+<div class="footer"><span>Source: Traffic control layers doc; Li et al. 2021; Hönig et al. 2019</span><span>12 / 21</span></div>
+</div>
+<aside class="notes">Layer 1 and 2 are a choice (one, the other, or both). Layer 3 is never optional, because real AGVs never keep a plan&#x27;s timing exactly. A 5-step window lost only about 1.6% throughput against full-route planning in Li et al. 2021.</aside>
+</section>
+<section class="slide" id="s-execution" data-id="execution" aria-label="Slide 13">
+<div class="frame statement">
+<p class="reveal r1 eyebrow light">08 Execution</p>
+<h2 class="reveal r2 title big">Plan with timing.<br>Execute with ordering.</h2>
+<p class="reveal r3 lead light">Turn the plan into “who passes each spot first” (an action dependency graph). Delays then never cause collisions; the FMS releases the next node only when its dependencies are met.</p>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 kw light">Lifelong MAPF: plan a short window ahead, replan often (RHCR). Hönig et al. 2016, 2019; Berndt et al. 2020; Li et al. 2021.</p>
+<div class="footer light"><span>Source: FMS primer doc</span><span>13 / 21</span></div>
+</div>
+<aside class="notes">A plan with exact timings breaks as soon as one AGV is late. The fix is to keep only the order of events: for each shared spot, who passes first. That is the action dependency graph. The FMS releases the next node to an AGV only when the actions it depends on have finished. In lifelong settings the planner works on a short window and replans often (RHCR).</aside>
+</section>
+<section class="slide" id="s-adg" data-id="adg" aria-label="Slide 14">
+<div class="frame ">
+<p class="reveal r1 eyebrow">08 Execution</p>
+<h2 class="reveal r2 title">An action dependency graph keeps the order, whatever the delay</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ki-adg-title ki-adg-desc" width="1680" height="400" viewBox="-8 -8 1680 400"><title id="ki-adg-title">An action dependency graph</title><desc id="ki-adg-desc">AGV A goes to n1, crosses J, leaves J and goes on; AGV B waits and may enter J only after A has left it.</desc><defs><marker id="ki-adg-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ki-adg-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ki-adg-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ki-adg-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect x="0" y="0" width="1664" height="120" fill="#F4F4F2"/><rect x="0" y="264" width="1664" height="120" fill="#F4F4F2"/><path d="M496 60L588 60" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M884 60L976 60" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M1272 60L1364 60" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M496 324L588 324" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M884 324L976 324" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M1272 324L1364 324" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ki-adg-default)"/><path d="M1124 96L1124 288" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ki-adg-accent)"/><text x="1140.5" y="200.4" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">B enters J only after A has left it</text><rect rx="9" x="200" y="24" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="200" y="24" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="348.0" y="69" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">go to n1</text><rect rx="9" x="588" y="24" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="588" y="24" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="736.0" y="69" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">cross J</text><rect rx="9" x="976" y="24" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="976" y="24" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1124.0" y="69" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">leave J</text><rect rx="9" x="1364" y="24" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="1364" y="24" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1512.0" y="69" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">go to n3</text><rect rx="9" x="200" y="288" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="200" y="288" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="348.0" y="333" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">go to m1</text><rect rx="9" x="588" y="288" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="588" y="288" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="736.0" y="333" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">wait</text><rect rx="9" x="976" y="288" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="976" y="288" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1124.0" y="333" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">enter J</text><rect rx="9" x="1364" y="288" width="296" height="72" fill="#FFFFFF"/><rect rx="9" x="1364" y="288" width="296" height="72" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1512.0" y="333" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">go to m3</text><text x="24" y="70" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AGV A</text><text x="24" y="334" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AGV B</text></svg>
+<p class="reveal r4 kw">If A is 5 s late, B simply waits 5 s longer. No clock is trusted, only the order of events.</p>
+<div class="footer"><span>Source: Hönig et al. 2016, 2019; Berndt et al. 2020</span><span>14 / 21</span></div>
+</div>
+<aside class="notes">Each AGV&#x27;s plan becomes a chain of actions. Where two chains use the same spot, a dependency edge says which action must finish first: here, B may enter J only after A has left it. Delays then only make AGVs wait longer; they never cause a collision, because no action relies on a clock.</aside>
+</section>
+<section class="slide" id="s-combos" data-id="combos" aria-label="Slide 15">
+<div class="frame ">
+<p class="reveal r1 eyebrow">08 Execution</p>
+<h2 class="reveal r2 title">Common combinations, and where each is used</h2>
+<table class="reveal r3 tt" style="margin-top:56px;font-size:28px">
+<tr><th style="width:42%">Combination</th><th style="width:14%">Layers</th><th>Where it is used</th></tr>
+<tr><td style="padding:22px 0">Route planner + ADG</td><td style="padding:22px 0">1 + 3</td><td style="padding:22px 0">Research; batch jobs with reliable timing</td></tr>
+<tr><td style="padding:22px 0">Windowed planner + ADG</td><td style="padding:22px 0">2 + 3</td><td style="padding:22px 0">Research mainstream for continuous orders</td></tr>
+<tr><td style="padding:22px 0">Shortest path + node locks + rules</td><td style="padding:22px 0">3 only</td><td style="padding:22px 0">Most industrial AGV systems today</td></tr>
+<tr><td style="padding:22px 0">Windowed planner + node locks</td><td style="padding:22px 0">2 + 3</td><td style="padding:22px 0">Newer industrial systems, dense plants</td></tr>
+<tr><td style="padding:22px 0">Central planning + segment reservation</td><td style="padding:22px 0">1 or 2 + 3</td><td style="padding:22px 0">Large grid warehouses (Kiva / Amazon)</td></tr>
+</table>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Our pick: a windowed planner on top of node locks, built in stages, locks first.</p>
+<div class="footer"><span>Source: Traffic control layers doc (Pratissoli 2024, Bonetti 2026, Kiva patent)</span><span>15 / 21</span></div>
+</div>
+<aside class="notes">In one simulated plant, a horizon planner on top of locks did about 1.9 times the missions of rules-only software at equal fleet size (Pratissoli et al. 2024). Bonetti et al. 2026 report up to 11% more throughput than rule-based control.</aside>
+</section>
+<section class="slide" id="s-deadlocks" data-id="deadlocks" aria-label="Slide 16">
+<div class="frame ">
+<p class="reveal r1 eyebrow">09 Deadlocks</p>
+<h2 class="reveal r2 title">A deadlock is a cycle of AGVs waiting on each other</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Prevent</h3><p class="desc">Design it out: one-way lanes, passing places, parking off routes.</p></div>
+<div class="item"><span class="num">2</span><h3>Avoid</h3><p class="desc">Release a route only if the AGV can reach a safe spot after it.</p></div>
+<div class="item"><span class="num">3</span><h3>Recover</h3><p class="desc">Detect the wait-for cycle and back one AGV out. Last resort.</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>16 / 21</span></div>
+</div>
+<aside class="notes">A deadlock is a cycle in the wait-for graph: A waits for B, B waits for C, C waits for A. Prevent means designing the layout so cycles cannot form. Avoid means releasing a route only if the AGV can still reach a safe spot afterwards. Recover means detecting the cycle and backing one AGV out, which costs time and should be rare.</aside>
+</section>
+<section class="slide" id="s-coupling" data-id="coupling" aria-label="Slide 17">
+<div class="frame ">
+<p class="reveal r1 eyebrow">10 How they interact</p>
+<h2 class="reveal r2 title">Three ways to close the allocation–traffic loop</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Sequential</h3><p class="desc">Pick AGVs using travel times on an empty floor, then plan traffic for that choice.</p><p class="kw">simple · industry default</p></div>
+<div class="item"><h3>Feedback</h3><p class="desc">Plan traffic, measure the expected delays, and use them to re-score the allocation.</p><p class="kw">most of the gain, some tuning</p></div>
+<div class="item"><h3>Joint</h3><p class="desc">Search over who-does-what and the paths at the same time. Best quality, hardest to scale.</p><p class="kw">CBS-TA, token passing</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Idle AGVs are traffic too: parking and charging choices shape congestion.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>17 / 21</span></div>
+</div>
+<aside class="notes">Sequential coupling ignores traffic when assigning and is the industry default. Feedback coupling plans traffic, measures the delays, and re-scores assignments; it gets most of the gain for some tuning effort. Joint methods search assignment and paths together and give the best plans but scale poorly. Remember that idle AGVs also occupy space, so parking and charging spots shape congestion.</aside>
+</section>
+<section class="slide" id="s-tradeoffs" data-id="tradeoffs" aria-label="Slide 18">
+<div class="frame ">
+<p class="reveal r1 eyebrow">11 Trade-offs</p>
+<h2 class="reveal r2 title">Every FMS picks a point on three axes</h2>
+<table class="reveal r3 tt">
+<tr><th>Axis</th><th>Safer start</th><th>Experiment later</th></tr>
+<tr><td>Control</td><td>Centralized planner</td><td>Decentralized, negotiating AGVs</td></tr>
+<tr><td>Timing</td><td>Online, replan continuously</td><td>Offline batch as a benchmark</td></tr>
+<tr><td>Quality</td><td>Fast and good enough</td><td>Optimal or bounded-suboptimal</td></tr>
+</table>
+<div class="footer"><span>Source: FMS primer doc</span><span>18 / 21</span></div>
+</div>
+<aside class="notes">Each row is a design axis. The safer start is a centralized planner that replans continuously and accepts good-enough plans. The experiments later column is where research ideas live: decentralized negotiation, offline batch planning as a benchmark, and optimal or bounded-suboptimal solvers for comparison.</aside>
+</section>
+<section class="slide" id="s-path" data-id="path" aria-label="Slide 19">
+<div class="frame ">
+<p class="reveal r1 eyebrow">12 Build path</p>
+<h2 class="reveal r2 title">Six steps, each one runnable and measurable</h2>
+<div class="reveal r3 grid3x2">
+<div class="item"><span class="step">1</span><h3>Map + simulator</h3><p class="kw">grid, ticks, A*</p></div>
+<div class="item"><span class="step">2</span><h3>Simple fleet</h3><p class="kw">nearest AGV + prioritized</p></div>
+<div class="item"><span class="step">3</span><h3>Robust execution</h3><p class="kw">random delays + ADG</p></div>
+<div class="item"><span class="step">4</span><h3>Better allocation</h3><p class="kw">Hungarian, insertion</p></div>
+<div class="item"><span class="step">5</span><h3>Lifelong traffic</h3><p class="kw">rolling horizon, CBS or PIBT</p></div>
+<div class="item"><span class="step">6</span><h3>Realism</h3><p class="kw">footprints, charging, VDA 5050</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc</span><span>19 / 21</span></div>
+</div>
+<aside class="notes">Each step adds one idea and stays runnable, so it can be measured against the previous one. 1: grid map, ticks, A*. 2: nearest-AGV assignment with prioritized planning. 3: random delays plus an ADG executor. 4: better allocation (Hungarian, insertion). 5: lifelong traffic with a rolling horizon, CBS or PIBT. 6: realism: footprints, charging, VDA 5050.</aside>
+</section>
+<section class="slide" id="s-decisions" data-id="decisions" aria-label="Slide 20">
+<div class="frame ">
+<p class="reveal r1 eyebrow">13 Next decisions</p>
+<h2 class="reveal r2 title">Three choices shape everything after them</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Objective</h3><p class="desc">Throughput of a stream, or makespan of a batch?</p></div>
+<div class="item"><span class="num">2</span><h3>Scale</h3><p class="desc">Start with 10–20 AGVs, design for 100?</p></div>
+<div class="item"><span class="num">3</span><h3>World model</h3><p class="desc">Grid with ticks first, graph with real time later?</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Full list of open questions with defaults: see the primer doc.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>20 / 21</span></div>
+</div>
+<aside class="notes">These three choices drive everything else. Objective: throughput of a continuous stream (chosen) or makespan of a batch. Scale: start with 10 to 20 AGVs but keep 100 in mind for algorithm choice. World model: a grid with ticks first, a graph with real time later. The primer doc lists the remaining open questions with proposed defaults.</aside>
+</section>
+<section class="slide" id="s-reading" data-id="reading" aria-label="Slide 21">
+<div class="frame ">
+<p class="reveal r1 eyebrow">Further reading</p>
+<h2 class="reveal r2 title">Start with these three</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>MAPF vocabulary</h3><p class="desc">Stern et al. 2019, Definitions, Variants, and Benchmarks</p><p class="kw"><a href="https://arxiv.org/pdf/1906.08291">arxiv.org/pdf/1906.08291</a></p></div>
+<div class="item"><h3>Allocation vocabulary</h3><p class="desc">Gerkey &amp; Matarić 2004, MRTA taxonomy</p><p class="kw"><a href="https://cse-robotics.engr.tamu.edu/dshell/cs689/papers/gerkey04formal.pdf">tamu.edu (PDF)</a></p></div>
+<div class="item"><h3>Robust execution</h3><p class="desc">Hönig et al. 2019, MAPF schedules in warehouses</p><p class="kw"><a href="https://act.usc.edu/publications/Hoenig_RAL2019.pdf">usc.edu (PDF)</a></p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">All sources and details: <a href="primer.html">AGV Fleet Management: Understanding the Problem</a></p>
+<div class="footer"><span>Cylos Design System · Swiss</span><span>21 / 21</span></div>
+</div>
+<aside class="notes">Read in this order: Stern et al. for MAPF vocabulary, Gerkey and Mataric for allocation vocabulary, then Honig et al. 2019 for how plans are executed robustly in real warehouses. The primer doc has every source and the details behind each slide.</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 21</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

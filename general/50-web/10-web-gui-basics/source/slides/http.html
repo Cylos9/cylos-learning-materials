@@ -1,0 +1,9 @@
+<section id="http">
+<p class="eyebrow">02 How they talk</p>
+<h2 class="title">They talk with HTTP requests that carry JSON</h2>
+<div class="cols2"><div><p class="label">Request: a method and a path</p><pre class="code">GET /api/state</pre><p class="kw" style="margin-top:24px">GET reads something. POST asks the server to do something.</p></div><div><p class="label">Response: a status and a JSON body</p><pre class="code">200 OK
+{ "tick": 42,
+  "agvs": [ ... ] }</pre><p class="kw" style="margin-top:24px">JSON is plain text that both C# and TypeScript can read.</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>HTTP is the request-and-reply language of the web. Every request names a method (GET to read, POST to act) and a path. The reply has a status code (200 means OK) and a body. Here the body is JSON, a plain-text format for objects and lists. A set of such URLs is called a REST API.</aside>
+</section>

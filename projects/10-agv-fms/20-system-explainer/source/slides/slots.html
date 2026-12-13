@@ -1,0 +1,13 @@
+<section id="slots">
+<p class="eyebrow">09 The three slots</p>
+<h2 class="title">Algorithms only propose; the engine decides and moves</h2>
+<div class="cols3">
+<div class="item"><h3>IPathPlanner</h3><p class="sig">Route? FindPath(PathRequest r)</p><p class="desc">One AGV, one start, one goal. Knows nothing about other AGVs. Used inside traffic planners.</p><p class="kw">PathRequest(Map, Start, Goal)</p></div>
+<div class="item"><h3>ITrafficPlanner</h3><p class="sig">IReadOnlyDictionary&lt;int, Route&gt; Plan(PlanningContext c)</p><p class="desc">Called when some AGVs need a plan. Sees the whole fleet, so it can coordinate routes in time.</p><p class="kw">PlanningContext(Map, Tick, Agents, AgentsNeedingPlan)</p></div>
+<div class="item"><h3>IExecutor</h3><p class="sig">IReadOnlySet&lt;int&gt; ApproveSteps(ExecutorContext c)</p><p class="desc">Called every tick. Returns the AGVs allowed to take their next step; this is where run-time rules live.</p><p class="kw">ExecutorContext(Map, Tick, Agents); optional OnNewPlans(...)</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Each interface also has a Name, which is how the Registry, scenario files and the GUI find it.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>10 / 19</span></div>
+<aside>Planning (before moving) and execution (while moving) are separate on purpose. Real fleets need both: plans go stale when AGVs run late, so an executor like node reservation keeps them safe anyway.</aside>
+</section>

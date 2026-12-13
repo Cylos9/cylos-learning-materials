@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">Who receives it</p>
+<h2 class="title">Send to one machine, to all, or to a group</h2>
+<svg style="margin-top:56px"></svg>
+<div class="footer"><span>Source: RFC 919, broadcasting; RFC 1112, IP multicast; Microsoft Learn, UdpClient.JoinMulticastGroup</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+So far every packet went to one address: that is **unicast**, and it is what the FMS uses for commands. UDP can also send one packet to many machines at once:
+- **Broadcast**: to every machine on the local network. The packet is copied to every cable and every Wi-Fi client.
+- **Multicast**: to a **group address**. Only machines that **joined** the group take it in.
+
+TCP can only do unicast, because a connection is always between exactly two endpoints.
+
+## Key words on this slide
+- **Unicast** `192.168.10.12`: one sender, one receiver. Normal for commands, status, Modbus, HTTPS, everything with a reply.
+- **Broadcast** `192.168.10.255`: the last address of a /24 network. `255.255.255.255` also means "everyone on this network". Routers do **not** forward broadcasts, so a broadcast never leaves its own network. In C#, set `udp.EnableBroadcast = true` before sending one.
+- **Multicast** `239.1.1.1`: addresses 224.0.0.0 to 239.255.255.255 are group addresses; 239.x.x.x is for use inside a site. A receiver calls `udp.JoinMulticastGroup(IPAddress.Parse("239.1.1.1"))`. Switches that support **IGMP snooping** send the packets only to cables with a member.
+- **Join**: the receiver tells its network card and the switch "I want this group".
+- **The dashed AGVs**: machines that do not get the packet (unicast) or do not take it in (multicast).
+
+## Where they show up around AGVs
+- **Discovery**: a setup tool broadcasts "who is out there?" and every AGV or device answers with its address and type. Many vendor tools and some PLCs work this way. ARP itself is a broadcast (slide 6).
+- **Fleet-wide messages**: an emergency "all stop" or a time sync could go to a multicast group in one packet, though most systems still send it to each AGV in turn with an ack, because a lost multicast is lost for that AGV.
+- **Why not on Wi-Fi**: on Wi-Fi, broadcast and multicast frames are sent at the lowest data rate and are **not acknowledged** by the radio, unlike unicast. So they are slow and lost more often. Prefer unicast to AGVs.
+- **Broadcast storms**: a network loop (two cables between the same switches) makes broadcasts circle forever and can stop a whole network. Managed switches protect against it with spanning tree.
+
+## Nearest C++ idea
+`setsockopt(sock, SOL_SOCKET, SO_BROADCAST, ...)` and `IP_ADD_MEMBERSHIP`. The C# properties wrap the same options.</aside>
+</section>

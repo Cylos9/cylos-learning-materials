@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">02 MSMQ</p>
+<h2 class="title">MSMQ is a mailbox between programs, kept safe by Windows</h2>
+<div class="cols3">
+<div class="item"><h3>Fire and forget</h3><p class="desc">The sender puts a message in a queue and moves on. It does not wait for the receiver.</p><p class="kw">asynchronous · decoupled</p></div>
+<div class="item"><h3>Survives restarts</h3><p class="desc">Recoverable messages are written to disk, so a crash or reboot does not lose them.</p><p class="kw">recoverable · persistent</p></div>
+<div class="item"><h3>Works across PCs</h3><p class="desc">If the other PC is offline, Windows keeps the message and delivers it later.</p><p class="kw">store and forward</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">MSMQ is a Windows feature, not a library. A Windows service named Message Queuing does the work.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+**MSMQ (Microsoft Message Queuing)** lets one program leave a message for another program. The message waits in a **queue** until the receiver asks for it. Neither program needs the other to be running at the same moment. Windows itself stores the messages, so they are safe even if the programs crash.
+
+## Key words on this slide
+- **Queue**: an ordered list of messages with a name. First in, first out (with a priority option, slide 14).
+- **Asynchronous**: the sender does not wait for an answer. If you need a reply, the receiver sends one back to a second queue.
+- **Decoupled**: sender and receiver know only the queue name, not each other.
+- **Recoverable**: a message flag. Recoverable messages are written to disk before `Send` returns. Non-recoverable ("express") messages stay in memory: faster, but lost on restart.
+- **Store and forward**: if the receiving PC is unreachable, the sender's PC keeps the message and retries. Slide 18 shows how.
+- **Message Queuing service**: the Windows service `MSMQ`, program `mqsvc.exe`. It owns all queues on the PC. Your program talks to it; it never reads queue files itself.
+
+## History, briefly
+MSMQ appeared in 1997 (Windows NT 4) and is still an optional Windows feature. It was widely used in .NET Framework and WCF systems in the 2000s and 2010s, which is why many existing systems still use it.
+
+## Nearest C++ idea
+A `std::queue` protected by a mutex, between producer and consumer threads. MSMQ is that, but across processes and computers, and stored on disk. Compared with other IPC you may know: a **named pipe** or **socket** needs both ends connected at the same time; a queue does not.</aside>
+</section>

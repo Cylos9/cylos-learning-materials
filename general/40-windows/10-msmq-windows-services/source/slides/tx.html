@@ -1,0 +1,36 @@
+<section>
+<p class="eyebrow">02 MSMQ · transactions</p>
+<h2 class="title">A transaction makes receive, work and send happen together, or not at all</h2>
+<pre class="code" style="margin-top:40px">using (var tx = new MessageQueueTransaction())
+{
+    tx.Begin();
+    Message m = ordersQ.Receive(TimeSpan.FromSeconds(5), tx);   <span class="c">// taken, but only tentatively</span>
+    var order = (Order)m.Body;
+
+    int agv = ChooseAgv(order);                                  <span class="c">// your logic</span>
+    assignQ.Send(new Assignment(order.Id, agv), tx);             <span class="c">// not visible yet</span>
+
+    <span class="a">tx.Commit();</span>   <span class="c">// now both happen</span>
+}  <span class="c">// no Commit (exception, crash)? Abort: the order goes back into ordersQ</span></pre>
+<div class="spacer"></div>
+<p class="callout">Exactly-once means MSMQ will not lose or duplicate the message. Your own code must still avoid doing outside work twice.</p>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueueTransaction</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Imagine the dispatcher takes an order out of the queue and then crashes before it sends the AGV assignment. Without a transaction, the order is gone. With a transaction, the receive is only tentative: if the code does not reach `Commit`, MSMQ puts the order back as if nothing happened. Receive, send and commit form one unit: all or nothing.
+
+## Key words on this slide
+- **MessageQueueTransaction**: an MSMQ-only ("internal") transaction. It can include several queues on the same PC.
+- **Begin / Commit / Abort**: start, make permanent, cancel. `Dispose` without `Commit` aborts.
+- **Tentative receive**: during the transaction the message is hidden from other receivers but not deleted.
+- **Send inside the transaction**: the assignment is not delivered until commit. If the transaction aborts, it is never sent.
+- **Poison message**: a message that always makes your code throw. It returns to the queue, is received again, throws again, forever. Protect against it: count retries (e.g. by keeping a counter keyed by message `Id`) and move the message to an "error" queue after a few tries.
+
+## External transactions
+- To include a database update in the same unit, use `TransactionScope` with `MessageQueueTransactionType.Automatic`. This uses the **Distributed Transaction Coordinator (MSDTC)**, which is slower and harder to set up. Modern .NET has limited distributed transaction support, so this is one more reason MSMQ code stays on .NET Framework.
+
+## Exactly once, honestly
+MSMQ guarantees the message is delivered once. If your code moves an AGV and then the transaction aborts, the message comes back and the AGV could be told twice. Design handlers to be **idempotent**: doing the same message twice has the same effect as once (for example, check whether order 42 is already assigned).
+
+## Nearest C++ idea
+A database transaction, or RAII guard whose destructor rolls back unless `commit()` was called.</aside>
+</section>

@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">TCP and UDP</p>
+<h2 class="title">TCP confirms delivery; UDP just sends</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 9293, TCP; RFC 768, UDP</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+Both TCP and UDP carry port numbers and run on top of IP. They differ in how much they promise.
+- **TCP** first opens a **connection** with a three-step **handshake**. Then every byte is numbered, the receiver confirms what it got, and the sender resends whatever was not confirmed. Data arrives complete and in order, or the connection reports an error.
+- **UDP** just sends one **datagram** at a time. No setup, no confirmation, no resend, no order. Each datagram arrives whole, or not at all.
+
+## Key words on this slide
+- **Connection**: shared state on both machines (sequence numbers, buffers, timers) for one pair of endpoints. It exists until one side closes it or it times out.
+- **SYN, SYN-ACK, ACK**: the **three-way handshake**. SYN = "synchronize, here is my starting sequence number". SYN-ACK = "got it, here is mine". ACK = "got yours". It costs one round trip before any data moves.
+- **ACK (acknowledgement)**: "I have received all bytes up to number N". If the sender gets no ACK in time, it **retransmits**.
+- **Datagram**: one self-contained UDP packet, up to about 64 KB in theory, but keep it under the MTU (about 1400 bytes of data) in practice.
+- **No resend**: if a UDP packet is lost, nothing in the network notices. Your own code must add sequence numbers, acks and timeouts where they matter.
+
+## Which one for what (AGV examples)
+- **TCP**: HTTPS (WMS orders), WebSocket (display), Modbus TCP, MSMQ, SQL Server, MQTT. Anything where losing or reordering data would be a bug.
+- **UDP**: many vendor AGV protocols, because status every 100 ms is newer than any resend, and a Wi-Fi gap does not leave a broken connection behind. Also used for discovery (broadcast) and some MC Protocol setups.
+- **Head-of-line blocking**: if one TCP segment is lost, everything after it waits until the resend arrives, maybe hundreds of milliseconds on bad Wi-Fi. For fresh-only status data, UDP avoids that wait.
+- **Detecting a dead peer**: with TCP, a silent peer is not noticed until you send and time out, or a **keepalive** fires. With UDP you notice it by missing heartbeats. Either way, the FMS needs its own "AGV silent for 1 s" timer.
+
+## Nearest C++ idea
+`SOCK_STREAM` (TCP: `connect`, `send`, `recv`) versus `SOCK_DGRAM` (UDP: `sendto`, `recvfrom`). In C#: `TcpClient` / `NetworkStream` versus `UdpClient`.</aside>
+</section>

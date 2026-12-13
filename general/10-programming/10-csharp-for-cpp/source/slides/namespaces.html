@@ -1,0 +1,42 @@
+<section id="namespaces">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">Namespaces are names; folders are only a habit</h2>
+<div class="cols2 top">
+<div>
+<p class="label">Core: three folders, one namespace</p>
+<pre class="code"><span class="c">// Model/Cell.cs</span>
+namespace <span class="a">AgvSim.Core</span>;
+<span class="c">// Engine/Simulation.cs</span>
+namespace <span class="a">AgvSim.Core</span>;
+<span class="c">// Interfaces/IPathPlanner.cs</span>
+namespace <span class="a">AgvSim.Core</span>;</pre>
+</div>
+<div>
+<p class="label">Algorithms: namespace follows folder</p>
+<pre class="code"><span class="c">// PathPlanners/AStar.cs</span>
+namespace AgvSim.Algorithms<span class="a">.PathPlanners</span>;
+<span class="c">// Registry.cs</span>
+using AgvSim.Algorithms.PathPlanners;
+using AgvSim.Core;</pre>
+</div>
+</div>
+<div class="spacer"></div>
+<p class="callout">The compiler ignores folders. A namespace can span projects, and one project can hold many namespaces.</p>
+<p class="cpp" style="margin-top:16px">C++: same idea as namespace, and using is like using namespace, but scoped to one file</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>6 / 21</span></div>
+<aside>## The idea in plain words
+A **namespace** is only a name prefix for types, such as `AgvSim.Core.Cell`. The folder a file sits in does not matter to the compiler. Matching folders to namespaces is just a habit.
+
+## Key words on this slide
+- **namespace**: groups type names so they do not clash. Same idea as a C++ `namespace`. The full name of a type is namespace + type name.
+- **namespace X;** (with a semicolon): a file-scoped namespace. Everything in the file belongs to X, with no extra braces or indentation. The older form `namespace X { ... }` still works.
+- **using X;**: lets you write `Cell` instead of `AgvSim.Core.Cell` in this file. Like C++ `using namespace`, but it only affects this one file, so it can never leak the way a `using` in a header can.
+- **global using X;**: the same, for every file in the project. ImplicitUsings (slide 4) generates some of these.
+- **Folder**: where the file sits. Only for humans.
+- **Assembly**: the `.dll` a type is compiled into. A third, separate idea: one namespace can span several assemblies, and one assembly can hold many namespaces.
+
+## In AgvSim
+- **AgvSim.Core** breaks the habit on purpose: its folders `Model`, `Engine` and `Interfaces` all say `namespace AgvSim.Core;`. Other code then needs one `using` line to see all Core types.
+- **AgvSim.Algorithms** follows the habit: `PathPlanners/AStar.cs` is in `AgvSim.Algorithms.PathPlanners`. `Registry.cs` adds `using` lines for the namespaces it needs.
+- Both styles are legal. The editor may show a style hint about the mismatch; it is not an error.</aside>
+</section>

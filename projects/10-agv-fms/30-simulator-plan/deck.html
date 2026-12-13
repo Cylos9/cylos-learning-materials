@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Path-Planning Simulator: Plan</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1600px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:72px}
+.cols2.wide-left{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:56px}
+.item{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.42;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.grid3x2 .item{padding-top:22px;gap:10px}
+.grid3x2 .item h3{font-size:32px}
+.grid3x2 .item .desc{font-size:26px}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:48px;line-height:1;font-weight:700;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:30px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:48px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1200px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.mono,code{font-family:'JetBrains Mono',Consolas,monospace}
+.code{margin:0;padding:28px 32px;background:var(--surface-raised);font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.5;color:var(--ink);white-space:pre}
+.code .c{color:var(--ink-subtle)}
+.code .a{color:var(--accent)}
+.sig{margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.45;color:var(--accent)}
+.label{margin:0 0 20px;font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt{margin-top:56px;width:1664px;border-collapse:collapse;font-size:28px}
+.tt th{text-align:left;padding:18px 24px 18px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:20px 24px 20px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink);vertical-align:top;line-height:1.35}
+.tt td.m{font-family:'JetBrains Mono',Consolas,monospace;font-size:25px;white-space:nowrap}
+.tt td.s{color:var(--ink-muted)}
+.tt tr.hl td{color:var(--accent)}
+.tt.half{width:100%;margin-top:0}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--rule-soft);font-size:26px;line-height:1.35}
+.row:first-child{border-top:2px solid var(--rule)}
+.row .k{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;color:var(--ink)}
+.row .v{color:var(--ink-muted)}
+a{color:var(--accent)}
+.tt[data-compact] td{padding:14px 24px 14px 0}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">Plan · AGV path-planning simulator</p>
+<h1 class="reveal r3 display">A test bench for AGV traffic algorithms</h1>
+<p class="reveal r4 lead">What the simulator covers, how it is built, which algorithms come in which order, and how runs are measured.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Based on the doc “Path-Planning Simulator: Plan”</p>
+</div>
+<aside class="notes">Slide version of the simulator plan doc. The doc stays as the detailed reference, including the code sketch and the open-questions history.</aside>
+</section>
+<section class="slide" id="s-scope" data-id="scope" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Goal and scope</p>
+<h2 class="reveal r2 title">Compare traffic algorithms on one grid, one small file each</h2>
+<div class="reveal r3 cols2"><div class="item"><h3>In scope</h3><p class="desc">A grid map with 10 to 20 AGVs and a steady task stream. Path planning and execution rules. An engine that checks collisions and deadlocks itself. Metrics, a batch runner and a web GUI.</p></div><div class="item"><h3>Out of scope for now</h3><p class="desc">Order assignment optimization: a fixed rule (oldest task to nearest idle AGV) keeps tasks flowing. Charging, VDA 5050 and the WMS interface.</p></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>2 / 12</span></div>
+</div>
+<aside class="notes">Each algorithm is one small, readable module, so its core idea can be studied and swapped on its own. The fixed assignment rule is a plug-in point for later optimization work.</aside>
+</section>
+<section class="slide" id="s-arch" data-id="arch" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Architecture</p>
+<h2 class="reveal r2 title">The engine owns time and safety; algorithms only propose</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sp-arch-title sp-arch-desc" width="1680" height="520" viewBox="-8 -8 1680 520"><title id="sp-arch-title">Simulator architecture</title><desc id="sp-arch-desc">Three swappable slots propose plans and moves; the engine&#x27;s tick loop applies them and its referee checks collisions and deadlocks.</desc><defs><marker id="sp-arch-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="sp-arch-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="sp-arch-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="sp-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="176" width="1664" height="328" fill="#F4F4F2"/><text x="20" y="488" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">ENGINE · OWNS TIME AND SAFETY</text><path d="M264 112L264 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-arch-default)"/><path d="M832 112L832 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-arch-default)"/><path d="M1400 112L1400 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-arch-default)"/><path d="M422 304L422 368" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-arch-default)"/><path d="M1254 304L1254 368" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-arch-default)"/><text x="280.0" y="152.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">proposes</text><text x="438.0" y="344.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">checks result</text><text x="1270.0" y="344.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">records</text><rect rx="9" x="0" y="0" width="528" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="528" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="25.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">SLOT</text><text x="24" y="65" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">IPathPlanner</text><text x="24" y="101" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">A*, space-time A*, SIPP</text><rect rx="9" x="568" y="0" width="528" height="112" fill="#FFFFFF"/><rect rx="9" x="568" y="0" width="528" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="592" y="25.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">SLOT</text><text x="592" y="65" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">ITrafficPlanner</text><text x="592" y="101" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">Prioritized, Windowed, CBS, PIBT</text><rect rx="9" x="1136" y="0" width="528" height="112" fill="#FFFFFF"/><rect rx="9" x="1136" y="0" width="528" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1160" y="25.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">SLOT</text><text x="1160" y="65" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">IExecutor</text><text x="1160" y="101" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">follower, reservation, ADG</text><rect rx="9" x="24" y="216" width="1616" height="88" fill="#FFFFFF"/><rect rx="9" x="24" y="216" width="1616" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="48" y="253" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Tick loop</text><text x="48" y="289" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">each tick: ask the slots, approve moves, apply them; replan on new task, every h ticks, or delay</text><rect rx="9" x="24" y="368" width="796" height="88" fill="#FFFFFF"/><rect rx="9" x="24" y="368" width="796" height="88" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="48" y="405" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Referee</text><text x="48" y="441" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">counts collisions and deadlocks itself</text><rect rx="9" x="868" y="368" width="772" height="88" fill="#FFFFFF"/><rect rx="9" x="868" y="368" width="772" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="892" y="405" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Metrics</text><text x="892" y="441" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">throughput, lead time, wait, planning time</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">Red: the engine's own checks. A buggy planner shows up as a counted collision, not a hidden one.</p>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>3 / 12</span></div>
+</div>
+<aside class="notes">Each tick the engine hands the world state to three swappable slots, applies the approved moves, then checks the result itself. IPathPlanner: single-agent search (A*, space-time A*, SIPP). ITrafficPlanner: multi-agent coordination (Independent, Prioritized, Windowed, CBS, PIBT). IExecutor: run-time rules (plan follower, node reservation, ADG). The engine also decides when to replan: on a new task, every h ticks, or when an AGV falls behind. So the same planner can run once or windowed and repeated.</aside>
+</section>
+<section class="slide" id="s-model" data-id="model" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Simulation model</p>
+<h2 class="reveal r2 title">Start with textbook rules, add realism later</h2>
+<table class="reveal r3 tt" style="margin-top:48px"><thead><tr><th style="width:280px">Topic</th><th style="width:700px">Version 1</th><th>Later</th></tr></thead><tbody><tr><td>Map</td><td>Warehouse grid, about 30 × 20 cells</td><td class="s">Benchmark maps, one-way lanes, graph roadmap</td></tr><tr><td>Time</td><td>Ticks: move, rotate 90° or wait = 1 tick</td><td class="s">Continuous time</td></tr><tr><td>Vehicle</td><td>One cell; rotation cost can be switched on</td><td class="s">Acceleration, multi-cell footprint</td></tr><tr><td>Collisions</td><td>Same cell or swap, checked every tick</td><td class="s">Swept area during moves and turns</td></tr><tr><td>Tasks</td><td>Seeded random stream with a priority field</td><td class="s">Real WMS patterns</td></tr><tr><td>Delays</td><td>Optional: pause with probability p</td><td class="s">Breakdowns, blocked cells</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>4 / 12</span></div>
+</div>
+<aside class="notes">Version 1 matches the standard setting of the multi-agent path-finding literature, so textbook algorithms map one to one onto the code. Assignment in v1: oldest task to nearest idle AGV; idle AGVs return to their own parking cell. Random delays matter: a perfect plan only shows its weakness when vehicles run late, which is what execution rules exist for. Every run takes a seed so results repeat exactly.</aside>
+</section>
+<section class="slide" id="s-roadmap" data-id="roadmap" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Algorithms roadmap</p>
+<h2 class="reveal r2 title">Start from the industry baseline, add one idea at a time</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sp-roadmap-title sp-roadmap-desc" width="1680" height="216" viewBox="-8 -8 1680 216"><title id="sp-roadmap-title">Algorithms roadmap</title><desc id="sp-roadmap-desc">Five stages from plain A* to CBS and PIBT; stage 1 is the common industry baseline, rolling node reservation.</desc><defs><marker id="sp-roadmap-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="sp-roadmap-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="sp-roadmap-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="sp-roadmap-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M304 68L340 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-roadmap-default)"/><path d="M644 68L680 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-roadmap-default)"/><path d="M984 68L1020 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-roadmap-default)"/><path d="M1324 68L1360 68" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#sp-roadmap-default)"/><rect rx="9" x="0" y="0" width="304" height="136" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="304" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="152.0" y="38.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">STAGE 0</text><text x="152.0" y="76" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" text-anchor="middle">A*</text><text x="152.0" y="112" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">no coordination</text><rect rx="9" x="340" y="0" width="304" height="136" fill="#FFFFFF"/><rect rx="9" x="340" y="0" width="304" height="136" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="492.0" y="38.0" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">STAGE 1</text><text x="492.0" y="76" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" text-anchor="middle">Node reservation</text><text x="492.0" y="112" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">+ deadlock detector</text><rect rx="9" x="680" y="0" width="304" height="136" fill="#FFFFFF"/><rect rx="9" x="680" y="0" width="304" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="832.0" y="38.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">STAGE 2</text><text x="832.0" y="76" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" text-anchor="middle">Space-time A*</text><text x="832.0" y="112" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">+ prioritized</text><rect rx="9" x="1020" y="0" width="304" height="136" fill="#FFFFFF"/><rect rx="9" x="1020" y="0" width="304" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1172.0" y="38.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">STAGE 3</text><text x="1172.0" y="76" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" text-anchor="middle">SIPP, windowed</text><text x="1172.0" y="112" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">+ ADG executor</text><rect rx="9" x="1360" y="0" width="304" height="136" fill="#FFFFFF"/><rect rx="9" x="1360" y="0" width="304" height="136" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1512.0" y="38.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="middle">STAGE 4</text><text x="1512.0" y="76" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="600" text-anchor="middle">CBS, PIBT</text><text x="1512.0" y="112" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="middle">optimal vs fast</text><text x="152" y="184" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="middle">shows collisions</text><text x="492" y="184" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="middle">safe, but jams</text><text x="832" y="184" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="middle">plans around others</text><text x="1172" y="184" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="middle">scales to a stream</text><text x="1512" y="184" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="middle">best vs fastest</text></svg>
+<p class="reveal r4 kw" style="margin-top:24px">Red: the starting point, rolling node reservation as commonly used in industry.</p>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>5 / 12</span></div>
+</div>
+<aside class="notes">Stage 0: A*, shortest path ignoring others; shows collisions when nothing coordinates. Stage 1: rolling node reservation k nodes ahead (common industry baseline) plus a wait-for-graph deadlock detector; safe, but waits and jams in narrow aisles. Stage 2: space-time A* (waiting is a move) and prioritized planning with a reservation table; fast, can fail for low-priority AGVs. Stage 3: SIPP (search free time intervals, much faster), windowed RHCR-style planning (scales to a stream) and the ADG executor (keeps the planned passing order under delays). Stage 4: CBS (optimal, slow beyond a few AGVs) and PIBT (very fast, short-sighted).</aside>
+</section>
+<section class="slide" id="s-mix" data-id="mix" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">05 Mix and match</p>
+<h2 class="reveal r2 title">Any planner works with any executor</h2>
+<div class="reveal r3 cols3"><div class="item"><span class="num">1</span><h3>Baseline</h3><p class="desc">A* with rolling node reservation.</p><p class="kw">Industry method</p></div><div class="item"><span class="num">2</span><h3>Planning ahead</h3><p class="desc">Prioritized planning with an ADG executor.</p><p class="kw">Stage 2 + 3</p></div><div class="item"><span class="num">3</span><h3>Research pick</h3><p class="desc">Windowed planning with an ADG executor.</p><p class="kw">Recommended stack</p></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>6 / 12</span></div>
+</div>
+<aside class="notes">Swapping is by name in the scenario file, for example &quot;planner&quot;: &quot;Prioritized&quot;, &quot;lowLevel&quot;: &quot;Sipp&quot;, &quot;executor&quot;: &quot;Adg&quot;. A small registry maps each name to its class, so adding an algorithm means one new file and one registry line. The research behind these picks is in the traffic-control layers doc.</aside>
+</section>
+<section class="slide" id="s-metrics" data-id="metrics" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">06 Metrics</p>
+<h2 class="reveal r2 title">Throughput is the score; the rest explains it</h2>
+<table class="reveal r3 tt" style="margin-top:48px"><thead><tr><th style="width:440px">Metric</th><th style="width:560px">Unit</th><th>Why it matters</th></tr></thead><tbody><tr class="hl"><td>Throughput</td><td>tasks per 1,000 ticks</td><td class="s">Main objective</td></tr><tr><td>Lead time, mean and p95</td><td>ticks from creation to drop</td><td class="s">Do some tasks starve?</td></tr><tr><td>Path stretch</td><td>actual / shortest ticks</td><td class="s">Cost of detours and waiting</td></tr><tr><td>Wait time</td><td>ticks per AGV</td><td class="s">Where congestion happens</td></tr><tr><td>Collisions</td><td>count</td><td class="s">Must be 0</td></tr><tr><td>Deadlocks</td><td>count, ticks lost</td><td class="s">Weak spot of reservation-only</td></tr><tr><td>Planning time</td><td>ms per call</td><td class="s">Fast enough to replan live?</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>7 / 12</span></div>
+</div>
+<aside class="notes">Planning time is measured as mean and max per call; the target is live replanning every 1 to 5 seconds. Collisions must be zero for every combination that claims to be safe; the engine counts them independently of the algorithm.</aside>
+</section>
+<section class="slide" id="s-experiments" data-id="experiments" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 Experiments</p>
+<h2 class="reveal r2 title">An experiment is one JSON file; results are one CSV row per run</h2>
+<div class="reveal r3 cols2 wide-left"><pre class="code">{
+  "map": "warehouse-30x20.map",
+  "agvCounts": [5, 10, 15, 20],
+  "combos": [ ... ],
+  "delayP": 0.05,
+  "ticks": 5000,
+  "seeds": 5
+}</pre><div class="rows"><div class="row"><span class="k">Sweep</span><span class="v">AGV counts, combinations, delay</span></div><div class="row"><span class="k">Repeat</span><span class="v">5 seeds per setting</span></div><div class="row"><span class="k">Output</span><span class="v">CSV, then charts in the GUI</span></div></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>8 / 12</span></div>
+</div>
+<aside class="notes">The batch runner (AgvSim.Cli) runs every combination for every AGV count and seed without the GUI, writes one CSV row per run, and the GUI&#x27;s experiment page turns the CSV into comparison charts. The JSON on the slide is illustrative; field names will be fixed in milestone 5.</aside>
+</section>
+<section class="slide" id="s-stack" data-id="stack" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">08 Tech stack</p>
+<h2 class="reveal r2 title">C# engine, React GUI, one small API between them</h2>
+<table class="reveal r3 tt" style="margin-top:48px"><thead><tr><th style="width:440px">Part</th><th>Choice</th></tr></thead><tbody><tr><td>Runtime</td><td>.NET 10 (net10.0)</td></tr><tr><td>Simulation core</td><td>Plain C# libraries, no web dependency</td></tr><tr><td>Back end</td><td>ASP.NET Core minimal API + Server-Sent Events</td></tr><tr><td>Front end</td><td>React + TypeScript, Vite, grid drawn as SVG</td></tr><tr><td>Charts and tests</td><td>Hand-made SVG charts; xUnit</td></tr><tr><td>Style</td><td>Swiss minimal house style</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc; project notes</span><span>9 / 12</span></div>
+</div>
+<aside class="notes">The doc listed the .NET version as open (.NET 10 recommended, .NET 9 installed). Since then the project moved to .NET 10, which builds on Cylos&#x27;s PC. The core has no web dependency, so the same code runs in the server, the batch runner and the tests. Front-end packages (react, react-dom, vite, @vitejs/plugin-react, typescript, React types) are each downloads, so each is listed and approved before installing.</aside>
+</section>
+<section class="slide" id="s-folders" data-id="folders" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">09 Folder layout</p>
+<h2 class="reveal r2 title">One solution, one folder per job</h2>
+<pre class="reveal r3 code" style="margin-top:48px;font-size:26px">AGV-FMS/
+  src/AgvSim.Core/          <span class="c">map, agents, tasks, engine, metrics</span>
+  src/AgvSim.Algorithms/    <span class="c">PathPlanners/  TrafficPlanners/  Executors/</span>
+  src/AgvSim.Server/        <span class="c">REST API + live stream</span>
+  src/AgvSim.Cli/           <span class="c">headless batch runner</span>
+  web/                      <span class="c">React + TypeScript (Vite)</span>
+  tests/AgvSim.Tests/
+  maps/  scenarios/  docs/algorithms/</pre>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>10 / 12</span></div>
+</div>
+<aside class="notes">maps/ holds MovingAI-style text maps; scenarios/ holds run and experiment JSON; docs/algorithms/ holds one short note per algorithm: idea, pseudocode, pros and cons. The solution file is AgvSim.slnx.</aside>
+</section>
+<section class="slide" id="s-milestones" data-id="milestones" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">10 Milestones</p>
+<h2 class="reveal r2 title">Five milestones, each ending with a walkthrough</h2>
+<div class="reveal r3 grid3x2"><div class="item"><span class="num">1</span><h3>Skeleton</h3><p class="desc">Engine tick loop, collision checker, A*, GUI with play, pause, step.</p></div><div class="item"><span class="num">2</span><h3>Baseline</h3><p class="desc">Task stream, rolling node reservation, deadlock detector, live metrics.</p></div><div class="item"><span class="num">3</span><h3>Planning ahead</h3><p class="desc">Space-time A*, prioritized planning, plan follower, delays.</p></div><div class="item"><span class="num">4</span><h3>Scaling to a stream</h3><p class="desc">SIPP, windowed replanning, ADG executor.</p></div><div class="item"><span class="num">5</span><h3>Comparison</h3><p class="desc">CBS and PIBT, batch runner, comparison charts.</p></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>11 / 12</span></div>
+</div>
+<aside class="notes">Each milestone is written first, then walked through in the code together before the next one starts. Rotation, acceleration and larger footprints come after milestone 5, once the core ideas are clear.</aside>
+</section>
+<section class="slide" id="s-decisions" data-id="decisions" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">11 Decisions</p>
+<h2 class="reveal r2 title">What is already decided</h2>
+<div class="reveal r3 rows" style="margin-top:48px"><div class="row"><span class="k">Code</span><span class="v">Private repo Cylos9/AGV-FMS</span></div><div class="row"><span class="k">GUI</span><span class="v">React with TypeScript</span></div><div class="row"><span class="k">Way of working</span><span class="v">Write each milestone, then walk through it together</span></div><div class="row"><span class="k">Baseline</span><span class="v">Reserve 3 nodes ahead; release a node when the AGV reaches the next</span></div><div class="row"><span class="k">Model v1</span><span class="v">Discrete ticks, one-cell AGVs</span></div><div class="row"><span class="k">.NET</span><span class="v">.NET 10</span></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc; project notes</span><span>12 / 12</span></div>
+</div>
+<aside class="notes">The reservation depth (3) is a parameter, so the baseline can be tested with other values. The .NET line reflects the later move to .NET 10; the doc still lists it as open.</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 12</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

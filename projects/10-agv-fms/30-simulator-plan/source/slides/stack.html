@@ -1,0 +1,7 @@
+<section id="stack">
+<p class="eyebrow">08 Tech stack</p>
+<h2 class="title">C# engine, React GUI, one small API between them</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:440px">Part</th><th>Choice</th></tr></thead><tbody><tr><td>Runtime</td><td>.NET 10 (net10.0)</td></tr><tr><td>Simulation core</td><td>Plain C# libraries, no web dependency</td></tr><tr><td>Back end</td><td>ASP.NET Core minimal API + Server-Sent Events</td></tr><tr><td>Front end</td><td>React + TypeScript, Vite, grid drawn as SVG</td></tr><tr><td>Charts and tests</td><td>Hand-made SVG charts; xUnit</td></tr><tr><td>Style</td><td>Swiss minimal house style</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc; project notes</span><span>1 / 1</span></div>
+<aside>The doc listed the .NET version as open (.NET 10 recommended, .NET 9 installed). Since then the project moved to .NET 10, which builds on Cylos's PC. The core has no web dependency, so the same code runs in the server, the batch runner and the tests. Front-end packages (react, react-dom, vite, @vitejs/plugin-react, typescript, React types) are each downloads, so each is listed and approved before installing.</aside>
+</section>

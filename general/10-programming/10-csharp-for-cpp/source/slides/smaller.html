@@ -1,0 +1,32 @@
+<section id="smaller">
+<p class="eyebrow">04 Runtime model</p>
+<h2 class="title">Three smaller differences that surprise C++ developers</h2>
+<div class="cols3">
+<div class="item"><h3>Generics are not templates</h3><p class="desc">Type-checked once, and kept in the .dll as real generic types. No duck typing; you state limits with where.</p><p class="kw mono">PriorityQueue&lt;Cell, (int F, int H)&gt;</p><p class="cpp">C++: templates plus concepts, minus metaprogramming</p></div>
+<div class="item"><h3>Nullable annotations</h3><p class="desc">With Nullable on, Route? may be null and Route may not. The compiler warns; the runtime does not check.</p><p class="kw mono">Route? FindPath(PathRequest r)</p><p class="cpp">C++: like a pointer vs a reference, as a warning</p></div>
+<div class="item"><h3>Exceptions everywhere</h3><p class="desc">Errors are exceptions, not return codes. They are cheap until thrown, and a catch can filter with when.</p><p class="kw mono">catch (Exception ex) when (…)</p><p class="cpp">C++: same model, used far more often</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Also worth a look in the repo: properties, LINQ, lambdas, and yield return in Cell.Neighbours4().</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>19 / 21</span></div>
+<aside>## The idea in plain words
+Three things look familiar but behave differently from C++: generics, null handling and exceptions.
+
+## Generics are not templates
+- **Generic type**, like `PriorityQueue&lt;Cell, (int F, int H)&gt;`: a type with a type parameter. C# checks the generic code once, when it is written, and keeps it as a real generic type in the `.dll`. C++ templates are checked only when you use them, separately for each type.
+- **No duck typing**: inside a generic method you can only call what you have promised exists. You promise with `where`, for example `where T : IComparable&lt;T&gt;`. C++: like concepts, without template metaprogramming.
+- **(int F, int H)**: a tuple with named fields, a quick unnamed struct. Used here as the A* priority (F = total estimate, H = remaining estimate).
+
+## Nullable annotations
+- With **Nullable** on (slide 4), `Route?` may be null and `Route` may not. The compiler warns when you use a maybe-null value without checking. The runtime does not check anything. C++: like the difference between a pointer and a reference, but only as warnings.
+- Example: `Route? FindPath(PathRequest r)` returns null when no path exists.
+
+## Exceptions everywhere
+- Errors are reported with exceptions, not return codes. They cost almost nothing until one is thrown.
+- `catch (Exception ex) when (...)`: the `when` filter decides whether this catch block handles the exception at all.
+
+## Also worth a look in the repo
+- **Properties**: getter and setter that look like a field (slide 7).
+- **LINQ**: query methods on collections, like `.Where(...)` and `.Select(...)`, close to C++20 ranges.
+- **yield return**: in `Cell.Neighbours4()` it produces the four neighbours one at a time, like a simple generator.</aside>
+</section>

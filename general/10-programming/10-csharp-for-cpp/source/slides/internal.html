@@ -1,0 +1,37 @@
+<section id="internal">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">The project boundary is also an access boundary</h2>
+<div class="cols2 top wide-left">
+<pre class="code"><span class="c">// src/AgvSim.Core/Model/Agent.cs</span>
+public <span class="a">sealed</span> class Agent
+{
+    public Cell Position { get; <span class="a">internal set;</span> }
+    public AgentStatus Status { get; <span class="a">internal set;</span> }
+}</pre>
+<div class="rows">
+<div class="row"><span class="k">public</span><span class="v">Any project that references this one.</span></div>
+<div class="row"><span class="k">internal</span><span class="v">Only code in the same project (.dll). The default for top-level types.</span></div>
+<div class="row"><span class="k">private</span><span class="v">Only this type. The default for members.</span></div>
+<div class="row"><span class="k">sealed</span><span class="v">No subclass allowed, like C++ final.</span></div>
+</div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Anyone can read an AGV’s position, but only the engine inside Core can move it.</p>
+<p class="cpp" style="margin-top:16px">C++: internal is like friend for a whole library at once. C++ has no exact match.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>7 / 21</span></div>
+<aside>## The idea in plain words
+C# has one more access level than C++: **internal**, which means "visible only inside this project". AgvSim uses it so that everyone can read an AGV's position, but only the engine can change it.
+
+## Key words on this slide
+- **public**: usable by any project that references this one.
+- **internal**: usable only by code in the same project (the same `.dll`). This is the default for a class with no modifier. C++ has no exact match; it is like declaring the whole library a `friend`.
+- **private**: usable only inside this type. The default for members.
+- **sealed**: nobody may inherit from this class. Same as C++ `final`. It tells readers "not designed for inheritance" and lets the runtime make calls faster.
+- **Property { get; internal set; }**: looks like a field but is really a getter and a setter method. Here the getter is public and the setter is internal. The compiler creates the hidden field for you. C++: a private member with a public `get()` and a restricted `set()`.
+
+## In AgvSim
+`src/AgvSim.Core/Model/Agent.cs`: `Position` and `Status` have a public get and an internal set. Code in AgvSim.Algorithms or AgvSim.Server can read them. If a planner tries `agent.Position = ...`, the build fails, because only code inside AgvSim.Core may set it. So a buggy algorithm cannot teleport an AGV.
+
+## Also exists
+`protected` (subclasses), `protected internal` (subclass or same project), `private protected` (subclass and same project). Tests can be given access to internal members with `InternalsVisibleTo`; AgvSim does not need that yet.</aside>
+</section>

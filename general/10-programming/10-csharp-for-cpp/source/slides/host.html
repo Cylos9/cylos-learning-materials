@@ -1,0 +1,44 @@
+<section id="host">
+<p class="eyebrow">03 Entry points</p>
+<h2 class="title">In the server, Main builds a host and hands over control</h2>
+<div class="cols2 top wide-left">
+<pre class="code sm"><span class="c">// src/AgvSim.Server/Program.cs</span>
+var builder = WebApplication.<span class="a">CreateBuilder</span>(args);
+builder.Services.AddSingleton&lt;SimulationHost&gt;();
+builder.Services.AddHostedService(…);
+
+var app = builder.<span class="a">Build</span>();
+
+var api = app.MapGroup("/api");
+api.MapGet("/state", (SimulationHost host)
+    =&gt; host.Snapshot());
+api.MapPost("/play", …);
+
+app.<span class="a">Run</span>();   <span class="c">// blocks until Ctrl+C</span></pre>
+<div class="rows">
+<div class="row"><span class="k">CreateBuilder</span><span class="v">Reads config (appsettings.json, env vars), sets up logging and the Kestrel web server.</span></div>
+<div class="row"><span class="k">Services</span><span class="v">Registers objects the framework may create for you (next slide).</span></div>
+<div class="row"><span class="k">Build</span><span class="v">Freezes the setup and creates the app.</span></div>
+<div class="row"><span class="k">Map…</span><span class="v">Routes: URL plus HTTP verb to a lambda.</span></div>
+<div class="row"><span class="k">Run</span><span class="v">Starts background services, listens on :5080, waits.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>14 / 21</span></div>
+<aside>## The idea in plain words
+The server's `Main` does very little itself. It configures a **host** (a ready-made application frame from ASP.NET Core), then calls `Run()`, which hands control to the framework. From then on your code runs only when something calls it: an HTTP request, or the background clock.
+
+## Key words on this slide
+- **WebApplication.CreateBuilder(args)**: starts the setup. It reads configuration (`appsettings.json`, environment variables, command-line args), sets up logging to the console, and prepares **Kestrel**, the built-in web server.
+- **builder.Services**: the list of objects the framework may create for you. This is dependency injection (next slide). AgvSim registers `SimulationHost` here.
+- **AddHostedService**: registers a background service, code that keeps running while the app is up. AgvSim's simulation clock is one.
+- **Build()**: freezes the setup and creates the app object.
+- **MapGroup / MapGet / MapPost**: connect a URL and an HTTP method to a function. `app.MapGroup("/api")` puts every route under `/api`. `api.MapGet("/state", ...)` answers `GET /api/state`. This style is called a "minimal API".
+- **Lambda** `(SimulationHost host) =&gt; host.Snapshot()`: an inline function, like a C++ lambda. The framework fills in its parameters for you.
+- **Run()**: starts the background services, listens on port 5080, and blocks until you press Ctrl+C.
+
+## Compared with C++
+Like a framework that owns the event loop (Qt's `app.exec()`, or a Boost.Asio `io_context.run()`): you register handlers first, then give up control.
+
+## In AgvSim
+`src/AgvSim.Server/Program.cs` shows all five steps, in this order.</aside>
+</section>

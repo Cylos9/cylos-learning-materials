@@ -1,0 +1,33 @@
+<section id="di">
+<p class="eyebrow">03 Entry points</p>
+<h2 class="title">Dependency injection: register once, receive it as a parameter</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Register</h3><p class="desc">Tell the container which class to make and how long it lives.</p><p class="kw mono">AddSingleton&lt;SimulationHost&gt;()</p></div>
+<div class="item"><span class="num">2</span><h3>Receive</h3><p class="desc">Name the type as a parameter of an endpoint or constructor. The framework passes the instance in.</p><p class="kw mono">(SimulationHost host) =&gt; …</p></div>
+<div class="item"><span class="num">3</span><h3>Lifetime</h3><p class="desc">Singleton: one for the app. Scoped: one per request. Transient: new every time.</p><p class="kw">AGV-FMS uses one singleton</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">One SimulationHost is shared by every request and by the background clock.</p>
+<p class="cpp" style="margin-top:16px">C++: passing a shared pointer into every constructor by hand, automated by a factory table</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>15 / 21</span></div>
+<aside>## The idea in plain words
+**Dependency injection (DI)** means: you do not create shared objects yourself. You register a class once, and whenever an endpoint or constructor asks for it as a parameter, the framework hands you the instance.
+
+## Key words on this slide
+- **Container**: the framework's table of "type to create, and how long it lives". `builder.Services` is how you fill it.
+- **Register**: `builder.Services.AddSingleton&lt;SimulationHost&gt;()` says "make one SimulationHost and reuse it".
+- **Receive**: name the type as a parameter, for example `(SimulationHost host) =&gt; host.Snapshot()`. The framework looks it up and passes it in. Constructors work the same way.
+- **Lifetime**: how long one instance lives.
+- **Singleton**: one instance for the whole app.
+- **Scoped**: one instance per web request.
+- **Transient**: a new instance every time it is asked for.
+
+## Why it exists
+Without DI you pass shared objects by hand through every constructor, or use globals. DI keeps classes free of "who creates what", and tests can register a fake instead of the real class.
+
+## Compared with C++
+Like creating one `std::shared_ptr&lt;SimulationHost&gt;` in `main` and passing it into every handler, except a factory table does the passing for you.
+
+## In AgvSim
+One `SimulationHost` singleton is shared by every HTTP request and by the background clock. That is also why it needs a lock (slide 17): several threads use the same object.</aside>
+</section>

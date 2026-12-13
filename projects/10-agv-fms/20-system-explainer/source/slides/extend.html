@@ -1,0 +1,22 @@
+<section id="extend">
+<p class="eyebrow">17 Run and extend</p>
+<h2 class="title">Run with three commands; extend with one class</h2>
+<div class="cols2" style="margin-top:56px">
+<div><p class="label">Run (from the repo root)</p><pre class="code">dotnet build
+dotnet test
+dotnet run --project src/AgvSim.Cli <span class="c">\</span>
+  -- scenarios/baseline-independent.json
+
+<span class="c"># GUI: two terminals</span>
+dotnet run --project src/AgvSim.Server
+cd web; npm run dev
+<span class="c"># then open http://localhost:5173</span></pre></div>
+<div class="rows">
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">1</span><span class="v">Add a class, for example Executors/NodeReservation.cs, that implements IExecutor. Start the file with a comment stating its core idea.</span></div>
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">2</span><span class="v">Add one line to Registry.cs: its Name and a factory. It now appears in the GUI dropdown and in scenario files.</span></div>
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">3</span><span class="v">Add a test and a scenario JSON, run both, and compare its metrics with the baseline.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>18 / 19</span></div>
+<aside>VS Code has matching tasks (build, test, web dev) and two debug configurations: "CLI: baseline scenario" and "Server (API on :5080)". Set a breakpoint in Simulation.Step() to watch one tick happen.</aside>
+</section>

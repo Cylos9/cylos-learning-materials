@@ -1,0 +1,16 @@
+from harness import *; from dd import *
+d=D(640,256)
+def cell(x,y,focal=False):
+    if focal: d.R(x,y,88,88,fill=ACC,op=0.08,stroke=ACC,sw=4,layer='zones')
+    else: d.R(x,y,88,88,fill=PAPER,stroke=INK,sw=2,layer='zones')
+def agv(cx,cy): d.top.append(('circle',dict(cx=cx,cy=cy,r=24,fill=PAPER,stroke=INK,**{'stroke-width':3}),None))
+d.T(0,30,'Vertex conflict',28,INK,600); d.T(352,30,'Edge conflict',28,INK,600)
+cell(0,68); cell(176,68); cell(88,68,True)
+d.arrow([(68,112),(112,112)],'accent'); d.arrow([(196,112),(152,112)],'accent')
+agv(44,112); agv(220,112)
+cell(352,68); cell(440,68)
+d.arrow([(396,84),(396,52),(484,52),(484,82)],'accent'); d.arrow([(484,140),(484,172),(396,172),(396,142)],'accent')
+agv(396,112); agv(484,112)
+for i,t in enumerate(['two AGVs, same cell,','same tick']): d.T(0,216+i*30,t,24,SOFT)
+for i,t in enumerate(['two AGVs swap cells','in one tick']): d.T(352,216+i*30,t,24,SOFT)
+put_slide('sys','referee',d.svg('Vertex conflict: two AGVs enter the same cell in the same tick. Edge conflict: two AGVs swap cells in one tick',style='margin-top:8px'))

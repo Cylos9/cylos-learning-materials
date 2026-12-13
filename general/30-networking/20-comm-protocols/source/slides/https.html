@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">02 HTTPS · how it works</p>
+<h2 class="title">A client asks, the server answers, and every answer says what happened</h2>
+<svg style="margin-top:56px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, HttpClient and ASP.NET Core minimal APIs</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+HTTPS is the protocol of the web. A **client** sends a **request** (a verb such as POST, a path such as `/orders`, and usually a JSON body). The **server** sends back a **response** with a **status code** (201 Created, 400 Bad Request, 500 Server Error) and maybe a body. The S means the whole exchange is encrypted with **TLS**.
+
+## Key words on this slide
+- **POST /orders**: "create something under /orders". GET reads, PUT replaces, DELETE removes. This style of API, built around resources and verbs, is called **REST**.
+- **JSON**: the text format for the data, for example `{"id":17,"from":"A3","to":"B9","priority":2}`.
+- **201 Created**: success, and a new order exists. The client always gets some answer, or a timeout, so it always knows whether to retry.
+- **HttpClient**: the .NET class for sending requests. Create one and reuse it; creating one per request wastes connections.
+- **ASP.NET Core / Kestrel**: the .NET web framework and its built-in web server. A minimal API maps a path to a C# function in one line.
+- **TLS**: encryption and server identity (a certificate). TCP underneath makes sure bytes arrive complete and in order.
+
+## Why HTTPS for the WMS link
+The WMS is often another company's product. HTTPS is understood by every language and tool, passes through firewalls, can be secured with certificates and API keys, and can be tested with a browser or `curl`. OpenAPI (Swagger) can describe the interface so both sides agree on it.
+
+## Nearest C++ idea
+Like calling a library such as libcurl or cpp-httplib: build a request, get back a status and body.</aside>
+</section>

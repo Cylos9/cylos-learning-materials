@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">The big picture</p>
+<h2 class="title">What talks to what in the FMS, and over which protocol</h2>
+<svg style="margin-top:32px"></svg>
+<div class="footer"><span>Source: an example FMS layout; names are examples</span><span>1 / 23</span></div>
+<aside>## The idea in plain words
+The FMS is a set of C# **Windows services** on one PC. Read the drawing from left to right.
+- The **WMS** (warehouse management system) sends transport orders to the **order gateway** over **HTTPS**.
+- The gateway passes each order to the **dispatcher** through an **MSMQ** queue.
+- The dispatcher pushes live data (AGV positions, order states) to the **display UI** in a browser over a **WebSocket**.
+- Every service sends log records to another MSMQ queue. A **logger** service takes them and writes them to the **SQL** database.
+- The dispatcher talks to the **AGVs** over Wi-Fi with **UDP**, to simple **I/O devices** with **Modbus TCP**, and to Mitsubishi **PLCs** with **MC Protocol**.
+- Inside the dispatcher, several **threads** (scheduler, traffic control, AGV link, I/O) share memory. That is **in-process** communication.
+
+## Key words
+- **Link**: any pair of parts that exchange messages. For each one ask: how fast, how reliable, how far, and who is on the other end.
+- **Windows service**: a background program started by Windows (see the MSMQ deck).
+- **PLC (programmable logic controller)**: an industrial computer wired to motors, switches and sensors. Here it runs lifts, conveyors or other equipment the AGVs work with.
+- **I/O device**: a simpler box with inputs and outputs (a remote I/O module, a door controller, a signal lamp).
+
+## Why not one option everywhere?
+The needs differ by a factor of a thousand or more. Two threads swap data in microseconds. An AGV on Wi-Fi may take 20 ms and sometimes not answer. A Mitsubishi PLC speaks its own protocol. A browser needs a web standard. The WMS team expects HTTPS.
+
+## Nearest C++ idea
+A C++ system that uses a mutex-guarded queue between threads, sockets to other machines, and vendor libraries for hardware. Same idea, one tool per boundary.</aside>
+</section>

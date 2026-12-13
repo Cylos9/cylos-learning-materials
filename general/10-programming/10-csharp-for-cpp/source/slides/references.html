@@ -1,0 +1,26 @@
+<section id="references">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">References replace headers and the linker</h2>
+<div class="cols3">
+<div class="item"><h3>ProjectReference</h3><p class="desc">Use another project in the same solution. It is built first and its .dll is copied next to yours.</p><p class="kw mono">Cli → Core, Algorithms</p><p class="cpp">C++: target_link_libraries(cli core)</p></div>
+<div class="item"><h3>PackageReference</h3><p class="desc">Use a library from NuGet, the package feed. Name and version only; restore downloads it.</p><p class="kw mono">Tests → xunit 2.9.3</p><p class="cpp">C++: vcpkg or Conan, built in</p></div>
+<div class="item"><h3>No headers</h3><p class="desc">A compiled .dll describes its own types. The compiler reads that metadata, so there is nothing to #include.</p><p class="kw">metadata · no ODR · no include order</p><p class="cpp">C++: a .so that carries its own .h inside</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Arrows only point one way. Core references nothing, so it cannot depend on algorithms or the web.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>5 / 21</span></div>
+<aside>## The idea in plain words
+In C++ you share code with headers at compile time and the linker at link time. In C# a **reference** does both jobs: the compiler reads type information straight from the other project's compiled `.dll`.
+
+## Key words on this slide
+- **ProjectReference**: "use another project from this solution". When you build, MSBuild builds that project first, gives its `.dll` to the compiler, and copies it next to your output. C++: `target_link_libraries(cli core)`. Example: AgvSim.Cli references Core and Algorithms.
+- **PackageReference**: "use a library from NuGet", the public package feed. You write a name and a version; the build downloads it. C++: like vcpkg or Conan, but built into the tool. Example: AgvSim.Tests uses `xunit 2.9.3`. Downloaded packages go to a shared cache (`%USERPROFILE%\.nuget\packages`), not into the repo.
+- **Metadata**: every compiled `.dll` contains a full description of its types: classes, methods, parameter types. The compiler reads this instead of headers. This is also what lets IntelliSense, the JSON serializer and the test runner understand code without its source.
+- **No headers**: so there are no forward declarations, no include guards, no one-definition-rule problems, and the order of classes in a file does not matter.
+
+## Why the arrows only point one way
+References cannot form a cycle. AgvSim.Core references nothing, so code in Core cannot even name an algorithm class. The engine only knows the interfaces `IPathPlanner`, `ITrafficPlanner` and `IExecutor`, which live in Core. The project structure enforces the architecture for you.
+
+## Good to know
+References pass through: if Tests referenced only Algorithms, it could still use Core types. AgvSim lists both anyway, for clarity.</aside>
+</section>

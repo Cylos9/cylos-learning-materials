@@ -1,0 +1,31 @@
+<section>
+<p class="eyebrow">04 Today · .NET versions</p>
+<h2 class="title">System.Messaging exists only on .NET Framework</h2>
+<div class="cols3">
+<div class="item"><h3>Stay on .NET Framework</h3><p class="desc">System.Messaging keeps working on 4.8. The usual choice for an existing system.</p><p class="kw mono">System.Messaging.dll · .NET Framework 4.8</p></div>
+<div class="item"><h3>Community port</h3><p class="desc">A copy of System.Messaging for modern .NET, same API, different namespace. Not supported by Microsoft.</p><p class="kw mono">MSMQ.Messaging · Experimental.System.Messaging</p></div>
+<div class="item"><h3>Through a framework</h3><p class="desc">Libraries that wrap MSMQ for modern .NET, often as one transport among others.</p><p class="kw mono">CoreWCF.MSMQ · NServiceBus MSMQ transport</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Microsoft closed the request to port System.Messaging to .NET Core in October 2019.</p>
+<div class="footer"><span>Source: Particular Software blog, MSMQ is dead (2020); NuGet package pages</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+If a codebase uses `System.Messaging`, it targets **.NET Framework** (the old, Windows-only .NET, last version 4.8). Microsoft decided not to bring `System.Messaging` to modern .NET (.NET Core, .NET 5 to 10). So a project that wants both MSMQ and modern .NET must use a third-party package.
+
+## The three options
+- **Stay on .NET Framework 4.8**: still supported as part of Windows, gets security fixes, but no new features. Our AGV-FMS project uses .NET 10, so this code could not be dropped into it directly.
+- **Community ports**:
+  - `MSMQ.Messaging` (MIT licence, github.com/weloytty/MSMQ.Messaging): a port of the original code to .NET Standard 2.0, which modern .NET can use. Change `using System.Messaging;` to `using MSMQ.Messaging;` and most code compiles. Last updated in 2022.
+  - `Experimental.System.Messaging`: a similar port.
+  - Risk: no Microsoft support; it still needs MSMQ installed on Windows.
+- **Frameworks**:
+  - `CoreWCF.MSMQ`: MSMQ binding for CoreWCF, the community port of WCF server to modern .NET. Useful if an existing system uses WCF with `netMsmqBinding`.
+  - **NServiceBus** (Particular Software, commercial) has an MSMQ transport and lets you switch later to RabbitMQ or Azure Service Bus with little code change.
+
+## Key words
+- **.NET Framework vs .NET**: two runtimes. Framework is built into Windows, version 4.x. ".NET" (Core) is cross-platform, version 5+. The C# deck covers the modern one.
+- **.NET Standard 2.0**: an API set that both runtimes implement, so one library can serve both.
+
+## How to check a codebase
+Open a `.csproj`: `<TargetFrameworkVersion>v4.8</TargetFrameworkVersion>` or a reference to `System.Messaging` means .NET Framework.</aside>
+</section>

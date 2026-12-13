@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">The big picture</p>
+<h2 class="title">Services run the processes; MSMQ carries messages between them</h2>
+<svg style="margin-top:48px"></svg>
+<div class="footer"><span>Source: typical layout; names are examples</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+This is what a typical MSMQ-based system looks like. Each program is a **Windows service**: Windows starts it at boot, it has no window, and it keeps running when nobody is logged in. The programs do not call each other's functions. Instead, one program drops a message into an **MSMQ queue**, and another program picks it up when it is ready.
+
+## Key words on this slide
+- **Service Control Manager (SCM)**: the part of Windows that starts, stops and watches services. It is the process `services.exe`. Linux comparison: `systemd`.
+- **Windows service**: an ordinary `.exe` that follows a small contract with the SCM (it reports "I started", and listens for "please stop"). Linux comparison: a daemon with a systemd unit file.
+- **MSMQ queue**: a named mailbox kept by Windows. The sender puts a message in; the receiver takes it out later. The queue survives if either program crashes or restarts.
+- **`.\private$\agv.orders`**: the queue's name. `.` means "this computer", `private$` means a private queue, `agv.orders` is the name. Slide 13 explains names.
+- **Send / Receive**: the only two operations most code needs.
+
+## Why systems are built this way
+- **Loose coupling**: the order gateway does not need the dispatcher to be running. Messages wait in the queue.
+- **Crash safety**: a recoverable message is written to disk, so a reboot does not lose it.
+- **Simple deployment**: each service can be stopped, updated and restarted alone.
+
+## Nearest C++ idea
+A thread-safe queue between two threads (producer and consumer), except the two ends are separate processes, possibly on separate PCs, and the queue lives on disk.</aside>
+</section>

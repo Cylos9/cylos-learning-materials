@@ -1,0 +1,7 @@
+<section id="model">
+<p class="eyebrow">03 Simulation model</p>
+<h2 class="title">Start with textbook rules, add realism later</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:280px">Topic</th><th style="width:700px">Version 1</th><th>Later</th></tr></thead><tbody><tr><td>Map</td><td>Warehouse grid, about 30 × 20 cells</td><td class="s">Benchmark maps, one-way lanes, graph roadmap</td></tr><tr><td>Time</td><td>Ticks: move, rotate 90° or wait = 1 tick</td><td class="s">Continuous time</td></tr><tr><td>Vehicle</td><td>One cell; rotation cost can be switched on</td><td class="s">Acceleration, multi-cell footprint</td></tr><tr><td>Collisions</td><td>Same cell or swap, checked every tick</td><td class="s">Swept area during moves and turns</td></tr><tr><td>Tasks</td><td>Seeded random stream with a priority field</td><td class="s">Real WMS patterns</td></tr><tr><td>Delays</td><td>Optional: pause with probability p</td><td class="s">Breakdowns, blocked cells</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>Version 1 matches the standard setting of the multi-agent path-finding literature, so textbook algorithms map one to one onto the code. Assignment in v1: oldest task to nearest idle AGV; idle AGVs return to their own parking cell. Random delays matter: a perfect plan only shows its weakness when vehicles run late, which is what execution rules exist for. Every run takes a seed so results repeat exactly.</aside>
+</section>

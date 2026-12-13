@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">02 MSMQ · queues</p>
+<h2 class="title">Queues are private or public, and transactional or not</h2>
+<table class="tt" style="margin-top:40px"><tbody>
+<tr><th>Kind</th><th>What it means</th><th>When to use</th></tr>
+<tr class="hl"><td style="white-space:nowrap">Private</td><td class="s">Known only to its own PC. No Active Directory needed.</td><td class="s">Most systems, and all same-PC IPC</td></tr>
+<tr><td style="white-space:nowrap">Public</td><td class="s">Registered in Active Directory, so other PCs can look it up.</td><td class="s">Large domain networks</td></tr>
+<tr class="hl"><td style="white-space:nowrap">Transactional</td><td class="s">Each message arrives exactly once, in order. Chosen when the queue is created.</td><td class="s">Orders, anything you must not lose</td></tr>
+<tr><td style="white-space:nowrap">Non-transactional</td><td class="s">Faster, but no exactly-once or order guarantee.</td><td class="s">Status updates, telemetry</td></tr>
+<tr><td style="white-space:nowrap">System queues</td><td class="s">Made by Windows: dead-letter, journal, outgoing.</td><td class="s">Where problem messages end up</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+When a queue is created, two choices are fixed forever: **private or public** (who can find it), and **transactional or not** (how strict delivery is). IPC systems almost always use private queues; important messages use transactional ones.
+
+## Each row
+- **Private queue**: listed only in the local PC's storage. Other PCs can still send to it if they know the PC name (slide 13), but cannot search for it. Needs no domain, so it works on a standalone PC or a factory network.
+- **Public queue**: published in **Active Directory** (an organization's network directory of users and computers). Needs MSMQ's "Directory Service Integration" feature and a domain. Less common.
+- **Transactional queue**: guarantees **exactly once** (no duplicates, no loss) and **in order** (per sender). You must send and receive inside a transaction (slide 16). Sending to a transactional queue without a transaction fails silently: the message goes to the dead-letter queue. A classic bug.
+- **Non-transactional queue**: messages may be lost (express) or, across networks, arrive out of order or twice. Fine when the next message makes the old one useless, like AGV position updates.
+- **System queues**:
+  - **Dead-letter queue**: where undeliverable messages go if the sender asked for it (expired, wrong queue type, no permission). There is one for transactional and one for non-transactional messages.
+  - **Journal**: an optional copy of every message removed from a queue, for auditing. It grows forever unless purged.
+  - **Outgoing queues**: temporary queues holding messages waiting to go to another PC.
+
+## For an AGV system
+Orders from the WMS: transactional. AGV position updates: non-transactional, or not via MSMQ at all.</aside>
+</section>

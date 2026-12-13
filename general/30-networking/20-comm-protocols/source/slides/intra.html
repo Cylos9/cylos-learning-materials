@@ -1,0 +1,18 @@
+<section>
+<p class="eyebrow">07 Intra-process · how it works</p>
+<h2 class="title">Inside one program, tasks hand each other data through shared memory</h2>
+<svg style="margin-top:48px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels; concurrent collections</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+When two parts of the FMS live in the same process, they do not need a network or a protocol at all. They share memory. One **task** puts an object into a thread-safe container; another task takes it out. Nothing is copied or converted: only a reference to the object is handed over. That makes it thousands of times faster than any other option in this deck.
+
+## Key words on this slide
+- **Task / thread**: a piece of code running at the same time as others. In .NET you usually start a `Task`, and the thread pool runs it on some thread.
+- **Producer / consumer**: one side makes items, the other uses them. The queue in the middle lets them run at different speeds.
+- **Channel<T>** (`System.Threading.Channels`): an async producer/consumer queue. `WriteAsync` adds; `ReadAllAsync` gives each item to the consumer as it arrives. A **bounded** channel makes the producer wait when it is full (back pressure).
+- **ConcurrentDictionary<K,V>**: a thread-safe dictionary. Good for "latest value per key", such as the newest pose of each AGV.
+- **ConcurrentQueue<T>**: a simple thread-safe queue with `Enqueue` and `TryDequeue`, but no waiting. Channels add the waiting.
+
+## Nearest C++ idea
+`std::queue` guarded by a `std::mutex` and a `std::condition_variable`, or a lock-free queue. `Channel<T>` is that, already written and tested, with async waiting.</aside>
+</section>

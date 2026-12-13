@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Addresses on a real site</p>
+<h2 class="title">Fix the addresses of machines others must find</h2>
+<div class="cols3"><div class="item"><h3>Static addresses</h3><p class="desc">AGVs, PLCs, I/O modules and the FMS PC get fixed addresses, set by hand or reserved, and kept in one list.</p><p class="kw">set on the device · address list</p></div><div class="item"><h3>DHCP</h3><p class="desc">A server hands out addresses automatically. Fine for office PCs. For devices, only with a reservation tied to the MAC address.</p><p class="kw">lease · reservation by MAC</p></div><div class="item"><h3>Names and DNS</h3><p class="desc">DNS turns a name into an address. Use names for the WMS and HTTPS; use plain addresses for AGVs and PLCs.</p><p class="kw">fms.site.local · hosts file</p></div></div>
+<div class="spacer"></div>
+<p class="callout">The FMS stores each AGV's and PLC's address in its config, so an address change never needs a code change.</p>
+<div class="footer"><span>Source: RFC 2131, DHCP; RFC 1034, DNS</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+The FMS has to find each AGV, PLC and I/O module by address, every time, for years. If a device's address changed on its own, the FMS would lose it. So devices that others look up get **fixed** addresses. PCs that only connect out (office laptops) can get whatever address is free. Names are a convenience on top, for things people type.
+
+## Key words on this slide
+- **Static address**: typed into the device's settings (the AGV's setup tool, the PLC's parameters in GX Works, the I/O module's web page) together with the mask and gateway.
+- **Address list**: one spreadsheet with every device: name, IP address, mask, gateway, MAC address, ports. On a site with 20 AGVs and a dozen PLCs, this list prevents IP conflicts and saves hours of searching.
+- **DHCP (Dynamic Host Configuration Protocol)**: a DHCP server (often the router) gives a device an address, mask, gateway and DNS server when it starts. The address is a **lease** that can change after it expires or after a long power-off.
+- **Reservation by MAC**: a DHCP setting that always gives the same address to one MAC address. Central management and fixed addresses together. Note: replacing an AGV's Wi-Fi card changes its MAC, so the reservation must be updated.
+- **DNS (Domain Name System)**: turns a name like `wms.site.local` into an IP address. Windows asks the DNS server from its network settings.
+- **hosts file**: `C:\Windows\System32\drivers\etc\hosts`, a local list of name to address pairs that Windows checks first. Useful on an isolated AGV network with no DNS server.
+- **Config, not code**: keep the AGV table and PLC addresses in `appsettings.json` (or a database), never as constants in C#.
+
+## Why names for HTTPS
+An HTTPS certificate is issued for a **name**. If the WMS calls `https://192.168.10.5/orders`, certificate checks fail unless the certificate lists that IP. Using a name such as `fms.site.local` keeps HTTPS clean and lets you move the FMS to a new PC by changing one DNS entry.
+
+## Nearest C++ idea
+`getaddrinfo("wms.site.local", ...)` resolves a name. In C#, `Dns.GetHostAddressesAsync`, or just pass the name to `HttpClient`, which resolves it for you.</aside>
+</section>

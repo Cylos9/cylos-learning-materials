@@ -1,0 +1,7 @@
+<section id="route">
+<p class="eyebrow">02 Layer 1</p>
+<h2 class="title">Route planner: best routes, if vehicles keep time</h2>
+<div class="cols2"><div class="item"><h3>What it does</h3><p class="desc">Plans a complete, timed route for every AGV to its goal. Runs before a batch, on a new task, or on a timer.</p><p class="kw">CBS, ECBS, PBS, prioritized, time windows</p></div><div class="item"><h3>The catch</h3><p class="desc">Its guarantees hold only while AGVs keep their planned times. Full search tops out at a few hundred agents.</p><p class="kw">“A small change in the schedule may destroy it”</p></div></div>
+<div class="footer"><span>Source: Traffic control layers doc [1–5, 9, 14, 26]</span><span>1 / 1</span></div>
+<aside>CBS finds the lowest-cost plan if one exists. ECBS/EECBS trade a bounded amount of quality for speed. PBS and plain prioritized planning route one vehicle at a time around routes already booked: fast, may miss solutions, but guaranteed in “valid infrastructures” where typical warehouse layouts qualify. Old industrial time-window routing is the same idea as prioritized planning. An Amazon Robotics study re-planned 50 robots in about 15 seconds.</aside>
+</section>

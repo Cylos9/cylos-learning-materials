@@ -1,0 +1,17 @@
+<section id="spec">
+<p class="eyebrow">16 Map file and defaults</p>
+<h2 class="title">A map is a text file; the defaults fit on one card</h2>
+<div class="cols2" style="gap:80px;margin-top:56px">
+<div><p class="label">maps/warehouse-small.map (top rows)</p><pre class="code"><span class="c"># . free  @ shelf  P pickup
+# D drop  H parking</span>
+H.............................
+H..P.P.P.P..P.P.P.P..P.P.P....
+H..@@@@@@@..@@@@@@@..@@@@@@...
+H..@@@@@@@..@@@@@@@..@@@@@@..D
+H..P.P.P.P..P.P.P.P..P.P.P....</pre>
+<p class="kw" style="margin-top:24px">One character per cell, one line per row, # starts a comment. Row 0 is the top.</p></div>
+<div class="rows"><div class="row" style="padding:14px 0"><span class="k">Map</span><span class="v">warehouse-small: 30 x 20 cells</span></div><div class="row" style="padding:14px 0"><span class="k">AgentCount</span><span class="v">10 AGVs, start on parking cells</span></div><div class="row" style="padding:14px 0"><span class="k">Seed</span><span class="v">1 (same seed = same run)</span></div><div class="row" style="padding:14px 0"><span class="k">TaskRate</span><span class="v">0.1 tasks per tick</span></div><div class="row" style="padding:14px 0"><span class="k">HandlingTicks</span><span class="v">3 to load, 3 to unload</span></div><div class="row" style="padding:14px 0"><span class="k">Ticks</span><span class="v">2,000 per CLI run</span></div><div class="row" style="padding:14px 0"><span class="k">Ports</span><span class="v">server 5080, GUI 5173</span></div><div class="row" style="padding:14px 0"><span class="k">Speed</span><span class="v">1 to 60 ticks per second</span></div></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>17 / 19</span></div>
+<aside>Pickup cells sit next to shelves (the shelf itself is blocked), drop stations are on the right edge, parking is the left column. Edit the text file to make a new map; GridMap.Parse checks the characters.</aside>
+</section>

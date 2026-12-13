@@ -1,0 +1,7 @@
+<section id="runtime">
+<p class="eyebrow">05 Browser versus runtime</p>
+<h2 class="title">The browser is a sandbox; a runtime is not</h2>
+<table class="tt" style="margin-top:56px"><thead><tr><th style="width:420px"></th><th style="width:560px">Browser</th><th>Runtime (.NET, Node.js)</th></tr></thead><tbody><tr><td>Runs code</td><td>JavaScript inside a page</td><td class="s">A program on your computer</td></tr><tr><td>Reads your files</td><td>Only through a file dialog</td><td class="s">Yes</td></tr><tr><td>Listens on a port</td><td>No</td><td class="s">Yes</td></tr><tr><td>In AGV-FMS</td><td>Runs the React GUI</td><td class="s">.NET runs the server; Node.js runs Vite</td></tr></tbody></table>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>The browser deliberately limits what page code can do, so a web page cannot read your disk or open a port. A runtime runs programs with normal computer access. That is why the server and Vite need a runtime, and the GUI needs a browser.</aside>
+</section>

@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Ports</p>
+<h2 class="title">A port picks the program on that machine</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 768, UDP; RFC 9293, TCP; Microsoft Learn, Socket.Bind</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+An IP address gets the packet to the right **machine**. But the FMS PC runs many programs that use the network at once: a web API for orders, the AGV link, MSMQ, SQL Server. The **port number** in the UDP or TCP header says which **program** should get it. Think of the IP address as a building and the port as the apartment number.
+
+Each program asks the operating system for a port when it starts. This is called **binding** (or **listening** for TCP). From then on, Windows hands every packet for that port to that program.
+
+## Key words on this slide
+- **Port**: a 16-bit number, 0 to 65535, in the transport header. TCP ports and UDP ports are separate sets: TCP 5000 and UDP 5000 can belong to two different programs.
+- **Bind**: tell the operating system "give me packets for port 5000". In C#, `new UdpClient(5000)` binds. A TCP server calls `Listen` after binding; ASP.NET Core does this for you on its configured port (443 here).
+- **Endpoint**: an IP address plus a port, like `192.168.10.5:5000`. In C#, `IPEndPoint`.
+- **Socket**: the operating system object your program uses to send and receive on an endpoint. `UdpClient` and `TcpClient` wrap a `Socket`.
+- **Windows TCP/IP (the network stack)**: the part of Windows that reads the headers, checks the port, and puts the data into the right socket's receive buffer. If no program has bound that port, a UDP packet is dropped (and Windows may send back an "ICMP port unreachable"), and a TCP connection attempt is refused.
+- **"Address already in use"**: only one program can bind a port (unless both ask for sharing). If you start the FMS twice, the second copy fails with `SocketException` 10048. `netstat -ano` shows who owns the port (slide 19).
+- **TCP 443, UDP 5000, TCP 1801, TCP 1433**: the usual port for HTTPS, an example port for the AGV protocol, the MSMQ port and the SQL Server port. The next slide lists more.
+
+## Two sides of every connection
+The **server side** uses a fixed, known port, so others can find it. The **client side** usually gets a random free port from Windows, called an **ephemeral port**. When the FMS connects to a Modbus device on port 502, the FMS end might be port 51234. You rarely see or care about this number, but a firewall does.
+
+## Nearest C++ idea
+Exactly `bind(sock, (sockaddr*)&addr, sizeof addr)` with `addr.sin_port = htons(5000)`. For TCP servers, `listen()` then `accept()`. `SO_REUSEADDR` is the "allow sharing" option.</aside>
+</section>

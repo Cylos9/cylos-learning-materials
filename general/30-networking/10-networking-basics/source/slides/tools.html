@@ -1,0 +1,31 @@
+<section>
+<p class="eyebrow">Tools</p>
+<h2 class="title">Six commands answer most network questions on Windows</h2>
+<table class="tt" style="margin-top:36px;font-size:26px" data-compact="1"><tbody>
+<tr><th>Question</th><th>Command</th><th>What to look for</th></tr>
+<tr><td>What is my address?</td><td class="m">ipconfig /all</td><td class="s">IPv4 address, mask, gateway, MAC per card</td></tr>
+<tr><td>Can I reach it at all?</td><td class="m">ping -t 192.168.10.12</td><td class="s">Replies and time; lost ones show as timeouts</td></tr>
+<tr><td>Who answers for that IP?</td><td class="m">arp -a</td><td class="s">The MAC address next to the IP</td></tr>
+<tr><td>Who owns this port?</td><td class="m">netstat -ano | findstr 5000</td><td class="s">The process ID listening on the port</td></tr>
+<tr><td>Is a TCP port open?</td><td class="m">Test-NetConnection plc1 -Port 502</td><td class="s">TcpTestSucceeded: True or False</td></tr>
+<tr class="hl"><td>What is really on the wire?</td><td class="m">Wireshark: udp.port == 5000</td><td>Every packet, with all its layers</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, ipconfig, ping, arp, netstat, Test-NetConnection; wireshark.org</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+Most network problems can be narrowed down in a few minutes by asking questions from the bottom layer up, each with one command. These all come with Windows, except Wireshark, which is a free download (ask before installing it on a site PC).
+
+## Row by row
+- **ipconfig /all**: lists every network card with its IPv4 address, subnet mask, default gateway, DNS servers, DHCP on or off, and its MAC address ("Physical Address"). First check: is the FMS PC really on the network you think?
+- **ping -t 192.168.10.12**: sends ICMP echo requests until you press Ctrl+C. Shows round-trip time per reply. `-t` keeps going, which is what you want to watch Wi-Fi while an AGV drives. Note: some devices and firewalls block ping, so "no reply" does not always mean "unreachable".
+- **arp -a**: the ARP cache (slide 6). If the AGV's IP shows a MAC address, layer 2 works. A MAC you don't expect means an IP conflict or a swapped device.
+- **netstat -ano | findstr 5000**: `-a` all sockets, `-n` numbers instead of names, `-o` owning process ID. Then `tasklist /fi "PID eq 1234"` names the program. Use it for "address already in use" and to check that the FMS is actually listening.
+- **Test-NetConnection plc1 -Port 502** (PowerShell; short form `tnc`): tries a TCP connection and reports success. It only works for TCP; UDP has no handshake to test, so use Wireshark or the application's own reply.
+- **Wireshark**: captures every packet on a network card and shows each layer (MAC, IP, UDP or TCP, data). The display filter `udp.port == 5000` shows only the AGV traffic; `ip.addr == 192.168.10.12` shows one AGV; `modbus` and `arp` are built-in filters. It also decodes Modbus and (with plugins) SLMP.
+
+## Two more worth knowing
+- `tracert 192.168.20.10`: shows each router on the way. If it stops at the first hop, the gateway or a firewall is the problem.
+- `route print`: the routing table (slide 5).
+
+## Nearest C++ idea
+Wireshark is to networking what a debugger is to code: it shows what really happened instead of what you assumed.</aside>
+</section>

@@ -1,0 +1,33 @@
+<section id="cheatsheet">
+<p class="eyebrow">Summary</p>
+<h2 class="title">C++ to C#, side by side</h2>
+<table class="tt" style="margin-top:28px;font-size:26px" data-compact="1"><tbody>
+<tr><th>C++</th><th>C#</th><th>In AGV-FMS</th></tr>
+<tr><td class="c">CMakeLists target</td><td class="m">.csproj</td><td class="s">src/AgvSim.Core/AgvSim.Core.csproj</td></tr>
+<tr><td class="c">#include + link</td><td class="m">ProjectReference</td><td class="s">Cli references Core and Algorithms</td></tr>
+<tr><td class="c">vcpkg / Conan</td><td class="m">PackageReference</td><td class="s">Tests use xunit from NuGet</td></tr>
+<tr><td class="c">.so / .dll + .h</td><td class="m">assembly (.dll)</td><td class="s">bin/Debug/net10.0/AgvSim.Core.dll</td></tr>
+<tr><td class="c">machine code at build</td><td class="m">IL, JIT at run</td><td class="s">Any method’s first call</td></tr>
+<tr><td class="c">int main()</td><td class="m">top-level statements</td><td class="s">src/AgvSim.Cli/Program.cs</td></tr>
+<tr><td class="c">friend (library-wide)</td><td class="m">internal</td><td class="s">Agent.Position { get; internal set; }</td></tr>
+<tr><td class="c">destructor / RAII</td><td class="m">IDisposable, using</td><td class="s">lock (_lock) in SimulationHost</td></tr>
+<tr><td class="c">std::future, co_await</td><td class="m">Task, async/await</td><td class="s">ExecuteAsync, /api/stream</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>20 / 21</span></div>
+<aside>## How to read this table
+Each row is a C++ idea, its closest C# equivalent, and where it appears in AgvSim. The match is never exact; the slide number tells you where the differences are explained.
+
+## Row by row
+- **CMakeLists target → .csproj**: one build unit, one output (slides 3 and 4).
+- **#include + link → ProjectReference**: the compiler reads the other project's metadata, so no headers (slide 5).
+- **vcpkg / Conan → PackageReference**: libraries from NuGet, downloaded by restore (slide 5).
+- **.so / .dll + .h → assembly**: one `.dll` holds code and its own description (slide 12).
+- **Machine code at build → IL, JIT at run**: the build makes bytecode; the JIT makes machine code on each method's first call (slides 9 and 11).
+- **int main() → top-level statements**: the compiler writes Main for you (slide 13).
+- **friend (library-wide) → internal**: visible inside one project only (slide 7).
+- **destructor / RAII → IDisposable, using**: memory is the GC's job; other resources use `using` and `lock` (slide 17).
+- **std::future, co_await → Task, async/await**: wait without blocking a thread (slide 18).
+
+## Tip
+When C# code puzzles you, ask "what would the C++ version be?", then check this table for where the analogy breaks.</aside>
+</section>

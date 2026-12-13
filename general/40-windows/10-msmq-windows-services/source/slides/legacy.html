@@ -1,0 +1,31 @@
+<section>
+<p class="eyebrow">04 Today · status</p>
+<h2 class="title">MSMQ still ships with Windows, but nothing new is built on it</h2>
+<div class="cols2">
+<div class="item"><h3>Legacy, still maintained</h3><p class="desc">It is an optional Windows feature that still gets security fixes, but no new features or modern .NET support.</p><p class="kw">Dec 2025: a security update broke MSMQ and needed an urgent fix</p></div>
+<div class="item"><h3>Modern alternatives</h3><p class="desc">Same PC: named pipes or gRPC. Across PCs: a message broker such as RabbitMQ or Azure Service Bus.</p><p class="kw">named pipes · gRPC · RabbitMQ · Azure Service Bus · Kafka</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Security: keep TCP 1801 closed to untrusted networks. A 2023 flaw (QueueJumper) allowed remote code execution through it.</p>
+<div class="footer"><span>Source: Microsoft 365 message center MC1199746; MSRC CVE-2023-21554; Particular Software blog</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+MSMQ is **legacy**: it works, Microsoft still includes it in Windows and fixes security problems, but it is not being developed, and modern .NET does not support it out of the box. Existing systems keep it because it works and replacing it is costly. New systems use other tools.
+
+## Status, with evidence
+- **Still in Windows**: MSMQ is an optional feature in Windows 10/11 and Windows Server. In December 2025 a Windows security update broke MSMQ on several Windows Server versions, and Microsoft shipped an out-of-band fix on 18 December 2025 (message center MC1199746). So it is still in use and still patched.
+- **Not in modern .NET**: the `System.Messaging` port request was closed in 2019 (slide 21). Particular Software, a big MSMQ user, wrote in 2020 that "for all practical purposes, MSMQ is dead" for new systems.
+- **Security**: **CVE-2023-21554 "QueueJumper"** (April 2023) was a critical flaw: anyone who could reach TCP port 1801 could run code on the PC. Patched, but it shows why port 1801 should never be open to the internet.
+
+## Alternatives, by need
+- **Same PC, request/response**: **named pipes** (fast, built into Windows and .NET: `NamedPipeServerStream`) or **gRPC** over named pipes or Unix domain sockets. Both ends must be running.
+- **Same process**: `System.Threading.Channels`, a fast in-memory producer/consumer queue.
+- **Durable queue across PCs, on premises**: **RabbitMQ** (a broker server; queues, acknowledgements, priorities), or **ActiveMQ**.
+- **Cloud**: **Azure Service Bus**, the closest Microsoft equivalent, with queues, topics, transactions and dead-lettering, very similar ideas to MSMQ.
+- **Event streams and replay**: **Kafka**.
+
+## Key words
+- **Message broker**: a central server that holds the queues. MSMQ is different: every PC runs its own queue manager, with no central server.
+
+## For our AGV FMS
+No decision needed now. When we design the WMS link and the AGV link, we can choose between these, and the MSMQ ideas (durable queue, transactions, dead letters) carry over.</aside>
+</section>

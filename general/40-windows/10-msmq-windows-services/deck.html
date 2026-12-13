@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSMQ and Windows services: what they are, how to use them, how they run</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1600px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:72px}
+.cols2.wide-left{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:56px}
+.item{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.42;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.grid3x2 .item{padding-top:22px;gap:10px}
+.grid3x2 .item h3{font-size:32px}
+.grid3x2 .item .desc{font-size:26px}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:48px;line-height:1;font-weight:700;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:30px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:48px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1200px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.mono,code{font-family:'JetBrains Mono',Consolas,monospace}
+.code{margin:0;padding:28px 32px;background:var(--surface-raised);font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.5;color:var(--ink);white-space:pre}
+.code .c{color:var(--ink-subtle)}
+.code .a{color:var(--accent)}
+.sig{margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.45;color:var(--accent)}
+.label{margin:0 0 20px;font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt{margin-top:56px;width:1664px;border-collapse:collapse;font-size:28px}
+.tt th{text-align:left;padding:18px 24px 18px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:20px 24px 20px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink);vertical-align:top;line-height:1.35}
+.tt td.m{font-family:'JetBrains Mono',Consolas,monospace;font-size:25px;white-space:nowrap}
+.tt td.s{color:var(--ink-muted)}
+.tt tr.hl td{color:var(--accent)}
+.tt.half{width:100%;margin-top:0}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--rule-soft);font-size:26px;line-height:1.35}
+.row:first-child{border-top:2px solid var(--rule)}
+.row .k{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;color:var(--ink)}
+.row .v{color:var(--ink-muted)}
+a{color:var(--accent)}
+.tt[data-compact] td{padding:14px 24px 14px 0}
+.cpp{margin:0;font-size:24px;line-height:1.4;color:var(--accent-2)}
+.code.sm{font-size:22px;padding:24px 28px}
+.cols2.top{margin-top:56px;align-items:start}
+.tt td.c{color:var(--accent-2)}
+.code,.mono,code,.sig,.row .k,.tt td.m{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.cols2 .code{white-space:pre}
+.links{margin-top:48px;display:flex;flex-direction:column;gap:14px;font-size:24px;line-height:1.35}
+.links a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule-soft)}
+.links .s{color:var(--ink-subtle)}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">Learning · for a C++ developer</p>
+<h1 class="reveal r3 display">MSMQ and Windows services</h1>
+<p class="reveal r4 lead">What they are, how to work with them from C#, and how they run underneath. This is the plumbing that lets a system's processes start on their own and pass messages to each other.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+</div>
+<aside class="notes">## What this deck is for
+Many Windows systems, especially older industrial and business ones, are made of several programs that run in the background on Windows and pass work to each other. Two Microsoft technologies make that happen:
+- **Windows services**: how a program runs in the background, starts at boot, and restarts if it crashes.
+- **MSMQ (Microsoft Message Queuing)**: how one program hands a message to another without both having to be ready at the same moment.
+
+## How the deck is organized
+- **Part 1, Windows services** (slides 3 to 10): what a service is, its life cycle, who runs it, under which account, how to manage one, how to write one in C#.
+- **Part 2, MSMQ in use** (slides 11 to 17): queues, queue names, messages, sending, receiving, transactions.
+- **Part 3, MSMQ underneath** (slides 18 to 20): how a message really travels and where it is stored.
+- **Part 4, Today** (slides 21 to 26): which .NET versions can use MSMQ, its legacy status and alternatives, how MSMQ compares with MQTT and ROS 2, and a small try-it.
+
+## How to use the notes
+Each note starts with the idea in plain words, then explains every keyword on the slide, with the nearest C++ or Linux idea where one exists. Code examples use `System.Messaging` because an existing system built on MSMQ is most likely a .NET Framework program.</aside>
+</section>
+<section class="slide" id="s-bigpic" data-id="bigpic" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">The big picture</p>
+<h2 class="reveal r2 title">Services run the processes; MSMQ carries messages between them</h2>
+<svg style="margin-top:48px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="bigpic-title bigpic-desc" width="1680" height="536" viewBox="-8 -8 1680 536" xmlns:c2pa="http://c2pa.org/manifest"><title id="bigpic-title">Two Windows services talk through an MSMQ queue</title><desc id="bigpic-desc">The Service Control Manager starts two background processes; one sends messages into a queue, the other receives them.</desc><defs><marker id="bigpic-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="bigpic-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="bigpic-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="bigpic-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="0" width="1664" height="520" fill="#F4F4F2"/><text x="20" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">ONE WINDOWS PC</text><path d="M700 170L700 227Q700 235 692 235L268 235Q260 235 260 243L260 300" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#bigpic-default)"/><path d="M964 170L964 227Q964 235 972 235L1396 235Q1404 235 1404 243L1404 300" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#bigpic-default)"/><path d="M460 370L612 370" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#bigpic-accent)"/><path d="M1052 370L1204 370" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#bigpic-accent)"/><text x="480.0" y="219.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">starts and stops</text><text x="1184.0" y="219.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">starts and stops</text><text x="528.0" y="353.5" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">Send</text><text x="1120.0" y="353.5" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">Receive</text><rect rx="9" x="632" y="60" width="400" height="110" fill="#FFFFFF"/><rect rx="9" x="632" y="60" width="400" height="110" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="656" y="108" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Service Control Manager</text><text x="656" y="144" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">services.exe, part of Windows</text><rect rx="9" x="40" y="300" width="420" height="140" fill="#FFFFFF"/><rect rx="9" x="40" y="300" width="420" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="64" y="347" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Order gateway</text><text x="64" y="383" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">a Windows service</text><text x="64" y="415" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">(your .exe, no window)</text><rect rx="9" x="612" y="300" width="440" height="140" fill="#FFFFFF"/><rect rx="9" x="612" y="300" width="440" height="140" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="636" y="347" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">MSMQ queue</text><text x="636" y="383" fill="#6E6E6E" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="24" text-anchor="start">.\private$\agv.orders</text><text x="636" y="415" fill="#6E6E6E" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="24" text-anchor="start">kept by the MSMQ service</text><rect rx="9" x="1204" y="300" width="420" height="140" fill="#FFFFFF"/><rect rx="9" x="1204" y="300" width="420" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1228" y="347" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Dispatcher</text><text x="1228" y="383" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">a Windows service</text><text x="1228" y="415" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">(your .exe, no window)</text><text x="40" y="490" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">The two processes never call each other. They only meet at the queue.</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpiM2I1ZTg4ZC01NjAxLTQ2MWItYTFiZi1jYzE0YjY2YjUwNDIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaHFvRIZiHqh1eij3X6cv2kwAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo5NjdkNTAyNy0wOTI4LTRjOTQtYjRjMC0yNmQ5NTdiNTI3MWRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo7Ts3AomKKTJwBrYU2DGT0wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggySOg0WiUZrWQjULXg0owzJqs1+VqNesfBIuE0lxgv5OkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaCJkatiuhZ3yxiCFSjUPZMcAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIJxSI9KLHZ33PI1lWZt4aNxZarsCqo2627s37fVybUkjZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRQKZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmIzYjVlODhkLTU2MDEtNDYxYi1hMWJmLWNjMTRiNjZiNTA0Mi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjFiYmRhMmRkLTA3ZDMtNDFkMi04ODgzLTMwNWE0MWIxNGQwYXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDJI6DRaJRmtZCNQteDSjDMmqzX5Wo16x8Ei4TSXGC/k6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggCW+qCoWaMYLRR1cS8PN64pCqWDkOsLB0v9ge8GrttSOiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggqsT4vYRsCTZW53l9GlYUdXG79qKvK/htQYLSnPByA2R0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQNXtSKVqqVejHMat2KJtOp967d5LIXRjyf/G/+tWFLlSGQUok703bfL5d6iXnGvYrsCRZllvUJmoJJg0o++ShyQ=</c2pa:manifest></metadata></svg>
+<div class="footer"><span>Source: typical layout; names are examples</span><span>2 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+This is what a typical MSMQ-based system looks like. Each program is a **Windows service**: Windows starts it at boot, it has no window, and it keeps running when nobody is logged in. The programs do not call each other&#x27;s functions. Instead, one program drops a message into an **MSMQ queue**, and another program picks it up when it is ready.
+
+## Key words on this slide
+- **Service Control Manager (SCM)**: the part of Windows that starts, stops and watches services. It is the process `services.exe`. Linux comparison: `systemd`.
+- **Windows service**: an ordinary `.exe` that follows a small contract with the SCM (it reports &quot;I started&quot;, and listens for &quot;please stop&quot;). Linux comparison: a daemon with a systemd unit file.
+- **MSMQ queue**: a named mailbox kept by Windows. The sender puts a message in; the receiver takes it out later. The queue survives if either program crashes or restarts.
+- **`.\private$\agv.orders`**: the queue&#x27;s name. `.` means &quot;this computer&quot;, `private$` means a private queue, `agv.orders` is the name. Slide 13 explains names.
+- **Send / Receive**: the only two operations most code needs.
+
+## Why systems are built this way
+- **Loose coupling**: the order gateway does not need the dispatcher to be running. Messages wait in the queue.
+- **Crash safety**: a recoverable message is written to disk, so a reboot does not lose it.
+- **Simple deployment**: each service can be stopped, updated and restarted alone.
+
+## Nearest C++ idea
+A thread-safe queue between two threads (producer and consumer), except the two ends are separate processes, possibly on separate PCs, and the queue lives on disk.</aside>
+</section>
+<section class="slide" id="s-svcwhat" data-id="svcwhat" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services</p>
+<h2 class="reveal r2 title">A service is a normal .exe that Windows starts and watches for you</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>No window, no user</h3><p class="desc">It runs in the background, even before anyone logs in and after they log off.</p><p class="kw">background process · daemon</p></div>
+<div class="item"><h3>Started by Windows</h3><p class="desc">The Service Control Manager starts it at boot or on demand, and can restart it after a crash.</p><p class="kw">SCM · start type · recovery</p></div>
+<div class="item"><h3>Follows a contract</h3><p class="desc">It tells the SCM when it has started, and stops cleanly when asked.</p><p class="kw">ServiceMain · control handler</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Linux comparison: a daemon with a systemd unit. "Microsoft service" usually means exactly this.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>3 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A **Windows service** is a program that runs in the background and is managed by Windows itself rather than by a user. You do not double-click it. Windows starts it, keeps an eye on it, and stops it at shutdown.
+
+## Key words on this slide
+- **Background process**: a process with no window and no console. It cannot show a message box to the user (slide 6 explains why).
+- **Service Control Manager (SCM)**: the Windows component (`services.exe`) that owns the list of services and starts and stops them. It starts very early at boot.
+- **Start type**: when the SCM starts the service. **Automatic** (at boot), **Automatic (Delayed Start)** (shortly after boot, so boot is faster), **Manual** (only when asked), **Disabled** (never).
+- **Recovery**: what the SCM does if the process dies: restart it, run a program, or reboot the PC. You configure it per service.
+- **ServiceMain**: the function the SCM calls to start your service&#x27;s work. In C# you never write it by hand; `OnStart` or `ExecuteAsync` is called for you.
+- **Control handler**: a callback that receives commands such as Stop, Pause or Shutdown. In C# this becomes `OnStop` or the cancellation of `ExecuteAsync`.
+
+## Nearest C++ / Linux idea
+If you have written a Linux daemon: the unit file is the registry entry, `systemctl` is `sc.exe`, and `SIGTERM` is the Stop control code. If you wrote a Win32 service in C++, you called `StartServiceCtrlDispatcher` and `RegisterServiceCtrlHandlerEx` yourself; .NET wraps those calls.
+
+## Try it
+Press Win+R, type `services.msc`, and look at the list. Sort by Status. Find &quot;Message Queuing&quot; if MSMQ is installed: MSMQ itself is a Windows service.</aside>
+</section>
+<section class="slide" id="s-states" data-id="states" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services</p>
+<h2 class="reveal r2 title">A service moves through a few states, and reports each one</h2>
+<svg style="margin-top:56px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="states-title states-desc" width="1680" height="456" viewBox="-8 -8 1680 456" xmlns:c2pa="http://c2pa.org/manifest"><title id="states-title">Service states</title><desc id="states-desc">Stopped, start pending, running, stop pending, back to stopped; running can pause and continue.</desc><defs><marker id="states-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="states-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="states-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="states-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M320 120L448 120" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#states-default)"/><path d="M768 120L896 120" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#states-default)"/><path d="M1216 120L1344 120" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#states-default)"/><path d="M1504 180L1504 392Q1504 400 1496 400L168 400Q160 400 160 392L160 180" fill="none" stroke="#6E6E6E" stroke-width="4" marker-end="url(#states-soft)"/><path d="M1000 180L1000 260" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#states-default)"/><path d="M1112 260L1112 180" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#states-default)"/><text x="376.0" y="104.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">start</text><text x="824.0" y="104.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">ready</text><text x="1272.0" y="104.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">stop</text><text x="528.0" y="384.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">process exits, or stays for the next start</text><text x="984.0" y="228.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="end">pause</text><text x="1128.0" y="228.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">continue</text><rect rx="9" x="0" y="60" width="320" height="120" fill="#FFFFFF"/><rect rx="9" x="0" y="60" width="320" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="113" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Stopped</text><text x="24" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">not running</text><rect rx="9" x="448" y="60" width="320" height="120" fill="#FFFFFF"/><rect rx="9" x="448" y="60" width="320" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="472" y="113" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Start pending</text><text x="472" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">OnStart runs</text><rect rx="9" x="896" y="60" width="320" height="120" fill="#FFFFFF"/><rect rx="9" x="896" y="60" width="320" height="120" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="920" y="113" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Running</text><text x="920" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">doing its work</text><rect rx="9" x="1344" y="60" width="320" height="120" fill="#FFFFFF"/><rect rx="9" x="1344" y="60" width="320" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1368" y="113" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Stop pending</text><text x="1368" y="149" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">OnStop runs</text><rect rx="9" x="896" y="260" width="320" height="100" fill="#FFFFFF"/><rect rx="9" x="896" y="260" width="320" height="100" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="3" stroke-dasharray="8,6"/><text x="920" y="303" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Paused</text><text x="920" y="339" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">optional</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3M2RmMjNmOC05YzQxLTRlMTktOGUxNS00MDM0YTg3MzJlMDMAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaK31TfU+7e7ZSU6Kp/a7foYAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo1ZmFhNDcyOS00OGRmLTRiMGUtYTFkOS04NDY3ZGVkNWRhZTJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo/M6pizjP6D9ZKCl7zjlpiAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggWIzzY8hufgS0J6QTwo60eLH534aAlrN/Zt8JJza2J9WkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaJjdygPLaXCxoSKtAutQtwEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBinnoESwRyPH4uMBBDeGLt5lR9uyMnL3Kp7O8cmEH0fZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRPBZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjczZGYyM2Y4LTljNDEtNGUxOS04ZTE1LTQwMzRhODczMmUwMy9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjJhYjVjMzRhLTE2MTAtNDJlOC05NmRlLTEwMDE4ZjAzMzczZnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBYjPNjyG5+BLQnpBPCjrR4sfnfhoCWs39m3wknNrYn1aJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggydh2GqMXZrBoE8XXisFRVWBtGz6IuyEkaJpj1FxjVfSiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg20/furBykbSGMt0s9Q75UEpEwXjbYAWQ9gAa7upGK+50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQAZQd+Cies5kZ53N/DA/Pz0XTxU4Ks2RFyVmwobJMCx2Uy++MYi1oBi24QOHoac5wMAEULddpiUHGX+WlA9phCo=</c2pa:manifest></metadata></svg>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">If OnStart takes too long (about 30 seconds by default), the SCM gives up and reports the service as failed to start.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>4 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+The SCM always knows which state each service is in, because the service tells it. &quot;Start pending&quot; means &quot;I am getting ready&quot;, &quot;Running&quot; means &quot;I am working&quot;. When you click Stop, the service goes to &quot;Stop pending&quot; while it finishes, then &quot;Stopped&quot;.
+
+## The states
+- **Stopped**: not running. Usually the process does not exist.
+- **Start pending**: the SCM launched the process and called your start code. In C#: `OnStart` (.NET Framework) or `StartAsync` of the host (modern .NET).
+- **Running**: your code reported that start-up is done. This is where the real work happens: reading queues, processing orders.
+- **Stop pending**: the SCM asked you to stop. In C#: `OnStop`, or the cancellation token of `ExecuteAsync` fires. Finish the current message, close queues, then return.
+- **Paused**: optional. Most services do not support pause. You will rarely see it.
+
+## Key words
+- **Report status**: a Win32 call, `SetServiceStatus`. .NET calls it for you when `OnStart` returns.
+- **Start timeout**: the SCM waits about 30 seconds (registry value `ServicesPipeTimeout`) for the service to reach Running. So `OnStart` must start a worker thread and return quickly, not do the work itself. This is the most common beginner bug.
+- **Shutdown**: when Windows shuts down, services get a short time to stop. Do not rely on long clean-up.
+
+## Nearest C++ idea
+A state machine with the SCM as the observer. Similar to a thread you start with `std::thread` and stop with a `std::stop_token`.</aside>
+</section>
+<section class="slide" id="s-svcint" data-id="svcint" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · underneath</p>
+<h2 class="reveal r2 title">The SCM reads settings from the registry and launches your exe</h2>
+<svg style="margin-top:48px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svcint-title svcint-desc" width="1680" height="496" viewBox="-8 -8 1680 496" xmlns:c2pa="http://c2pa.org/manifest"><title id="svcint-title">How the SCM runs a service</title><desc id="svcint-desc">The SCM reads service settings from the registry, starts the exe under its account, and sends control codes to its handler.</desc><defs><marker id="svcint-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="svcint-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="svcint-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="svcint-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="1150" y="0" width="514" height="480" fill="#F4F4F2"/><text x="1170" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">YOUR SERVICE PROCESS</text><path d="M380 110L482 110Q490 110 490 118L490 182Q490 190 498 190L600 190" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#svcint-default)"/><path d="M380 370L482 370Q490 370 490 362L490 278Q490 270 498 270L600 270" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#svcint-default)"/><path d="M940 190L1032 190Q1040 190 1040 182L1040 123Q1040 115 1048 115L1170 115" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#svcint-default)"/><path d="M940 270L1032 270Q1040 270 1040 278L1040 387Q1040 395 1048 395L1170 395" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#svcint-accent)"/><path d="M1402 170L1402 210" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#svcint-default)"/><text x="435.0" y="94.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">config</text><text x="435.0" y="400.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">orders</text><text x="1097.0" y="99.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">starts</text><text x="1097.0" y="425.9" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">stop</text><rect rx="9" x="0" y="40" width="380" height="140" fill="#FFFFFF"/><rect rx="9" x="0" y="40" width="380" height="140" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="87" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Registry</text><text x="24" y="123" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">...\Services\&lt;name&gt;</text><text x="24" y="155" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">exe path, account, start type</text><rect rx="9" x="0" y="300" width="380" height="140" fill="#FFFFFF"/><rect rx="9" x="0" y="300" width="380" height="140" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="3"/><text x="24" y="363" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">services.msc, sc.exe</text><text x="24" y="399" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">you, as admin</text><rect rx="9" x="600" y="140" width="340" height="180" fill="#FFFFFF"/><rect rx="9" x="600" y="140" width="340" height="180" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="624" y="207" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">SCM</text><text x="624" y="243" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">services.exe</text><text x="624" y="275" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">starts at boot</text><rect rx="9" x="1170" y="60" width="464" height="110" fill="#FFFFFF"/><rect rx="9" x="1170" y="60" width="464" height="110" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1194" y="108" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Main thread</text><text x="1194" y="144" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">StartServiceCtrlDispatcher</text><rect rx="9" x="1170" y="210" width="464" height="110" fill="#FFFFFF"/><rect rx="9" x="1170" y="210" width="464" height="110" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1194" y="258" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">ServiceMain</text><text x="1194" y="294" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">your OnStart / ExecuteAsync</text><rect rx="9" x="1170" y="350" width="464" height="100" fill="#FFFFFF"/><rect rx="9" x="1170" y="350" width="464" height="100" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1194" y="393" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Control handler</text><text x="1194" y="429" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">gets Stop, Shutdown</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpkYjUzOGIxYi01MzZmLTRmYjgtOTMzNy0wM2RmNDg3ZGM2ZmYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaCWZpFihhzLnQFe4D8bmVf0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo3MmZiNzY1MC02ZWQzLTRlNWQtOGFmZi01ZTI2MmI4ZTRkNDRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoHVWmb4x32bCpV638ZD2jwwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggMaECfU+RJkku2TlU7skCeymhFzOh7eLIRkAvfA8vI+KkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaC7wpr9ACAYmkwV0yYCCUKAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIJ+vK9b+1V88Iyu+8NYHuF8dDc+SBq+NOcm208FKH2fxZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRbdZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmRiNTM4YjFiLTUzNmYtNGZiOC05MzM3LTAzZGY0ODdkYzZmZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjgyY2I3NTk5LTg5ODItNDdkNS05NDM5LWM2MmQ5YzMwZDk4MnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAxoQJ9T5EmSS7ZOVTuyQJ7KaEXM6Ht4shGQC98Dy8j4qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg+3NMj8f6FzGHvb6Fq6j0xX9OSlfaKPMh1PSDOALRF52iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggusDq6M7v4psFnI4Jm3xfnCZse6bJVBaYQTFbMdWzxL50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMRtBQ4/4O1vnJ7igGHqpd9eV6kYwjShxsfNHqlGxpugYEQaac7HWS1+SDrpUkWGWo7FmgpYJRJcRjK2gge3wM8=</c2pa:manifest></metadata></svg>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">One process can host several services, but .NET services almost always host one.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services; Win32 Services docs</span><span>5 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Every installed service is just a set of values in the registry: which `.exe` to run, under which account, and when to start it. At boot, the SCM reads that list and starts the services marked Automatic. When it starts yours, it runs the `.exe`, waits for it to connect back, and from then on sends it commands.
+
+## Step by step
+- 1. **Install**: `sc.exe create` (or an installer) writes a key under `HKLM\SYSTEM\CurrentControlSet\Services\&lt;name&gt;`. Values include `ImagePath` (the exe), `ObjectName` (the account) and `Start` (2 = automatic, 3 = manual, 4 = disabled).
+- 2. **Start**: the SCM creates the process, logged on as the service account.
+- 3. **Connect**: your `Main` calls `StartServiceCtrlDispatcher`. This connects the process to the SCM over a pipe. The main thread then waits inside this call for the whole life of the service.
+- 4. **ServiceMain**: the SCM asks the dispatcher to start `ServiceMain` on a new thread. ServiceMain registers a control handler and reports &quot;Running&quot;.
+- 5. **Control**: when you click Stop, the SCM sends the Stop code to the handler. Your code stops its work and reports &quot;Stopped&quot;.
+
+## Key words
+- **SCM (services.exe)**: started by `wininit.exe` during boot. It is the parent of every service process.
+- **Registry**: the Windows configuration database. Linux comparison: `/etc/systemd/system/*.service` files.
+- **StartServiceCtrlDispatcher**: the Win32 call that turns a normal exe into a service. If you run a service exe by double-clicking, this call fails, because no SCM is waiting. That is why service exes &quot;do nothing&quot; when run by hand, unless written to also run as a console app.
+- **svchost.exe**: many Windows built-in services share one process called svchost. Your services each get their own process.
+
+## In .NET
+`ServiceBase.Run` (.NET Framework) and `UseWindowsService` / `AddWindowsService` (modern .NET) make these calls for you.</aside>
+</section>
+<section class="slide" id="s-accounts" data-id="accounts" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · underneath</p>
+<h2 class="reveal r2 title">Each service runs as an account, in a session with no desktop</h2>
+<div class="reveal r3 cols2">
+<div class="item"><h3>Service accounts</h3><p class="desc">The account decides what files, queues and network the service may use. Pick the least powerful one that works.</p><p class="kw mono">LocalSystem · LocalService · NetworkService · NT SERVICE\&lt;name&gt;</p></div>
+<div class="item"><h3>Session 0</h3><p class="desc">Services live in session 0, separate from logged-in users. They cannot show windows or message boxes.</p><p class="kw">session 0 isolation · since Windows Vista</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Two surprises: the working folder is C:\Windows\System32, and a queue created by you may deny access to the service account.</p>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>6 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A service is not &quot;you&quot;. It runs under its own Windows account, which may have more or fewer rights than you. And it runs in a separate, invisible session, so it cannot interact with the desktop.
+
+## Service accounts
+- **LocalSystem**: the most powerful account on the PC (more than an administrator). Simple, but a bug or attack in the service can do anything. Many older services use it.
+- **LocalService**: few rights; appears as an anonymous user on the network.
+- **NetworkService**: few rights locally; appears as the computer&#x27;s account (`DOMAIN\PCNAME$`) on the network.
+- **Virtual account `NT SERVICE\&lt;name&gt;`**: an account created automatically for one service. A good default for new services.
+- **Domain account / gMSA**: a real domain user, or a &quot;group managed service account&quot; whose password Windows rotates. Used when the service needs network rights.
+
+## Session 0
+- **Session**: Windows gives each logged-in user a session with its own desktop. Services run in **session 0**, which has no visible desktop.
+- **Why**: before Vista, services shared the first user&#x27;s desktop, and a malicious window could attack a powerful service (a &quot;shatter attack&quot;). Microsoft isolated them.
+- **Effect**: no message boxes, no GUI. A service logs to a file or the **Event Log** instead.
+
+## The two surprises
+- **Working folder**: a service starts in `C:\Windows\System32`. Relative paths like `config.json` point there. Use `AppContext.BaseDirectory` to find files next to your exe.
+- **Permissions**: MSMQ queues have their own access lists. If you create a queue as yourself, the service account may get &quot;Access denied&quot;. Grant it Send/Receive rights in the queue&#x27;s properties.
+
+## Nearest Linux idea
+`User=` in a systemd unit, and daemons having no controlling terminal.</aside>
+</section>
+<section class="slide" id="s-manage" data-id="manage" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · managing</p>
+<h2 class="reveal r2 title">Manage services with services.msc, sc.exe or PowerShell</h2>
+<table class="reveal r3 tt" style="margin-top:40px" data-compact="1"><tbody>
+<tr><th>Task</th><th>Command (admin terminal)</th></tr>
+<tr><td>Install</td><td class="m">sc.exe create AgvDispatch binPath= "C:\agv\Dispatch.exe" start= auto</td></tr>
+<tr><td>Start, stop, status</td><td class="m">sc.exe start AgvDispatch · sc.exe stop AgvDispatch · sc.exe query AgvDispatch</td></tr>
+<tr><td>Show settings</td><td class="m">sc.exe qc AgvDispatch</td></tr>
+<tr><td>Restart on crash</td><td class="m">sc.exe failure AgvDispatch reset= 0 actions= restart/60000</td></tr>
+<tr><td>Uninstall</td><td class="m">sc.exe delete AgvDispatch</td></tr>
+<tr><td>PowerShell</td><td class="m">Get-Service Agv* · Restart-Service AgvDispatch</td></tr>
+<tr class="hl"><td>GUI and logs</td><td class="m">services.msc · eventvwr.msc</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>7 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+There are three ways to control services: a window (`services.msc`), a command (`sc.exe`), and PowerShell. They all talk to the same SCM, so use whichever is handy. Installing and changing services needs an administrator terminal.
+
+## Each row
+- **sc.exe create**: writes the registry entry from slide 5. `binPath=` is the full path to the exe. `start= auto` makes it start at boot. **Note the space after every `=`**: `binPath= &quot;...&quot;`. Without the space sc.exe fails. It is an old tool with odd syntax. Add `obj= &quot;NT AUTHORITY\LocalService&quot;` to choose the account.
+- **start / stop / query**: change or show the state. `query` prints STATE: 4 RUNNING, for example.
+- **qc** (&quot;query config&quot;): shows exe path, start type and account.
+- **failure**: recovery actions. `actions= restart/60000` means restart after 60,000 ms. `reset= 0` sets when the failure count resets.
+- **delete**: removes the registry entry. If the service is running, it is removed once it stops.
+- **PowerShell**: `Get-Service`, `Start-Service`, `Stop-Service`, `Restart-Service`, `New-Service`. Friendlier syntax.
+- **services.msc**: the Services window. Double-click a service to see its account (Log On tab) and recovery settings.
+- **eventvwr.msc**: the Event Viewer. Under Windows Logs, System shows SCM messages like &quot;service terminated unexpectedly&quot;. Application shows messages the service writes.
+
+## Why &quot;sc.exe&quot; and not &quot;sc&quot;
+In PowerShell, `sc` is an alias for `Set-Content`. Always type `sc.exe` there.
+
+## Nearest Linux idea
+`systemctl start/stop/status/enable`, and `journalctl` for logs.</aside>
+</section>
+<section class="slide" id="s-fwsvc" data-id="fwsvc" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · in C#</p>
+<h2 class="reveal r2 title">.NET Framework: derive from ServiceBase, start a thread in OnStart</h2>
+<pre class="reveal r3 code sm" style="margin-top:32px"><span class="c">// .NET Framework 4.x, the style most older services use</span>
+<span class="a">public class DispatchService : ServiceBase</span>
+{
+    private Thread _worker; private volatile bool _stop;
+
+    protected override void OnStart(string[] args)
+    {
+        _worker = new Thread(Work) { IsBackground = true };
+        _worker.Start();                   <span class="c">// return quickly: the SCM is waiting</span>
+    }
+    protected override void OnStop() { _stop = true; _worker.Join(10000); }
+    private void Work() { while (!_stop) { /* read a queue, handle one message */ } }
+}
+
+static void Main() =&gt; ServiceBase.Run(new DispatchService());</pre>
+<div class="footer"><span>Source: Microsoft Learn, System.ServiceProcess.ServiceBase</span><span>8 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+In .NET Framework, a service is a class that inherits from `ServiceBase` and overrides two methods: `OnStart` and `OnStop`. `Main` hands an instance to `ServiceBase.Run`, which does all the SCM work from slide 5. Look for this pattern when you open an older service&#x27;s code.
+
+## Key words on this slide
+- **ServiceBase** (namespace `System.ServiceProcess`): the base class that wraps the Win32 service API. C++ comparison: a framework base class with virtual hooks.
+- **OnStart(string[] args)**: called during &quot;Start pending&quot;. It must return fast, so it only starts a worker thread. The args come from the Start parameters box in services.msc, rarely used.
+- **OnStop()**: called during &quot;Stop pending&quot;. It sets a flag and waits (`Join`) up to 10 seconds for the worker to finish its current message.
+- **Thread, IsBackground**: a background thread does not keep the process alive. C++: `std::thread`, but you are not forced to join it.
+- **volatile bool**: makes the flag change visible to the other thread. A `CancellationToken` is the more modern way.
+- **ServiceBase.Run**: calls `StartServiceCtrlDispatcher` and blocks until the service stops.
+
+## Installing it
+Older projects also contain a **ProjectInstaller** class (with `ServiceProcessInstaller` and `ServiceInstaller`) and are installed with `installutil.exe Dispatch.exe`. `sc.exe create` does the same job without that class.
+
+## Debugging tip
+You cannot press F5 on a service. Common tricks: a command-line switch such as `--console` that calls `OnStart` directly; or start the service, then in Visual Studio use Debug, Attach to Process (needs admin).</aside>
+</section>
+<section class="slide" id="s-modsvc" data-id="modsvc" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · in C#</p>
+<h2 class="reveal r2 title">Modern .NET: a worker app plus one line, AddWindowsService</h2>
+<pre class="reveal r3 code sm" style="margin-top:32px"><span class="c">// .NET 8 / 10, package Microsoft.Extensions.Hosting.WindowsServices</span>
+var builder = Host.CreateApplicationBuilder(args);
+<span class="a">builder.Services.AddWindowsService(o =&gt; o.ServiceName = "AgvDispatch");</span>
+builder.Services.AddHostedService&lt;QueueWorker&gt;();
+builder.Build().Run();
+<span class="c">// ...</span>
+public sealed class QueueWorker : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {   <span class="c">/* handle one message */</span>   await Task.Delay(100, stop); }
+    }
+}</pre>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">The same exe runs as a console app when started by hand, and as a service when the SCM starts it.</p>
+<div class="footer"><span>Source: Microsoft Learn, Create Windows Service using BackgroundService</span><span>9 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Modern .NET does not have `ServiceBase` style code in the template. Instead you write a normal **worker app** (a background program using the Generic Host, the same host AgvSim&#x27;s web server uses) and add one line, `AddWindowsService`. When the SCM starts the exe, it behaves as a service; when you run it from a terminal or press F5, it behaves as a console app. Debugging becomes easy.
+
+## Key words on this slide
+- **Host.CreateApplicationBuilder**: creates the Generic Host: dependency injection, configuration, logging. Explained in the C# deck.
+- **AddWindowsService**: from NuGet package `Microsoft.Extensions.Hosting.WindowsServices`. It detects if the SCM started the process. If so, it connects to the SCM, reports status, logs to the Event Log, and sets the working folder to the exe&#x27;s folder (fixing the System32 surprise).
+- **AddHostedService&lt;T&gt;**: registers a class that the host starts and stops.
+- **BackgroundService**: base class with one method, `ExecuteAsync`. Put your loop there.
+- **CancellationToken stop**: fires when the SCM sends Stop. Pass it to every wait so the loop ends quickly. C++20: `std::stop_token`.
+- **Task.Delay**: an asynchronous sleep that does not block a thread.
+
+## Install
+Publish (`dotnet publish -c Release`), then `sc.exe create AgvDispatch binPath= &quot;C:\agv\Dispatch.exe&quot;`. Same as slide 7.
+
+## Watch out
+On .NET Framework, `ServiceBase` is the way. On modern .NET, `ServiceBase` also exists (package `System.ServiceProcess.ServiceController`), but the worker template is the recommended path.</aside>
+</section>
+<section class="slide" id="s-svcgotchas" data-id="svcgotchas" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 Windows services · summary</p>
+<h2 class="reveal r2 title">Four rules that prevent most service bugs</h2>
+<div class="reveal r3 grid3x2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="item"><h3>Return from start quickly</h3><p class="desc">Start a thread or task, then return. Slow start-up hits the 30-second timeout.</p></div>
+<div class="item"><h3>Stop when asked</h3><p class="desc">Check the stop flag or token often, and finish the current message before exiting.</p></div>
+<div class="item"><h3>Use full paths</h3><p class="desc">The working folder is System32. Build paths from the exe's own folder.</p></div>
+<div class="item"><h3>Log, do not show</h3><p class="desc">No windows in session 0. Write to a log file or the Event Log.</p></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>10 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Almost every &quot;my service does not work&quot; problem comes from one of these four rules. Check them first when reading or debugging service code.
+
+## Each rule
+- **Return from start quickly**: `OnStart` or the host start must finish within about 30 seconds. Opening a database or waiting for another service inside `OnStart` can exceed it. Symptom: Error 1053, &quot;The service did not respond to the start or control request in a timely fashion&quot;.
+- **Stop when asked**: if the service ignores Stop, the SCM waits, then the user sees &quot;service could not be stopped&quot;, and at shutdown Windows kills it. If it was in the middle of a message without a transaction, that message can be lost. Transactions (slide 16) fix that.
+- **Use full paths**: `File.ReadAllText(&quot;config.json&quot;)` looks in `C:\Windows\System32`. Use `Path.Combine(AppContext.BaseDirectory, &quot;config.json&quot;)`.
+- **Log, do not show**: `MessageBox.Show` in a service either does nothing or hangs. Write logs instead. The Event Log is under eventvwr.msc; .NET&#x27;s `ILogger` can write there.
+
+## A fifth rule for MSMQ services
+Make the service depend on MSMQ, so the SCM starts MSMQ first: `sc.exe config AgvDispatch depend= MSMQ`. Otherwise your service may start before the queue manager and fail to open its queue.</aside>
+</section>
+<section class="slide" id="s-mqwhat" data-id="mqwhat" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ</p>
+<h2 class="reveal r2 title">MSMQ is a mailbox between programs, kept safe by Windows</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Fire and forget</h3><p class="desc">The sender puts a message in a queue and moves on. It does not wait for the receiver.</p><p class="kw">asynchronous · decoupled</p></div>
+<div class="item"><h3>Survives restarts</h3><p class="desc">Recoverable messages are written to disk, so a crash or reboot does not lose them.</p><p class="kw">recoverable · persistent</p></div>
+<div class="item"><h3>Works across PCs</h3><p class="desc">If the other PC is offline, Windows keeps the message and delivers it later.</p><p class="kw">store and forward</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">MSMQ is a Windows feature, not a library. A Windows service named Message Queuing does the work.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>11 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+**MSMQ (Microsoft Message Queuing)** lets one program leave a message for another program. The message waits in a **queue** until the receiver asks for it. Neither program needs the other to be running at the same moment. Windows itself stores the messages, so they are safe even if the programs crash.
+
+## Key words on this slide
+- **Queue**: an ordered list of messages with a name. First in, first out (with a priority option, slide 14).
+- **Asynchronous**: the sender does not wait for an answer. If you need a reply, the receiver sends one back to a second queue.
+- **Decoupled**: sender and receiver know only the queue name, not each other.
+- **Recoverable**: a message flag. Recoverable messages are written to disk before `Send` returns. Non-recoverable (&quot;express&quot;) messages stay in memory: faster, but lost on restart.
+- **Store and forward**: if the receiving PC is unreachable, the sender&#x27;s PC keeps the message and retries. Slide 18 shows how.
+- **Message Queuing service**: the Windows service `MSMQ`, program `mqsvc.exe`. It owns all queues on the PC. Your program talks to it; it never reads queue files itself.
+
+## History, briefly
+MSMQ appeared in 1997 (Windows NT 4) and is still an optional Windows feature. It was widely used in .NET Framework and WCF systems in the 2000s and 2010s, which is why many existing systems still use it.
+
+## Nearest C++ idea
+A `std::queue` protected by a mutex, between producer and consumer threads. MSMQ is that, but across processes and computers, and stored on disk. Compared with other IPC you may know: a **named pipe** or **socket** needs both ends connected at the same time; a queue does not.</aside>
+</section>
+<section class="slide" id="s-queues" data-id="queues" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · queues</p>
+<h2 class="reveal r2 title">Queues are private or public, and transactional or not</h2>
+<table class="reveal r3 tt" style="margin-top:40px"><tbody>
+<tr><th>Kind</th><th>What it means</th><th>When to use</th></tr>
+<tr class="hl"><td style="white-space:nowrap">Private</td><td class="s">Known only to its own PC. No Active Directory needed.</td><td class="s">Most systems, and all same-PC IPC</td></tr>
+<tr><td style="white-space:nowrap">Public</td><td class="s">Registered in Active Directory, so other PCs can look it up.</td><td class="s">Large domain networks</td></tr>
+<tr class="hl"><td style="white-space:nowrap">Transactional</td><td class="s">Each message arrives exactly once, in order. Chosen when the queue is created.</td><td class="s">Orders, anything you must not lose</td></tr>
+<tr><td style="white-space:nowrap">Non-transactional</td><td class="s">Faster, but no exactly-once or order guarantee.</td><td class="s">Status updates, telemetry</td></tr>
+<tr><td style="white-space:nowrap">System queues</td><td class="s">Made by Windows: dead-letter, journal, outgoing.</td><td class="s">Where problem messages end up</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>12 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+When a queue is created, two choices are fixed forever: **private or public** (who can find it), and **transactional or not** (how strict delivery is). IPC systems almost always use private queues; important messages use transactional ones.
+
+## Each row
+- **Private queue**: listed only in the local PC&#x27;s storage. Other PCs can still send to it if they know the PC name (slide 13), but cannot search for it. Needs no domain, so it works on a standalone PC or a factory network.
+- **Public queue**: published in **Active Directory** (an organization&#x27;s network directory of users and computers). Needs MSMQ&#x27;s &quot;Directory Service Integration&quot; feature and a domain. Less common.
+- **Transactional queue**: guarantees **exactly once** (no duplicates, no loss) and **in order** (per sender). You must send and receive inside a transaction (slide 16). Sending to a transactional queue without a transaction fails silently: the message goes to the dead-letter queue. A classic bug.
+- **Non-transactional queue**: messages may be lost (express) or, across networks, arrive out of order or twice. Fine when the next message makes the old one useless, like AGV position updates.
+- **System queues**:
+  - **Dead-letter queue**: where undeliverable messages go if the sender asked for it (expired, wrong queue type, no permission). There is one for transactional and one for non-transactional messages.
+  - **Journal**: an optional copy of every message removed from a queue, for auditing. It grows forever unless purged.
+  - **Outgoing queues**: temporary queues holding messages waiting to go to another PC.
+
+## For an AGV system
+Orders from the WMS: transactional. AGV position updates: non-transactional, or not via MSMQ at all.</aside>
+</section>
+<section class="slide" id="s-names" data-id="names" aria-label="Slide 13">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · naming</p>
+<h2 class="reveal r2 title">A queue has a path name for humans and a format name for the wire</h2>
+<div class="reveal r3 rows" style="margin-top:56px">
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">.\private$\agv.orders</span><span class="v">Path name. Local private queue. The dot means "this PC".</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">FormatName:DIRECT=OS:PC01\private$\agv.orders</span><span class="v">Private queue on PC01, found by computer name.</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">FormatName:DIRECT=TCP:10.0.0.5\private$\agv.orders</span><span class="v">Same, by IP address. Works without name lookup.</span></div>
+<div class="row" style="grid-template-columns:720px 1fr"><span class="k">PC01\agv.orders</span><span class="v">Path name of a public queue. Looked up in Active Directory.</span></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Rule of thumb: path names to create and open local queues; DIRECT format names to send to another PC.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>13 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+You can name a queue in two ways. A **path name** is the friendly form (`.\private$\agv.orders`). MSMQ must translate it, which for remote or public queues needs a lookup. A **format name** says exactly how to reach the queue, so no lookup is needed. In real code you will see both, usually in a config file.
+
+## Each row
+- **`.\private$\agv.orders`**: `.` = this PC, `private$` = the private queue folder, `agv.orders` = queue name. Names are not case-sensitive. Use this with `MessageQueue.Create` and `MessageQueue.Exists`, which only work with path names.
+- **`FormatName:DIRECT=OS:PC01\...`**: DIRECT means &quot;go straight there, do not ask Active Directory&quot;. `OS:` means the computer name is resolved by the operating system (DNS or NetBIOS).
+- **`FormatName:DIRECT=TCP:10.0.0.5\...`**: the same, with an IP address. Also `HTTP:` and `HTTPS:` exist (MSMQ over IIS) but are rare.
+- **`PC01\agv.orders`**: a public queue&#x27;s path name. MSMQ asks Active Directory for its ID, then uses a `PUBLIC=&lt;guid&gt;` format name internally.
+
+## Key words
+- **Path name**: human-readable; translated before use.
+- **Format name**: the &quot;address&quot; MSMQ really uses.
+- **Remote reading**: sending to a remote queue is normal and reliable (store and forward). Receiving from a remote queue works but is slower and fragile; the usual design is &quot;send remote, read local&quot;: each service reads only queues on its own PC.
+
+## Nearest C++ idea
+A path name is like a hostname, a format name like a resolved IP address and port.</aside>
+</section>
+<section class="slide" id="s-message" data-id="message" aria-label="Slide 14">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · messages</p>
+<h2 class="reveal r2 title">A message is a body plus a few useful properties</h2>
+<div class="reveal r3 cols2 wide-left top">
+<table class="tt half" data-compact="1"><tbody>
+<tr><th>Property</th><th>Use</th></tr>
+<tr class="hl"><td class="m">Body</td><td class="s">Your object, turned into bytes by a formatter</td></tr>
+<tr><td class="m">Label</td><td class="s">Short text you can read in the admin tools</td></tr>
+<tr><td class="m">Priority</td><td class="s">0 to 7; higher is received first</td></tr>
+<tr><td class="m">Recoverable</td><td class="s">Write to disk, survive restarts</td></tr>
+<tr><td class="m">TimeToBeReceived</td><td class="s">Expire if nobody reads it in time</td></tr>
+<tr><td class="m">CorrelationId</td><td class="s">Link a reply to its request</td></tr>
+</tbody></table>
+<div class="item"><h3>Formatter</h3><p class="desc">Turns your object into the body bytes and back. Sender and receiver must use the same one.</p><p class="kw mono">XmlMessageFormatter · BinaryMessageFormatter</p><p class="desc" style="margin-top:24px">Limit: 4 MB per message. Send a file path, not the file.</p></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>14 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+A message is not just your data. It is your data (the **body**) plus a small header of properties that MSMQ understands: how important it is, whether to keep it on disk, how long it may wait, and so on.
+
+## The properties
+- **Body**: the payload. In `System.Messaging` you assign any object; the formatter serializes it.
+- **Label**: a free text up to 250 characters. Handy for debugging, because admin tools show it without decoding the body. Example: &quot;order 42&quot;.
+- **Priority**: `MessagePriority.Lowest` (0) to `Highest` (7), default Normal (3). Higher priority messages jump ahead in the queue. **Important: transactional queues ignore priority.** Every transactional message is treated as priority 0. If a design relies on MSMQ priority (for example, urgent orders first), check that the queue is not transactional.
+- **Recoverable**: false by default in `System.Messaging` for non-transactional queues. Messages sent in a transaction are always recoverable.
+- **TimeToBeReceived / TimeToReachQueue**: time limits. An expired message is discarded, or moved to the dead-letter queue if `UseDeadLetterQueue` is true.
+- **CorrelationId** and **ResponseQueue**: for request and reply. The receiver sends the answer to `ResponseQueue`, setting `CorrelationId` to the request&#x27;s `Id`.
+
+## Formatters
+- **XmlMessageFormatter** (default): XML text. You must tell the receiver which types to expect: `new XmlMessageFormatter(new[] { typeof(Order) })`. Readable and portable.
+- **BinaryMessageFormatter**: .NET binary serialization. Compact, but uses `BinaryFormatter`, which is insecure and removed in modern .NET. Avoid for new code.
+- **ActiveXMessageFormatter**: for C++/COM programs that also use the queue.
+- Many teams send JSON text instead (body as a string or bytes), so non-.NET programs can read it.
+
+## Limit
+A message body plus properties cannot exceed **4 MB**.</aside>
+</section>
+<section class="slide" id="s-send" data-id="send" aria-label="Slide 15">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · in C#</p>
+<h2 class="reveal r2 title">Sending and receiving take a few lines with System.Messaging</h2>
+<div class="reveal r3 cols2 top">
+<div><p class="label">Sender</p><pre class="code sm">const string Q = @".\private$\agv.orders";
+if (!MessageQueue.Exists(Q))
+    MessageQueue.Create(Q, true); <span class="c">// transactional</span>
+
+using (var q = new MessageQueue(Q))
+{
+    var order = new Order { Id = 42, To = "B7" };
+    q.Send(order, "order 42",
+        <span class="a">MessageQueueTransactionType.Single</span>);
+}</pre></div>
+<div><p class="label">Receiver</p><pre class="code sm">using (var q = new MessageQueue(Q))
+{
+    q.Formatter = new XmlMessageFormatter(
+        new[] { typeof(Order) });
+    Message m = q.Receive(
+        TimeSpan.FromSeconds(5),
+        <span class="a">MessageQueueTransactionType.Single</span>);
+    var order = (Order)m.Body;
+}</pre></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Receive blocks until a message arrives or the timeout passes, then throws a MessageQueueException.</p>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueue</span><span>15 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+`MessageQueue` is one object per queue. The sender calls `Send(object)`. The receiver calls `Receive()`, which waits for the next message, removes it from the queue, and gives it back. That is all the basic API.
+
+## Key words, sender
+- **System.Messaging**: the .NET Framework assembly for MSMQ. Add a reference to `System.Messaging.dll`. Not available on modern .NET (slide 21).
+- **MessageQueue.Exists / Create**: check and create a local queue by path name. `Create(path, true)` makes it transactional. Creating needs admin rights; production code usually creates queues in the installer, not at run time.
+- **using (var q = ...)**: `MessageQueue` holds a native handle, so dispose it. C++: RAII.
+- **Send(body, label, transactionType)**: the body is serialized by `q.Formatter` (XML by default). The label is &quot;order 42&quot;.
+- **MessageQueueTransactionType.Single**: &quot;wrap just this one call in its own transaction&quot;. Needed for transactional queues. Use `None` for non-transactional ones. Getting this wrong is the dead-letter bug from slide 12.
+
+## Key words, receiver
+- **Formatter**: the receiver must set a formatter that knows the body type, or `m.Body` throws.
+- **Receive(timeout, transactionType)**: blocks the thread. If nothing arrives in 5 seconds it throws `MessageQueueException` with `MessageQueueErrorCode.IOTimeout`. Catch that specific code and loop; it is normal, not an error.
+- **Peek()**: like Receive, but leaves the message in the queue.
+- **m.Body**: deserializes and returns the object; cast it to your type.
+
+## Nearest C++ idea
+`Send` is `queue.push(x)`, `Receive` is a blocking `pop` with `condition_variable::wait_for`.</aside>
+</section>
+<section class="slide" id="s-tx" data-id="tx" aria-label="Slide 16">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · transactions</p>
+<h2 class="reveal r2 title">A transaction makes receive, work and send happen together, or not at all</h2>
+<pre class="reveal r3 code" style="margin-top:40px">using (var tx = new MessageQueueTransaction())
+{
+    tx.Begin();
+    Message m = ordersQ.Receive(TimeSpan.FromSeconds(5), tx);   <span class="c">// taken, but only tentatively</span>
+    var order = (Order)m.Body;
+
+    int agv = ChooseAgv(order);                                  <span class="c">// your logic</span>
+    assignQ.Send(new Assignment(order.Id, agv), tx);             <span class="c">// not visible yet</span>
+
+    <span class="a">tx.Commit();</span>   <span class="c">// now both happen</span>
+}  <span class="c">// no Commit (exception, crash)? Abort: the order goes back into ordersQ</span></pre>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Exactly-once means MSMQ will not lose or duplicate the message. Your own code must still avoid doing outside work twice.</p>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueueTransaction</span><span>16 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Imagine the dispatcher takes an order out of the queue and then crashes before it sends the AGV assignment. Without a transaction, the order is gone. With a transaction, the receive is only tentative: if the code does not reach `Commit`, MSMQ puts the order back as if nothing happened. Receive, send and commit form one unit: all or nothing.
+
+## Key words on this slide
+- **MessageQueueTransaction**: an MSMQ-only (&quot;internal&quot;) transaction. It can include several queues on the same PC.
+- **Begin / Commit / Abort**: start, make permanent, cancel. `Dispose` without `Commit` aborts.
+- **Tentative receive**: during the transaction the message is hidden from other receivers but not deleted.
+- **Send inside the transaction**: the assignment is not delivered until commit. If the transaction aborts, it is never sent.
+- **Poison message**: a message that always makes your code throw. It returns to the queue, is received again, throws again, forever. Protect against it: count retries (e.g. by keeping a counter keyed by message `Id`) and move the message to an &quot;error&quot; queue after a few tries.
+
+## External transactions
+- To include a database update in the same unit, use `TransactionScope` with `MessageQueueTransactionType.Automatic`. This uses the **Distributed Transaction Coordinator (MSDTC)**, which is slower and harder to set up. Modern .NET has limited distributed transaction support, so this is one more reason MSMQ code stays on .NET Framework.
+
+## Exactly once, honestly
+MSMQ guarantees the message is delivered once. If your code moves an AGV and then the transaction aborts, the message comes back and the AGV could be told twice. Design handlers to be **idempotent**: doing the same message twice has the same effect as once (for example, check whether order 42 is already assigned).
+
+## Nearest C++ idea
+A database transaction, or RAII guard whose destructor rolls back unless `commit()` was called.</aside>
+</section>
+<section class="slide" id="s-loop" data-id="loop" aria-label="Slide 17">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 MSMQ · in a service</p>
+<h2 class="reveal r2 title">A service usually runs one receive loop per queue</h2>
+<pre class="reveal r3 code" style="margin-top:40px"><span class="c">// inside ExecuteAsync or the worker thread from slide 8</span>
+while (!stop.IsCancellationRequested)
+{
+    try
+    {
+        using (var tx = new MessageQueueTransaction())
+        {
+            tx.Begin();
+            var m = q.Receive(TimeSpan.FromSeconds(1), tx);   <span class="c">// short timeout: check stop often</span>
+            Handle((Order)m.Body);
+            tx.Commit();
+        }
+    }
+    catch (MessageQueueException e) <span class="a">when (e.MessageQueueErrorCode == MessageQueueErrorCode.IOTimeout)</span>
+    { <span class="c">/* queue was empty: loop and check stop again */</span> }
+}</pre>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueue.Receive</span><span>17 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+This is the pattern you will most likely find in existing MSMQ code: a loop that waits a short time for a message, handles it, commits, and repeats until the service is asked to stop. The short timeout is what lets the service stop quickly.
+
+## Key words on this slide
+- **Receive loop**: one thread per queue that pulls messages one at a time. Simple and keeps order.
+- **Short timeout (1 second)**: `Receive` cannot be cancelled by a token, so the loop wakes every second to check `stop`. This links slide 10&#x27;s &quot;stop when asked&quot; rule to MSMQ.
+- **catch ... when (...)**: an **exception filter**. It catches only the timeout error; other errors (queue deleted, access denied) still go up. C++ has no direct equivalent; you would catch and rethrow.
+- **IOTimeout**: the error code for &quot;nothing arrived in time&quot;. In this loop it is normal, not an error.
+
+## Other receive styles you may see
+- **BeginReceive / ReceiveCompleted**: an event-based, asynchronous style: `q.ReceiveCompleted += handler; q.BeginReceive();` and in the handler call `EndReceive`, then `BeginReceive` again. It does not support transactional receives directly, so code that uses it on transactional queues often uses `BeginPeek` and then a transactional `Receive`.
+- **Several threads on one queue**: faster, but messages may be processed out of order.
+- **Peek then Receive by Id**: look at the next message without removing it, decide, then `ReceiveById`.
+
+## Nearest C++ idea
+A consumer thread with `while (!stop_requested) { if (queue.wait_pop_for(item, 1s)) handle(item); }`.</aside>
+</section>
+<section class="slide" id="s-flow" data-id="flow" aria-label="Slide 18">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 MSMQ · underneath</p>
+<h2 class="reveal r2 title">Underneath, each PC's queue manager stores the message, then forwards it</h2>
+<svg style="margin-top:24px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flow-title flow-desc" width="1680" height="576" viewBox="-8 -8 1680 576" xmlns:c2pa="http://c2pa.org/manifest"><title id="flow-title">Store and forward</title><desc id="flow-desc">PC 1&#x27;s queue manager stores the message on disk, sends it over TCP 1801 to PC 2&#x27;s queue manager, which stores it in the destination queue until the receiver takes it.</desc><defs><marker id="flow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="flow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="flow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="flow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="0" width="780" height="445" fill="#F4F4F2"/><text x="20" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">PC 1 · SENDER</text><rect rx="12" x="884" y="0" width="780" height="445" fill="#F4F4F2"/><text x="904" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">PC 2 · RECEIVER</text><path d="M356 130L410 130" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#flow-default)"/><path d="M580 190L580 300" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#flow-default)"/><path d="M750 360L824 360Q832 360 832 352L832 138Q832 130 840 130L914 130" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#flow-accent)"/><path d="M1084 190L1084 300" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#flow-default)"/><path d="M1254 360L1324 360" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#flow-default)"/><text x="596.5" y="253.4" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" text-anchor="start">1</text><text x="848.5" y="253.4" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" text-anchor="start">2</text><text x="1100.5" y="253.4" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" text-anchor="start">3</text><text x="1281.0" y="343.5" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" text-anchor="middle">4</text><rect rx="9" x="16" y="70" width="340" height="120" fill="#FFFFFF"/><rect rx="9" x="16" y="70" width="340" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="40" y="107" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Sender app</text><text x="40" y="143" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">calls Send()</text><text x="40" y="175" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">via mqrt.dll</text><rect rx="9" x="410" y="70" width="340" height="120" fill="#FFFFFF"/><rect rx="9" x="410" y="70" width="340" height="120" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="434" y="107" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Queue manager</text><text x="434" y="143" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">MSMQ service</text><text x="434" y="175" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">mqsvc.exe</text><rect rx="9" x="410" y="300" width="340" height="120" fill="#FFFFFF"/><rect rx="9" x="410" y="300" width="340" height="120" fill="#F4F4F2" stroke="#111111" stroke-width="3"/><text x="434" y="353" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Outgoing queue</text><text x="434" y="389" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">on disk, waits for PC 2</text><rect rx="9" x="914" y="70" width="340" height="120" fill="#FFFFFF"/><rect rx="9" x="914" y="70" width="340" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="938" y="107" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Queue manager</text><text x="938" y="143" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">MSMQ service</text><text x="938" y="175" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">mqsvc.exe</text><rect rx="9" x="914" y="300" width="340" height="120" fill="#FFFFFF"/><rect rx="9" x="914" y="300" width="340" height="120" fill="#F4F4F2" stroke="#111111" stroke-width="3"/><text x="938" y="353" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">agv.orders</text><text x="938" y="389" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">on disk at PC 2</text><rect rx="9" x="1324" y="300" width="310" height="120" fill="#FFFFFF"/><rect rx="9" x="1324" y="300" width="310" height="120" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1348" y="353" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Receiver app</text><text x="1348" y="389" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">calls Receive()</text><text x="0" y="500" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="600" text-anchor="start">1 Store on disk.  2 Send over TCP 1801, retry until PC 2 confirms.  3 Store in the queue.  4 Receiver takes it.</text><text x="0" y="542" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">Same PC? Step 2 disappears: the queue manager writes straight into the local queue.</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTphMmNmMmZmMy04Y2NiLTQ5ZjMtYWJiOS0wYzRmN2U2MTQyNjkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaC/yiD/C5VNYlnVf9IrccOEAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxYWRmZmJjYi05MDQwLTQ0NTctOTRkZi0yMmE1ZDdjNTVjNmNscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoluqG1m14mJt1TN/s7I1YXwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggwKsWnCNhYSXT6OzT/dlLsl3OE341vNHBO0tecoig2nOkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaOxdaprWL2dXp1H1gQnyDFYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIFw5rYSLNNDv9sOLHryDCXhbf6wJUEVb04itDunnm9AsZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRlSZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmEyY2YyZmYzLThjY2ItNDlmMy1hYmI5LTBjNGY3ZTYxNDI2OS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjUxYTdkNDA3LTQxZTctNDQ2Mi05NGE0LTYyYjdjNzI3MDQ4MXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDAqxacI2FhJdPo7NP92UuyXc4TfjW80cE7S15yiKDac6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggfRI4gxDjNFNqSaf+Jb7GfCqYwOAsJrwwpIOIIXIom6SiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg1fVt0Yr56/uZbsrXZp7WTlu8JAIItADEH0Ow+fsyhDZ0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMpoW9eFeFD++3akR+65/W4g3+D+n6Yj4K2+ARmxib2zvZBJ9Ik05mHDu3kWF/q6uZEy+lPmAzbPcuXSJaKhhzs=</c2pa:manifest></metadata></svg>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing architecture</span><span>18 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+Your program never sends a message over the network itself. It hands the message to the **queue manager**, the MSMQ service running on its own PC. The queue manager saves it to disk first, and only then tries to deliver it. If the other PC is off, the message simply waits. This &quot;save, then forward&quot; approach is called **store and forward**, like a postal system with a post office in every town.
+
+## The four steps
+- 1. **Store**: `Send` calls the MSMQ runtime library (`mqrt.dll`) inside your process, which passes the message to the local queue manager over a local channel. For a remote queue, the queue manager puts it in an **outgoing queue** on disk, then `Send` returns. Your program can now exit.
+- 2. **Forward**: the queue manager connects to the other PC&#x27;s queue manager on **TCP port 1801** (MSMQ&#x27;s own protocol) and sends the message. The receiver confirms with an acknowledgement at the session level. Without confirmation, it retries, with growing intervals, for as long as the message&#x27;s time limit allows.
+- 3. **Store at destination**: PC 2&#x27;s queue manager writes the message into the destination queue on its disk. For transactional messages, extra acknowledgements and sequence numbers make sure each message is stored exactly once and in order.
+- 4. **Receive**: the receiver&#x27;s `Receive` asks its local queue manager for the next message.
+
+## Same PC (the common IPC case)
+If sender and receiver are on the same PC, there is no outgoing queue and no network: the queue manager writes straight into the local queue. Everything else (disk storage, transactions, waiting for the receiver) is the same.
+
+## Key words
+- **Queue manager (QM)**: the core of the MSMQ service `mqsvc.exe`. One per PC.
+- **mqrt.dll**: the MSMQ runtime. `System.Messaging` is a .NET wrapper around it. C++ programs can call it directly (`MQSendMessage`, `MQReceiveMessage`).
+- **Ports**: TCP 1801 for messages; RPC ports (135, 2101, 2103, 2105) for remote reads and admin; UDP 1801 and 3527 for some features. Firewalls must allow these between PCs.</aside>
+</section>
+<section class="slide" id="s-storage" data-id="storage" aria-label="Slide 19">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 MSMQ · underneath</p>
+<h2 class="reveal r2 title">Messages live in memory-mapped files in the MSMQ storage folder</h2>
+<div class="reveal r3 cols2 top" style="margin-top:56px">
+<div class="rows">
+<div class="row"><span class="k">p0000001.mq</span><span class="v">Recoverable and transactional messages</span></div>
+<div class="row"><span class="k">r0000001.mq</span><span class="v">Express messages that did not fit in memory</span></div>
+<div class="row"><span class="k">j0000001.mq</span><span class="v">Journal copies</span></div>
+<div class="row"><span class="k">l0000001.mq</span><span class="v">Index of free space in p and j files</span></div>
+<div class="row"><span class="k">MQTrans.lg1/2</span><span class="v">State of open transactions</span></div>
+</div>
+<div class="item"><h3>C:\Windows\System32\msmq\storage</h3><p class="desc">Each .mq file is up to 4 MB and is mapped into the service's memory. The service, not your code, reads and writes them.</p><p class="kw">memory-mapped files · storage quota</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">A queue that nobody reads keeps growing until the quota is full. Then every Send on the PC fails.</p>
+<div class="footer"><span>Source: Microsoft Learn, MSMQ Storage Folder Files</span><span>19 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+MSMQ keeps messages in a set of files on disk, in a folder owned by the MSMQ service. These are not one file per queue; they are shared blocks of up to 4 MB each that hold messages from all queues. The service maps them into memory, so reading and writing is fast, and the disk copy makes them survive a restart.
+
+## The files
+- **p*.mq (persistent)**: recoverable messages, including all transactional ones.
+- **r*.mq**: express (non-recoverable) messages normally stay in RAM; this file is only overflow when RAM is short. They are not kept across a restart.
+- **j*.mq**: journal messages (copies of removed messages, if journaling is on).
+- **l*.mq**: a bitmap index that tells the service which parts of the p and j files are in use.
+- **MQTrans.lg1 / lg2, MQInSeqs.lg1 / lg2**: logs for open transactions and for the order of received transactional messages. Two files each, written alternately, so one is always intact.
+- **QMLog**: a history of queue manager processing.
+
+## Key words
+- **Memory-mapped file**: a file the OS maps into a process&#x27;s address space, so the process reads it like memory. C++: `CreateFileMapping` / `MapViewOfFile`, or `mmap` on Linux.
+- **Storage quota**: a limit on total message storage for the PC (set in Message Queuing properties), plus optional per-queue limits. When it is full, sends fail with &quot;insufficient resources&quot;.
+- **Fragmentation**: MSMQ needs free space inside the 4 MB files; a few very old messages can keep whole files alive. That is why stuck queues should be purged.
+
+## Practical rules
+- Never edit or copy these files by hand while the service runs.
+- Watch queue lengths. A dead receiver service shows up as a growing queue, not as an error.
+- Turn journaling off unless someone reads the journal.</aside>
+</section>
+<section class="slide" id="s-inspect" data-id="inspect" aria-label="Slide 20">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 MSMQ · inspecting</p>
+<h2 class="reveal r2 title">You can look inside queues without writing code</h2>
+<table class="reveal r3 tt" style="margin-top:40px" data-compact="1"><tbody>
+<tr><th>Task</th><th>Where or command</th></tr>
+<tr><td>Browse queues and messages</td><td class="m">compmgmt.msc → Services and Applications → Message Queuing</td></tr>
+<tr><td>Is MSMQ running?</td><td class="m">Get-Service MSMQ</td></tr>
+<tr class="hl"><td>Queue lengths</td><td class="m">Get-MsmqQueue -QueueType Private | ft QueueName, MessageCount</td></tr>
+<tr><td>Read one message</td><td class="m">Get-MsmqQueue -Name agv.orders | Receive-MsmqQueue -Peek -RetrieveBody</td></tr>
+<tr><td>Empty a queue</td><td class="m">Get-MsmqQueue -Name agv.orders | Clear-MsmqQueue</td></tr>
+<tr><td>Dead letters</td><td class="m">System Queues → Transactional dead-letter messages</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, MSMQ PowerShell module</span><span>20 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+When the system misbehaves, the first question is usually &quot;are messages piling up somewhere?&quot; You can answer it with the Computer Management window or a few PowerShell commands, without touching the code.
+
+## Each row
+- **Computer Management (compmgmt.msc)**: expand Services and Applications, then Message Queuing. You see Outgoing Queues, Private Queues, System Queues. Open a queue to see its messages with label, priority, size and arrival time. Right-click a queue for Properties (including **Security**, where you grant a service account Send/Receive rights), and All Tasks, Purge.
+- **Get-Service MSMQ**: the MSMQ service status. If it is stopped, every send and receive fails.
+- **Get-MsmqQueue**: lists queues with `MessageCount`. `ft` is short for `Format-Table`. A count that keeps rising means the receiver is down or too slow.
+- **Receive-MsmqQueue -Peek -RetrieveBody**: shows the next message, including its body, without removing it. Without `-Peek` it removes the message, so be careful on a real system.
+- **Clear-MsmqQueue**: deletes all messages. Only on test machines, or when you are sure.
+- **Dead-letter queues**: under System Queues. If messages &quot;disappear&quot;, look here first; the message&#x27;s class property says why it failed (for example, sent to a transactional queue without a transaction).
+- **Outgoing queues**: messages waiting for another PC. Their state shows &quot;Connected&quot;, &quot;Waiting to connect&quot; or &quot;Inactive&quot;. Stuck outgoing queues usually mean a firewall or name problem.
+
+## Key words
+- **Purge**: delete all messages in a queue.
+- **MSMQ PowerShell module**: installed with MSMQ on Windows 8 / Server 2012 and later. Also `New-MsmqQueue`, `Send-MsmqQueue`, `Set-MsmqQueueAcl`.</aside>
+</section>
+<section class="slide" id="s-dotnet" data-id="dotnet" aria-label="Slide 21">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Today · .NET versions</p>
+<h2 class="reveal r2 title">System.Messaging exists only on .NET Framework</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Stay on .NET Framework</h3><p class="desc">System.Messaging keeps working on 4.8. The usual choice for an existing system.</p><p class="kw mono">System.Messaging.dll · .NET Framework 4.8</p></div>
+<div class="item"><h3>Community port</h3><p class="desc">A copy of System.Messaging for modern .NET, same API, different namespace. Not supported by Microsoft.</p><p class="kw mono">MSMQ.Messaging · Experimental.System.Messaging</p></div>
+<div class="item"><h3>Through a framework</h3><p class="desc">Libraries that wrap MSMQ for modern .NET, often as one transport among others.</p><p class="kw mono">CoreWCF.MSMQ · NServiceBus MSMQ transport</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Microsoft closed the request to port System.Messaging to .NET Core in October 2019.</p>
+<div class="footer"><span>Source: Particular Software blog, MSMQ is dead (2020); NuGet package pages</span><span>21 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+If a codebase uses `System.Messaging`, it targets **.NET Framework** (the old, Windows-only .NET, last version 4.8). Microsoft decided not to bring `System.Messaging` to modern .NET (.NET Core, .NET 5 to 10). So a project that wants both MSMQ and modern .NET must use a third-party package.
+
+## The three options
+- **Stay on .NET Framework 4.8**: still supported as part of Windows, gets security fixes, but no new features. Our AGV-FMS project uses .NET 10, so this code could not be dropped into it directly.
+- **Community ports**:
+  - `MSMQ.Messaging` (MIT licence, github.com/weloytty/MSMQ.Messaging): a port of the original code to .NET Standard 2.0, which modern .NET can use. Change `using System.Messaging;` to `using MSMQ.Messaging;` and most code compiles. Last updated in 2022.
+  - `Experimental.System.Messaging`: a similar port.
+  - Risk: no Microsoft support; it still needs MSMQ installed on Windows.
+- **Frameworks**:
+  - `CoreWCF.MSMQ`: MSMQ binding for CoreWCF, the community port of WCF server to modern .NET. Useful if an existing system uses WCF with `netMsmqBinding`.
+  - **NServiceBus** (Particular Software, commercial) has an MSMQ transport and lets you switch later to RabbitMQ or Azure Service Bus with little code change.
+
+## Key words
+- **.NET Framework vs .NET**: two runtimes. Framework is built into Windows, version 4.x. &quot;.NET&quot; (Core) is cross-platform, version 5+. The C# deck covers the modern one.
+- **.NET Standard 2.0**: an API set that both runtimes implement, so one library can serve both.
+
+## How to check a codebase
+Open a `.csproj`: `&lt;TargetFrameworkVersion&gt;v4.8&lt;/TargetFrameworkVersion&gt;` or a reference to `System.Messaging` means .NET Framework.</aside>
+</section>
+<section class="slide" id="s-legacy" data-id="legacy" aria-label="Slide 22">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Today · status</p>
+<h2 class="reveal r2 title">MSMQ still ships with Windows, but nothing new is built on it</h2>
+<div class="reveal r3 cols2">
+<div class="item"><h3>Legacy, still maintained</h3><p class="desc">It is an optional Windows feature that still gets security fixes, but no new features or modern .NET support.</p><p class="kw">Dec 2025: a security update broke MSMQ and needed an urgent fix</p></div>
+<div class="item"><h3>Modern alternatives</h3><p class="desc">Same PC: named pipes or gRPC. Across PCs: a message broker such as RabbitMQ or Azure Service Bus.</p><p class="kw">named pipes · gRPC · RabbitMQ · Azure Service Bus · Kafka</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Security: keep TCP 1801 closed to untrusted networks. A 2023 flaw (QueueJumper) allowed remote code execution through it.</p>
+<div class="footer"><span>Source: Microsoft 365 message center MC1199746; MSRC CVE-2023-21554; Particular Software blog</span><span>22 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+MSMQ is **legacy**: it works, Microsoft still includes it in Windows and fixes security problems, but it is not being developed, and modern .NET does not support it out of the box. Existing systems keep it because it works and replacing it is costly. New systems use other tools.
+
+## Status, with evidence
+- **Still in Windows**: MSMQ is an optional feature in Windows 10/11 and Windows Server. In December 2025 a Windows security update broke MSMQ on several Windows Server versions, and Microsoft shipped an out-of-band fix on 18 December 2025 (message center MC1199746). So it is still in use and still patched.
+- **Not in modern .NET**: the `System.Messaging` port request was closed in 2019 (slide 21). Particular Software, a big MSMQ user, wrote in 2020 that &quot;for all practical purposes, MSMQ is dead&quot; for new systems.
+- **Security**: **CVE-2023-21554 &quot;QueueJumper&quot;** (April 2023) was a critical flaw: anyone who could reach TCP port 1801 could run code on the PC. Patched, but it shows why port 1801 should never be open to the internet.
+
+## Alternatives, by need
+- **Same PC, request/response**: **named pipes** (fast, built into Windows and .NET: `NamedPipeServerStream`) or **gRPC** over named pipes or Unix domain sockets. Both ends must be running.
+- **Same process**: `System.Threading.Channels`, a fast in-memory producer/consumer queue.
+- **Durable queue across PCs, on premises**: **RabbitMQ** (a broker server; queues, acknowledgements, priorities), or **ActiveMQ**.
+- **Cloud**: **Azure Service Bus**, the closest Microsoft equivalent, with queues, topics, transactions and dead-lettering, very similar ideas to MSMQ.
+- **Event streams and replay**: **Kafka**.
+
+## Key words
+- **Message broker**: a central server that holds the queues. MSMQ is different: every PC runs its own queue manager, with no central server.
+
+## For our AGV FMS
+No decision needed now. When we design the WMS link and the AGV link, we can choose between these, and the MSMQ ideas (durable queue, transactions, dead letters) carry over.</aside>
+</section>
+<section class="slide" id="s-three" data-id="three" aria-label="Slide 23">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Today · related ideas</p>
+<h2 class="reveal r2 title">MSMQ, MQTT and ROS 2 share one idea: talk through a name, not a call</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="three-title three-desc" width="1680" height="486" viewBox="-8 -8 1680 486" xmlns:c2pa="http://c2pa.org/manifest"><title id="three-title">Queue, broker, peers</title><desc id="three-desc">MSMQ: a sender puts a message in a queue on disk and one receiver takes it. MQTT: a publisher sends to a broker, which copies it to every subscriber of the topic. ROS 2: nodes find each other and send directly, with no broker.</desc><defs><marker id="three-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="three-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="three-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="three-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="0" width="512" height="470" fill="#F4F4F2"/><text x="20" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">MSMQ · QUEUE</text><rect rx="12" x="576" y="0" width="512" height="470" fill="#F4F4F2"/><text x="596" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">MQTT · BROKER</text><rect rx="12" x="1152" y="0" width="512" height="470" fill="#F4F4F2"/><text x="1172" y="32" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">ROS 2 · DDS PEERS</text><path d="M256 150L256 200" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><path d="M256 300L256 350" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#three-accent)"/><path d="M832 150L832 200" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><path d="M707 300L707 350" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><path d="M957 300L957 350" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><path d="M1283 150L1283 350" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><path d="M1533 150L1533 350" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#three-default)"/><rect rx="9" x="56" y="60" width="400" height="90" fill="#FFFFFF"/><rect rx="9" x="56" y="60" width="400" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="80" y="98" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Sender</text><text x="80" y="134" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">Send()</text><rect rx="9" x="56" y="200" width="400" height="100" fill="#FFFFFF"/><rect rx="9" x="56" y="200" width="400" height="100" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="80" y="243" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Queue</text><text x="80" y="279" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">kept on disk until taken</text><rect rx="9" x="56" y="350" width="400" height="90" fill="#FFFFFF"/><rect rx="9" x="56" y="350" width="400" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="80" y="388" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">One receiver</text><text x="80" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">takes it; then it is gone</text><rect rx="9" x="632" y="60" width="400" height="90" fill="#FFFFFF"/><rect rx="9" x="632" y="60" width="400" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="656" y="98" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Publisher</text><text x="656" y="134" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">to topic agv/7/state</text><rect rx="9" x="632" y="200" width="400" height="100" fill="#FFFFFF"/><rect rx="9" x="632" y="200" width="400" height="100" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="656" y="243" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Broker</text><text x="656" y="279" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">central server</text><rect rx="9" x="592" y="350" width="230" height="90" fill="#FFFFFF"/><rect rx="9" x="592" y="350" width="230" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="616" y="388" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Subscriber</text><text x="616" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">gets a copy</text><rect rx="9" x="842" y="350" width="230" height="90" fill="#FFFFFF"/><rect rx="9" x="842" y="350" width="230" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="866" y="388" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Subscriber</text><text x="866" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">gets a copy</text><rect rx="9" x="1208" y="60" width="400" height="90" fill="#FFFFFF"/><rect rx="9" x="1208" y="60" width="400" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1232" y="98" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Node A</text><text x="1232" y="134" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">publishes /agv_state</text><rect rx="9" x="1168" y="350" width="230" height="90" fill="#FFFFFF"/><rect rx="9" x="1168" y="350" width="230" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1192" y="388" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Node B</text><text x="1192" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">subscribed</text><rect rx="9" x="1418" y="350" width="230" height="90" fill="#FFFFFF"/><rect rx="9" x="1418" y="350" width="230" height="90" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1442" y="388" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Node C</text><text x="1442" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">subscribed</text><text x="1408" y="262" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">no broker</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1OTFkMjNiNC02ODYwLTRhY2ItODgzYS00NjBiZTMyMzVmY2QAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMxqZKoHK1skyA+VEDphbG8AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoyNzliMzRkNC0xMTE2LTQzOTItODg2Mi0zMWE1NDQ1MGIyM2ZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNogTuupVpTG1frBsQ4tojPlwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg2b9UmjE2wzUqe0Yp53ryLqDdRjYwqrBoBTwdFfPOXwekZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaAkSgwSrX05FPbV9s/TpOCYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIJbvxoUq++Si9aA7FBxcTCw8sxDRxBohthm2WD0gssxZZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GR0hZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjU5MWQyM2I0LTY4NjAtNGFjYi04ODNhLTQ2MGJlMzIzNWZjZC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmNkY2MyNTJkLTYwMzgtNGFkYi05ZjAzLWRlOTZhNDFlZjE3MXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDZv1SaMTbDNSp7RinnevIuoN1GNjCqsGgFPB0V885fB6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggBQgiQtEYsUDn6Kw17xUYMtQCVHZWq8UKePGYttRx4oKiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghPqOSG+B5TWgcwbG8f38xHw7Zv+legu1wFtvLuWb1vx0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQLy6EpcQBTQLbYXv7dZ10e+stvPKpvDgwV0akNhPvP/bXejtLWDh3AHuc2Eh5Pcmdmt6onEZRUJvYGGrBIv19dU=</c2pa:manifest></metadata></svg>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Queue: one taker per message. Broker: every subscriber gets a copy. Peers: the same, with no server.</p>
+<div class="footer"><span>Source: Microsoft Learn (MSMQ); OASIS MQTT 5.0; ROS 2 documentation</span><span>23 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+All three are **messaging middleware**: software that carries messages between programs so the programs never call each other&#x27;s functions. The sender only knows a **name** (a queue name or a topic name). It does not know who, or how many, will read the message, or whether they are running right now. That is the shared idea. The difference is what sits in the middle and who gets each message.
+
+## The three pictures
+- **MSMQ (queue)**: the message goes into a queue and waits there, on disk, until **one** receiver takes it. If three receivers read the same queue, each message still goes to only one of them, so they share the work. Nobody waiting? The message just waits.
+- **MQTT (broker)**: a publisher sends to a **topic**, such as `agv/7/state`. A central server, the **broker** (for example Mosquitto, HiveMQ or EMQX), sends a copy to **every** client that subscribed to that topic. Topics can use wildcards: `agv/+/state` means &quot;state of every AGV&quot;.
+- **ROS 2 (peers)**: nodes publish and subscribe to topics too, such as `/agv_state`, but there is **no broker**. Nodes find each other automatically on the network (discovery) and send data directly. By default this uses **DDS**, an industry standard for this kind of peer-to-peer data sharing.
+
+## Key words
+- **Middleware**: the layer between your program and the network that moves messages for you.
+- **Queue**: point to point. One message, one consumer.
+- **Topic / publish-subscribe (pub/sub)**: one message, many consumers. Publishers and subscribers do not know about each other.
+- **Broker**: a central server that receives every message and forwards it. Simple to reason about, but it is one more thing to run and it can be a bottleneck or single point of failure.
+- **DDS (Data Distribution Service)**: the standard ROS 2 uses by default (implementations such as Fast DDS and Cyclone DDS). Since the 2025 release, ROS 2 also offers **Zenoh** as a fully supported alternative, but DDS is still the default.
+
+## Nearest C++ idea
+A queue is a `std::queue` shared by worker threads: each item is popped once. Pub/sub is the observer pattern, like a signal with many connected slots: every slot is called.</aside>
+</section>
+<section class="slide" id="s-compare" data-id="compare" aria-label="Slide 24">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Today · related ideas</p>
+<h2 class="reveal r2 title">Side by side: who gets the message, what sits in the middle</h2>
+<table class="reveal r3 tt" style="margin-top:32px;font-size:26px" data-compact="1"><tbody>
+<tr><th></th><th>MSMQ</th><th>MQTT</th><th>ROS 2</th></tr>
+<tr><td style="white-space:nowrap">Pattern</td><td class="s">Queue: one receiver per message</td><td class="s">Pub/sub on topics</td><td class="s">Pub/sub, plus services and actions</td></tr>
+<tr><td style="white-space:nowrap">In the middle</td><td class="s">A queue manager on every PC</td><td class="s">One central broker</td><td class="s">Nothing: peers find each other</td></tr>
+<tr><td style="white-space:nowrap">Keeps messages</td><td class="s">On disk until taken</td><td class="s">If asked: QoS 1 or 2, retained messages</td><td class="s">A short history, set by QoS</td></tr>
+<tr><td style="white-space:nowrap">Runs on</td><td class="s">Windows only</td><td class="s">Anything, even microcontrollers</td><td class="s">Linux first; also Windows, macOS</td></tr>
+<tr class="hl"><td style="white-space:nowrap">Typical use</td><td>Between Windows services</td><td>IoT; FMS to AGV links (VDA 5050)</td><td>Inside a robot, robot to robot</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: OASIS MQTT 5.0; VDA 5050; ROS 2 documentation</span><span>24 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+The same job, three designs. Pick by asking: should each message reach **one** worker or **everyone** interested? Must it survive a crash? Is there a server in the middle? Which operating systems are involved?
+
+## Row by row
+- **Pattern**: MSMQ is a queue. MQTT and ROS 2 are publish/subscribe. ROS 2 also has **services** (request and reply, like a function call over the network) and **actions** (long tasks such as &quot;drive to B&quot; with progress feedback and cancel).
+- **In the middle**: MSMQ has no central server, but every PC runs its own queue manager (slide 18). MQTT needs one broker that all clients connect to over TCP (port 1883, or 8883 with TLS). ROS 2 nodes discover each other, by default with DDS multicast on the local network.
+- **Keeps messages**:
+  - MSMQ stores recoverable messages on disk until a receiver takes them.
+  - MQTT has three **QoS levels**: 0 = at most once (may be lost), 1 = at least once (may duplicate), 2 = exactly once. A **retained message** is the last value kept by the broker for new subscribers. A **persistent session** keeps messages for a client that is offline for a while. It is not built for long-term storage.
+  - ROS 2 **QoS** settings choose reliable or best-effort delivery and how many past messages to keep (`depth`). With `transient_local` durability, a late subscriber still gets the latest messages. Data is not stored on disk.
+- **Runs on**: MSMQ is a Windows feature. MQTT clients exist for nearly every language and device. ROS 2 targets Ubuntu Linux first, with Windows and macOS also supported.
+- **Typical use**:
+  - MSMQ: reliable work hand-off between processes on Windows servers.
+  - MQTT: sensors, machines and vehicles reporting to a server. **VDA 5050**, the German standard interface between a fleet manager and AGVs, uses MQTT: the fleet manager publishes `order` messages, each AGV publishes `state`.
+  - ROS 2: the software inside a robot (sensors, planning, motor control as separate nodes).
+
+## Can they be mixed?
+Yes, and often are. An AGV may run ROS 2 inside, talk VDA 5050 over MQTT to the fleet manager, while the fleet manager&#x27;s own Windows services hand jobs to each other over MSMQ. Bridges exist between ROS 2 and MQTT.
+
+## For our AGV FMS
+The FMS-to-AGV link is the place where MQTT and VDA 5050 matter most. That is a separate design decision for later.</aside>
+</section>
+<section class="slide" id="s-tryit" data-id="tryit" aria-label="Slide 25">
+<div class="frame ">
+<p class="reveal r1 eyebrow">Try it</p>
+<h2 class="reveal r2 title">A small exercise, on a test PC only</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Turn MSMQ on</h3><p class="desc">Windows Features → Microsoft Message Queue (MSMQ) Server. It is part of Windows; nothing is downloaded.</p></div>
+<div class="item"><span class="num">2</span><h3>Send and peek</h3><p class="desc">Create a private queue in PowerShell, send a message, then look at it in Computer Management.</p></div>
+<div class="item"><span class="num">3</span><h3>Stop and restart</h3><p class="desc">Restart the MSMQ service. Recoverable messages are still there; express ones are gone.</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">On a shared or production system, first ask which queues and services are safe to touch. Never purge a production queue.</p>
+<div class="footer"><span>Source: Microsoft Learn, Install Message Queuing; MSMQ PowerShell module</span><span>25 / 26</span></div>
+</div>
+<aside class="notes">## The idea in plain words
+The fastest way to understand MSMQ is to watch a message sit in a queue. You can do this on any Windows 10/11 Pro PC in about ten minutes, with no code. It changes your PC&#x27;s settings (adds a Windows feature and a service), so do it on a test PC or a VM if you prefer, and you can turn it off again the same way.
+
+## Step 1: turn MSMQ on
+- Start menu, &quot;Turn Windows features on or off&quot;, tick **Microsoft Message Queue (MSMQ) Server**, and keep only &quot;MSMQ Server Core&quot;. OK.
+- Or, in an admin PowerShell: `Enable-WindowsOptionalFeature -Online -FeatureName MSMQ-Server -All`.
+- This installs from Windows itself, not from the internet. Check: `Get-Service MSMQ` shows Running.
+
+## Step 2: send and peek
+In an admin PowerShell:
+- `New-MsmqQueue -Name test.orders -QueueType Private`
+- `$q = Get-MsmqQueue -Name test.orders`
+- `Send-MsmqQueue -InputObject $q -Body &quot;order 42&quot; -Label &quot;test&quot; -Recoverable`
+- `Send-MsmqQueue -InputObject $q -Body &quot;express one&quot; -Label &quot;express&quot;`
+- `Get-MsmqQueue -Name test.orders | ft QueueName, MessageCount` shows 2.
+- Open `compmgmt.msc`, Message Queuing, Private Queues, test.orders, Queue messages. You see both labels.
+
+## Step 3: restart
+- `Restart-Service MSMQ`, then count again: 1. The recoverable message survived on disk; the express one was in memory only. This is slide 19 in action.
+- `Get-MsmqQueue -Name test.orders | Receive-MsmqQueue` removes it.
+
+## Clean up
+`Remove-MsmqQueue -Name test.orders`, and untick the Windows feature if you do not want MSMQ any more.
+
+## Next step with code
+Write a .NET Framework 4.8 console app (or a .NET 10 app with the `MSMQ.Messaging` package) using slide 15&#x27;s code. Adding a NuGet package downloads it from nuget.org.</aside>
+</section>
+<section class="slide" id="s-sources" data-id="sources" aria-label="Slide 26">
+<div class="frame ">
+<p class="reveal r1 eyebrow">Sources</p>
+<h2 class="reveal r2 title">Where to read more</h2>
+<div class="reveal r3 links" style="margin-top:32px;gap:10px;font-size:22px">
+<a href="https://learn.microsoft.com/en-us/dotnet/core/extensions/windows-service" target="_blank">Create a Windows Service using BackgroundService <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/en-us/windows/win32/services/services" target="_blank">Services (Win32): SCM, ServiceMain, accounts <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/en-us/dotnet/api/system.messaging.messagequeue" target="_blank">System.Messaging.MessageQueue class <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/en-us/previous-versions/windows/desktop/legacy/ms711436(v=vs.85)" target="_blank">Message Queuing messages (MSMQ reference) <span class="s">· Microsoft Learn</span></a>
+<a href="https://learn.microsoft.com/en-us/previous-versions/windows/desktop/legacy/ms704178(v=vs.85)" target="_blank">MSMQ storage folder files <span class="s">· Microsoft Learn</span></a>
+<a href="https://particular.net/blog/msmq-is-dead" target="_blank">MSMQ is dead (2020) <span class="s">· Particular Software</span></a>
+<a href="https://www.nuget.org/packages/MSMQ.Messaging" target="_blank">MSMQ.Messaging and CoreWCF.MSMQ packages <span class="s">· NuGet</span></a>
+<a href="https://mc.merill.net/message/MC1199746" target="_blank">MC1199746: MSMQ issue after the December 2025 update <span class="s">· Microsoft 365 message center</span></a>
+<a href="https://msrc.microsoft.com/update-guide/vulnerability/CVE-2023-21554" target="_blank">CVE-2023-21554, MSMQ remote code execution <span class="s">· Microsoft Security Response Center</span></a>
+<a href="https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html" target="_blank">MQTT Version 5.0 specification <span class="s">· OASIS</span></a>
+<a href="https://www.vda.de/dam/jcr%3A09f03b91-13e2-4db3-bf30-4f221710071b/VDA5050-V3.0.0-2025-03.pdf" target="_blank">VDA 5050 interface (version 3.0, 2025) <span class="s">· VDA</span></a>
+<a href="https://discourse.openrobotics.org/t/ros-2-kilted-kaiju-release/43902" target="_blank">ROS 2 Kilted Kaiju release: Zenoh Tier 1, DDS still default <span class="s">· Open Robotics</span></a>
+</div>
+<div class="footer"><span>Source: as listed</span><span>26 / 26</span></div>
+</div>
+<aside class="notes">## How to use these
+- Start with the **BackgroundService** page if you want to write a service in modern .NET; it has a full sample with install commands.
+- The **Win32 Services** pages explain what happens underneath, in C and C++ terms, which should feel natural to you.
+- The **MessageQueue class** page lists every method used in this deck, with examples.
+- The **MSMQ reference** is the old but complete description of queues, messages, transactions and the C API (`MQSendMessage` and friends).
+- The **Particular Software** post is a clear, opinionated explanation of why MSMQ is legacy.
+
+Other NuGet package: https://www.nuget.org/packages/CoreWCF.MSMQ</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 26</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

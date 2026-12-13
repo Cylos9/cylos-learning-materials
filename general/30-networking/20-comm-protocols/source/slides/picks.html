@@ -1,0 +1,30 @@
+<section>
+<p class="eyebrow">Suggested picks for our FMS</p>
+<h2 class="title">One process inside, standard protocols at the edges, adapters in between</h2>
+<div class="cols3">
+<div class="item"><h3>Inside: in-process</h3><p class="desc">Order intake, scheduler, traffic control and GUI feed share one process and talk through channels.</p><p class="kw">Channel&lt;T&gt; · ConcurrentDictionary · records</p></div>
+<div class="item"><h3>Edges: HTTPS, Modbus</h3><p class="desc">REST over HTTPS for the WMS and GUI. Modbus TCP for doors and chargers on a closed network.</p><p class="kw">ASP.NET Core · SignalR · FluentModbus</p></div>
+<div class="item"><h3>Adapters at every edge</h3><p class="desc">UDP for AGVs; WCF proxies and MSMQ only where another system needs them. Each sits behind one C# interface.</p><p class="kw">IAgvLink · IOrderSource · IDoor</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">A proposal for discussion, not a decision. The AGV link choice depends on the vehicles we use.</p>
+<div class="footer"><span>Source: A recommendation for this project</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+This is a suggestion, not a decision. The idea: keep the core of the FMS simple and fast by running it as one process, and put each outside connection behind a small **adapter** class. Then the core never knows whether orders arrive by HTTPS, WCF or MSMQ, or whether AGVs speak UDP or MQTT.
+
+## Keywords
+- **Adapter**: a class that translates between an outside protocol and our own interface. `IAgvLink` might have `SendRoute(agvId, nodes)` and an event `StatusReceived`. A `UdpAgvLink` and a `SimAgvLink` (for the simulator) both implement it.
+- **Records**: C# `record` types are immutable by default, which makes them safe to pass between tasks.
+- **SignalR**: ASP.NET Core library that pushes live updates (AGV positions) to the web GUI.
+- **Closed network**: Modbus has no security, so the PLC network should not be reachable from the office network.
+
+## Why this split
+- **Testing**: with adapters, the simulator can replace real AGVs and doors without changing scheduling or traffic code.
+- **Speed where it matters**: scheduler and traffic control exchange data every tick; in-process makes that free.
+- **Standards where others connect**: a WMS team or a door vendor already knows HTTPS and Modbus.
+
+## Open questions for later
+- Which AGVs, and what protocol do they speak (vendor UDP, VDA 5050 over MQTT, something else)?
+- Must accepted orders survive an FMS restart? If yes, store them in a database at intake.
+- Is there an existing Windows system we must plug into (MSMQ queues, WCF services)?</aside>
+</section>

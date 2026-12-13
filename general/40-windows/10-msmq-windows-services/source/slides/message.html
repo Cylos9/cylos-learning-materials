@@ -1,0 +1,36 @@
+<section>
+<p class="eyebrow">02 MSMQ · messages</p>
+<h2 class="title">A message is a body plus a few useful properties</h2>
+<div class="cols2 wide-left top">
+<table class="tt half" data-compact="1"><tbody>
+<tr><th>Property</th><th>Use</th></tr>
+<tr class="hl"><td class="m">Body</td><td class="s">Your object, turned into bytes by a formatter</td></tr>
+<tr><td class="m">Label</td><td class="s">Short text you can read in the admin tools</td></tr>
+<tr><td class="m">Priority</td><td class="s">0 to 7; higher is received first</td></tr>
+<tr><td class="m">Recoverable</td><td class="s">Write to disk, survive restarts</td></tr>
+<tr><td class="m">TimeToBeReceived</td><td class="s">Expire if nobody reads it in time</td></tr>
+<tr><td class="m">CorrelationId</td><td class="s">Link a reply to its request</td></tr>
+</tbody></table>
+<div class="item"><h3>Formatter</h3><p class="desc">Turns your object into the body bytes and back. Sender and receiver must use the same one.</p><p class="kw mono">XmlMessageFormatter · BinaryMessageFormatter</p><p class="desc" style="margin-top:24px">Limit: 4 MB per message. Send a file path, not the file.</p></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ) and System.Messaging</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+A message is not just your data. It is your data (the **body**) plus a small header of properties that MSMQ understands: how important it is, whether to keep it on disk, how long it may wait, and so on.
+
+## The properties
+- **Body**: the payload. In `System.Messaging` you assign any object; the formatter serializes it.
+- **Label**: a free text up to 250 characters. Handy for debugging, because admin tools show it without decoding the body. Example: "order 42".
+- **Priority**: `MessagePriority.Lowest` (0) to `Highest` (7), default Normal (3). Higher priority messages jump ahead in the queue. **Important: transactional queues ignore priority.** Every transactional message is treated as priority 0. If a design relies on MSMQ priority (for example, urgent orders first), check that the queue is not transactional.
+- **Recoverable**: false by default in `System.Messaging` for non-transactional queues. Messages sent in a transaction are always recoverable.
+- **TimeToBeReceived / TimeToReachQueue**: time limits. An expired message is discarded, or moved to the dead-letter queue if `UseDeadLetterQueue` is true.
+- **CorrelationId** and **ResponseQueue**: for request and reply. The receiver sends the answer to `ResponseQueue`, setting `CorrelationId` to the request's `Id`.
+
+## Formatters
+- **XmlMessageFormatter** (default): XML text. You must tell the receiver which types to expect: `new XmlMessageFormatter(new[] { typeof(Order) })`. Readable and portable.
+- **BinaryMessageFormatter**: .NET binary serialization. Compact, but uses `BinaryFormatter`, which is insecure and removed in modern .NET. Avoid for new code.
+- **ActiveXMessageFormatter**: for C++/COM programs that also use the queue.
+- Many teams send JSON text instead (body as a string or bytes), so non-.NET programs can read it.
+
+## Limit
+A message body plus properties cannot exceed **4 MB**.</aside>
+</section>

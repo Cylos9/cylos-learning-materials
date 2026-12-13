@@ -1,0 +1,20 @@
+<section>
+<p class="eyebrow">05 I/O via Modbus · how it works</p>
+<h2 class="title">The FMS reads and writes numbered I/O signals</h2>
+<svg style="margin-top:48px"></svg>
+<div class="footer"><span>Source: Modbus Organization, Modbus Application Protocol v1.1b3</span><span>1 / 19</span></div>
+<aside>## The idea in plain words
+Modbus is a very simple industrial protocol from 1979 that nearly every PLC, drive and sensor box understands. A device exposes numbered **signals**: on/off bits and 16-bit numbers. The FMS reads or writes them by number. "Set coil 10 to on" might open door 3; "read input 0" tells whether it is open. What each number means is written in the device's documentation (a **register map**), not in the protocol.
+
+## Key words on this slide
+- **Modbus client / server**: the client (the FMS) asks; the server (the PLC) answers. Older documents say **master / slave**. The PLC never starts a conversation.
+- **Coil**: a single on/off output the client can write (open door, start charging).
+- **Discrete input**: a single on/off input the client can only read (door is open, beam broken).
+- **Holding register**: a 16-bit number the client can read and write (a setpoint, a current value). **Input registers** are read-only numbers.
+- **TCP port 502**: Modbus TCP runs over Ethernet. Each request carries a **unit identifier** to pick a device behind a gateway.
+- **Modbus RTU**: the same requests over a serial line (RS-485 or RS-232), on a Windows **COM port**. Only one request at a time on the wire.
+- **Polling**: because the PLC cannot notify, the FMS asks again on a fixed cycle, such as every 100 ms.
+
+## Nearest C++ idea
+Reading and writing memory-mapped hardware registers, except each read is a network round trip.</aside>
+</section>

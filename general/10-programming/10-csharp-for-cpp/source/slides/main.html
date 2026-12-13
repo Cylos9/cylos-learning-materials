@@ -1,0 +1,55 @@
+<section id="main">
+<p class="eyebrow">03 Entry points</p>
+<h2 class="title">Every app has one Main; top-level statements just hide it</h2>
+<div class="cols2 top">
+<div>
+<p class="label">You write: src/AgvSim.Cli/Program.cs</p>
+<pre class="code sm">using AgvSim.Algorithms;
+using AgvSim.Core;
+
+if (args.Length == 0)
+{
+    Console.WriteLine("Usage: …");
+    return 1;
+}
+var scenario = Scenario.Load(args[0]);
+…
+return 0;</pre>
+</div>
+<div>
+<p class="label">The compiler generates</p>
+<pre class="code sm">internal <span class="a">partial</span> class Program
+{
+    static int <span class="a">&lt;Main&gt;$</span>(string[] args)
+    {
+        <span class="c">// your statements</span>
+    }
+}</pre>
+<div class="rows" style="margin-top:32px">
+<div class="row"><span class="k">args</span><span class="v">Command line words after --</span></div>
+<div class="row"><span class="k">return int</span><span class="v">The process exit code</span></div>
+</div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>13 / 21</span></div>
+<aside>## The idea in plain words
+Every C# app starts in one method called **Main**. With **top-level statements** you write only the body, and the compiler wraps it in a hidden class and method for you.
+
+## Key words on this slide
+- **Main**: the entry point, like C++ `main`. The classic form is `static int Main(string[] args) { ... }` inside any class. It may return `void`, `int`, `Task` or `Task&lt;int&gt;`.
+- **Top-level statements**: plain statements at the top of one file, outside any class. The compiler generates `class Program` with a method called `&lt;Main&gt;$`. The odd name is on purpose, so you cannot call it yourself.
+- **args**: the command-line words after `--` in `dotnet run -- ...`. Unlike C++ `argv`, it does not include the program name.
+- **return int**: the process exit code. AgvSim.Cli returns 1 when no scenario file is given and 0 on success.
+- **internal partial class Program**: the generated class is partial, so another file could add members to it (slide 8).
+
+## How the compiler picks the signature
+It looks at what you use: you read `args`, so it takes `string[] args`; you `return 1`, so it returns `int`; if you used `await`, it would become `async Task&lt;int&gt;`.
+
+## In AgvSim
+- `src/AgvSim.Cli/Program.cs`: checks `args`, loads a scenario with `Scenario.Load(args[0])`, runs the simulation, prints a table.
+- `src/AgvSim.Server/Program.cs`: also top-level statements (next slide).
+- Core and Algorithms are libraries: no entry point at all. The Tests project has none either; the test runner is the host.
+
+## Compared with C++
+No global constructor order problem: static fields are set up the first time their class is used, not before `main`.</aside>
+</section>

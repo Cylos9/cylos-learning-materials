@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGV Simulator: How the System Works</title>
+<!-- Fonts: Cylos Design System, Swiss theme (Inter Tight headings, Inter text, JetBrains Mono code) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: Cylos Design System, Swiss
+   White surface, near-black ink, one red accent. Change colours here.
+   =========================================== */
+:root {
+  --stage-bg: #E9E9E6;      /* letterbox around the 16:9 stage */
+  --slide-bg: #FFFFFF;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 0.55s;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED 16:9 STAGE (frontend-slides viewport-base.css, unchanged) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SLIDE LAYOUT
+   Each slide = .slide (1920x1080, visibility switch) > .frame (padding + flex column).
+   The rules below are the deck's shared layout classes.
+   =========================================== */
+.frame { position: relative; width: 1920px; height: 1080px; }
+.frame{box-sizing:border-box;padding:128px 128px 160px;background:var(--surface);color:var(--ink);font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column}
+:root{--surface:#FFFFFF;--surface-raised:#F4F4F2;--ink:#111111;--ink-muted:#3D3D3D;--ink-subtle:#6E6E6E;--rule:#111111;--rule-soft:#E2E2E0;--accent:#C8241B;--accent-2:#1F4E8C}
+.eyebrow{margin:0;font-size:24px;font-weight:500;color:var(--accent)}
+.title{margin:24px 0 0;max-width:1600px;font-family:'Inter Tight',Arial,sans-serif;font-size:60px;line-height:1.12;font-weight:700;letter-spacing:-0.015em;color:var(--ink)}
+.display{margin:24px 0 0;font-family:'Inter Tight',Arial,sans-serif;font-size:84px;line-height:1.02;font-weight:700;letter-spacing:-0.025em;color:var(--ink)}
+.lead{margin:40px 0 0;max-width:1300px;font-size:32px;line-height:1.4;color:var(--ink-muted)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:96px;margin-top:72px}
+.cols2.wide-left{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:64px;margin-top:72px}
+.grid3x2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:64px;row-gap:40px;margin-top:56px}
+.item{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
+.item h3{margin:0;font-family:'Inter Tight',Arial,sans-serif;font-size:36px;line-height:1.1;font-weight:600;color:var(--ink)}
+.item .desc{margin:0;font-size:28px;line-height:1.42;color:var(--ink-muted)}
+.item .kw,.kw{margin:0;font-size:24px;line-height:1.4;color:var(--ink-subtle)}
+.grid3x2 .item{padding-top:22px;gap:10px}
+.grid3x2 .item h3{font-size:32px}
+.grid3x2 .item .desc{font-size:26px}
+.num{font-family:'Inter Tight',Arial,sans-serif;font-size:48px;line-height:1;font-weight:700;color:var(--accent)}
+.spacer{flex:1}
+.callout{margin:0;padding-top:24px;border-top:1px solid var(--rule-soft);font-size:30px;line-height:1.4;color:var(--ink)}
+.fig{margin-top:48px}
+.footer{position:absolute;left:128px;bottom:64px;width:1664px;display:flex;justify-content:space-between;font-size:24px;color:var(--ink-subtle)}
+.cover .cover-bar{width:240px;height:24px;background:var(--accent);margin-bottom:56px}
+.cover .lead{max-width:1200px}
+.meta{margin:0;font-size:24px;color:var(--ink-subtle)}
+.mono,code{font-family:'JetBrains Mono',Consolas,monospace}
+.code{margin:0;padding:28px 32px;background:var(--surface-raised);font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.5;color:var(--ink);white-space:pre}
+.code .c{color:var(--ink-subtle)}
+.code .a{color:var(--accent)}
+.sig{margin:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;line-height:1.45;color:var(--accent)}
+.label{margin:0 0 20px;font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt{margin-top:56px;width:1664px;border-collapse:collapse;font-size:28px}
+.tt th{text-align:left;padding:18px 24px 18px 0;border-bottom:2px solid var(--rule);font-size:24px;font-weight:600;color:var(--ink-subtle)}
+.tt td{padding:20px 24px 20px 0;border-bottom:1px solid var(--rule-soft);color:var(--ink);vertical-align:top;line-height:1.35}
+.tt td.m{font-family:'JetBrains Mono',Consolas,monospace;font-size:25px;white-space:nowrap}
+.tt td.s{color:var(--ink-muted)}
+.tt tr.hl td{color:var(--accent)}
+.tt.half{width:100%;margin-top:0}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--rule-soft);font-size:26px;line-height:1.35}
+.row:first-child{border-top:2px solid var(--rule)}
+.row .k{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;color:var(--ink)}
+.row .v{color:var(--ink-muted)}
+a{color:var(--accent)}
+.tt[data-compact] td{padding:14px 24px 14px 0}
+
+svg.fig { display: block; flex-shrink: 0; max-width: none; max-height: none; }
+
+/* ===========================================
+   ENTRANCE ANIMATION
+   Top-level blocks fade up in sequence when a slide becomes visible.
+   =========================================== */
+.reveal { opacity: 0; transform: translateY(24px);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.r1 { transition-delay: 0.04s; } .r2 { transition-delay: 0.10s; } .r3 { transition-delay: 0.18s; }
+.r4 { transition-delay: 0.26s; } .r5 { transition-delay: 0.34s; } .r6 { transition-delay: 0.42s; }
+@media print { .reveal { opacity: 1 !important; transform: none !important; }
+  .thumbs, .notes-panel, .notes-grip, .deck-controls, .progress, .edit-toggle, .edit-hotzone { display: none !important; } }
+
+/* ===========================================
+   SPEAKER NOTES
+   Hidden in the slide; press N to show the current slide's notes in a panel.
+   =========================================== */
+.slide aside.notes { display: none; }
+/* Notes never cover the slide: when open, the slide shrinks into the space left over.
+   Wide window: panel on the right. Tall or narrow window: panel at the bottom. */
+.notes-panel { position: fixed; overflow-y: auto; display: none;
+  background: #FFFFFF; padding: 20px 32px 56px;
+  font: 400 16px/1.6 Inter, system-ui, sans-serif; color: #111111; z-index: 1100; }
+.notes-panel.open { display: block; }
+.notes-panel.side { top: 0; right: 0; bottom: 0; width: var(--notes-w, 34vw); border-left: 2px solid #111111; padding-top: 56px; }
+.notes-panel.bottom { left: 0; right: 0; bottom: 0; height: var(--notes-h, 45vh); border-top: 2px solid #111111; }
+.deck-stage { transition: transform 0.3s var(--ease-out); }
+body.resizing .deck-stage { transition: none; }
+/* Slide list (T): thumbnails on the left; the slide shrinks into the space beside it. */
+.thumbs { position: fixed; left: 0; top: 0; bottom: 0; width: 224px; overflow-y: auto; display: none; z-index: 1050;
+  background: #F4F4F2; border-right: 1px solid #D6D6D3; padding: 0 12px 24px 8px; }
+.thumbs.open { display: block; }
+.panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 -12px 12px -8px; padding: 12px 8px 10px 10px; background: #F4F4F2;
+  font: 600 13px/1 Inter, system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6E6E; }
+.panel-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-close { width: 30px; height: 30px; flex: none; border: 1px solid #B5B5B3; background: #FFFFFF; color: #3D3D3D;
+  font: 400 22px/1 Inter, system-ui, sans-serif; cursor: pointer; padding: 0; }
+.panel-close { opacity: 0.35; transition: opacity 0.2s; }
+.panel-close:hover, .panel-close:focus-visible { opacity: 1; border-color: #111111; color: #111111; }
+.panel-close:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; }
+.np-close { position: sticky; top: 0; float: right; margin: -4px -12px 0 12px; z-index: 2; }
+.thumb { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 12px; padding: 0; border: 0;
+  background: none; cursor: pointer; font: 500 12px/1 Inter, system-ui, sans-serif; color: #6E6E6E; text-align: right; }
+.thumb-n { width: 18px; flex: none; padding-top: 2px; }
+.thumb-box { position: relative; display: block; text-align: left; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #FFFFFF;
+  outline: 1px solid #D6D6D3; }
+.thumb-box .frame { position: absolute; left: 0; top: 0; transform: scale(var(--ts, 0.0916667)); transform-origin: 0 0; pointer-events: none; }
+.thumb-box .reveal { opacity: 1; transform: none; transition: none; }
+.thumb:hover .thumb-box { outline: 2px solid #6E6E6E; }
+.thumb.on { color: #C8241B; }
+.thumb.on .thumb-box { outline: 3px solid #C8241B; }
+.thumb:focus-visible { outline: none; } .thumb:focus-visible .thumb-box { outline: 3px solid #1F4E8C; }
+body.resizing { user-select: none; }
+.notes-grip { position: fixed; z-index: 1150; display: none; touch-action: none; }
+.notes-grip.open { display: block; }
+.notes-grip.side { width: 12px; top: 0; bottom: 0; height: 100vh; cursor: col-resize; }
+.notes-grip.bottom { height: 12px; left: 0; right: 0; width: 100vw; cursor: row-resize; }
+.notes-grip::after { content: ''; position: absolute; background: #B5B5B3; }
+.notes-grip.side::after { left: 4px; top: 50%; width: 4px; height: 48px; margin-top: -24px; }
+.notes-grip.bottom::after { top: 4px; left: 50%; height: 4px; width: 48px; margin-left: -24px; }
+.notes-grip:hover::after, body.resizing .notes-grip::after { background: #C8241B; }
+.notes-panel .np-body { max-width: none; width: 100%; }  /* notes text fills the panel as it is resized */
+.notes-panel .np-head { display: block; font-weight: 600; font-size: 13px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #C8241B; margin-bottom: 8px; }
+.notes-panel h4 { margin: 18px 0 4px; font: 600 17px/1.3 'Inter Tight', Inter, sans-serif; color: #111111; }
+.notes-panel p { margin: 0 0 10px; }
+.notes-panel ul { margin: 0 0 10px; padding-left: 20px; }
+.notes-panel li { margin: 0 0 6px; }
+.notes-panel code { font: 400 14px/1.4 'JetBrains Mono', Consolas, monospace; background: #F4F4F2; padding: 1px 4px; }
+.notes-panel strong { font-weight: 600; }
+
+/* ===========================================
+   DECK CHROME (outside the stage): progress bar, counter, hints
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #C8241B; z-index: 1000;
+  transition: width 0.3s var(--ease-out); }
+.deck-controls { top: 14px; bottom: auto; left: auto; right: 16px; transform: none; display: flex; gap: 14px; align-items: center;
+  font: 500 13px/1 Inter, system-ui, sans-serif; color: #3D3D3D; background: rgba(255,255,255,0.92);
+  border: 1px solid #D6D6D3; padding: 8px 12px; opacity: 0; transition: opacity 0.3s; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { font: inherit; color: inherit; background: none; border: 1px solid #B5B5B3;
+  padding: 4px 9px; cursor: pointer; }
+.deck-controls button:hover { border-color: #111111; color: #111111; }
+
+/* ===========================================
+   INLINE EDITING (press E, or hover the top-left corner)
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none;
+  transition: opacity 0.3s; font: 600 13px Inter, sans-serif; background: #FFFFFF; color: #111111;
+  border: 1px solid #111111; padding: 8px 12px; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: #C8241B; border-color: #C8241B; color: #FFFFFF; }
+body.editing [contenteditable="true"] { outline: 1px dashed rgba(200,36,27,0.5); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide active visible" id="s-cover" data-id="cover" aria-label="Slide 1">
+<div class="frame cover">
+<div class="reveal r1 cover-bar"></div>
+<p class="reveal r2 eyebrow">System explainer · milestone 1</p>
+<h1 class="reveal r3 display">AGV simulator: how the system works</h1>
+<p class="reveal r4 lead">Architecture, folders, the tick loop, the plug-in slots, and how the browser talks to the C# engine. Enough detail to rebuild it from scratch.</p>
+<div class="reveal r5 spacer"></div>
+<p class="reveal r6 meta">Cylos · December 2026 · Repo: Cylos9/AGV-FMS, branch milestone-1-skeleton</p>
+</div>
+<aside class="notes">Read top to bottom: what it is, the rules of the world, the big picture, the engine inside, the algorithms, then the server, the GUI and how they talk. Last slides: how to run, how to extend, and the roadmap.</aside>
+</section>
+<section class="slide" id="s-purpose" data-id="purpose" aria-label="Slide 2">
+<div class="frame ">
+<p class="reveal r1 eyebrow">01 What it is</p>
+<h2 class="reveal r2 title">A test bench: one grid world, swappable algorithms, honest numbers</h2>
+<div class="reveal r3 cols3">
+<div class="item"><span class="num">1</span><h3>Simulator</h3><p class="desc">A C# engine moves AGVs on a warehouse grid, tick by tick, while a steady stream of transport tasks arrives.</p><p class="kw">Simulation, TaskGenerator</p></div>
+<div class="item"><span class="num">2</span><h3>Plug-in algorithms</h3><p class="desc">Planning and traffic rules sit in three slots. Swap them by name in a scenario file or in the GUI, without touching the engine.</p><p class="kw">IPathPlanner, ITrafficPlanner, IExecutor</p></div>
+<div class="item"><span class="num">3</span><h3>Measurements</h3><p class="desc">Every run reports throughput, lead time, collisions and wait time, so approaches can be compared on the same map and seed.</p><p class="kw">Metrics, CollisionChecker</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Out of scope for now: smart order assignment (a fixed rule hands out tasks) and real vehicle dynamics.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>2 / 19</span></div>
+</div>
+<aside class="notes">The goal is learning: each algorithm is one small, commented file so its core idea is easy to read. The engine is the same for every algorithm, which keeps comparisons fair.</aside>
+</section>
+<section class="slide" id="s-world" data-id="world" aria-label="Slide 3">
+<div class="frame ">
+<p class="reveal r1 eyebrow">02 Rules of the world</p>
+<h2 class="reveal r2 title">Time is ticks, space is a grid, an AGV is one cell</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>Time</h3><p class="desc">One tick: every AGV moves one cell or waits. All values are integers, and the same seed always gives exactly the same run.</p><p class="kw">Step(), Seed, determinism test</p></div>
+<div class="item"><h3>Space</h3><p class="desc">A grid of square cells, 4-connected (no diagonals). Shelves block cells; P is a pickup cell, D a drop cell, H a parking cell.</p><p class="kw">GridMap, Cell.Neighbours4</p></div>
+<div class="item"><h3>Vehicles</h3><p class="desc">An AGV fills exactly one cell and has no heading or speed in version 1. It carries one load at a time, from pickup to drop.</p><p class="kw">Agent, TransportTask</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Footprints, turning and acceleration come later. The slots stay the same; only the world model grows.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>3 / 19</span></div>
+</div>
+<aside class="notes">Discrete ticks keep every algorithm easy to reason about: a route is just a list of cells, one per tick. Real vehicles come later, once the core ideas are clear.</aside>
+</section>
+<section class="slide" id="s-architecture" data-id="architecture" aria-label="Slide 4">
+<div class="frame ">
+<p class="reveal r1 eyebrow">03 Architecture</p>
+<h2 class="reveal r2 title">Four layers: browser, web server, plug-ins, engine</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ex-arch-title ex-arch-desc" width="1680" height="608" viewBox="-8 -8 1680 608"><title id="ex-arch-title">AGV simulator architecture: four layers</title><desc id="ex-arch-desc">The browser reaches the ASP.NET server through the Vite dev server; the server controls SimulationHost; SimulationHost and the CLI run the Core engine, and algorithms plug into its two slots.</desc><defs><marker id="ex-arch-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ex-arch-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ex-arch-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ex-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="12" x="0" y="400" width="1664" height="192" fill="#F4F4F2"/><text x="20" y="576" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">AGVSIM.CORE · THE SIMULATION ENGINE: OWNS TIME, AGVS AND SAFETY</text><path d="M360 56L456 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-arch-default)" marker-start="url(#ex-arch-default)"/><path d="M816 56L912 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-arch-default)" marker-start="url(#ex-arch-default)"/><path d="M1484 112L1484 208" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-arch-default)"/><path d="M180 320L180 428" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-arch-default)"/><path d="M1484 320L1484 428" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-arch-default)"/><path d="M622 320L622 428" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ex-arch-accent)"/><path d="M1042 320L1042 428" fill="none" stroke="#C8241B" stroke-width="5" marker-end="url(#ex-arch-accent)"/><text x="1500.0" y="168.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">controls</text><text x="196.0" y="382.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="start">runs N ticks</text><text x="1468.0" y="382.4" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="end">calls Step()</text><rect rx="9" x="0" y="0" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Browser</text><text x="24" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">React GUI, draws the map</text><rect rx="9" x="456" y="0" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="456" y="0" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="480" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Vite dev server</text><text x="480" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">:5173, forwards /api</text><rect rx="9" x="912" y="0" width="752" height="112" fill="#FFFFFF"/><rect rx="9" x="912" y="0" width="752" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="936" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Server</text><text x="936" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">ASP.NET Core on :5080 · REST /api/* · SSE /api/stream</text><rect rx="9" x="0" y="208" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="208" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="257" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Cli</text><text x="24" y="293" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">headless run, prints table</text><rect rx="9" x="456" y="208" width="752" height="112" fill="#FFFFFF"/><rect rx="9" x="456" y="208" width="752" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="480" y="257" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Algorithms</text><text x="480" y="293" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">Registry: AStar, Independent, PlanFollower</text><rect rx="9" x="1304" y="208" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="1304" y="208" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1328" y="257" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">SimulationHost</text><text x="1328" y="293" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">clock, 1 to 60 ticks/s</text><rect rx="9" x="24" y="428" width="356" height="112" fill="#FFFFFF"/><rect rx="9" x="24" y="428" width="356" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="48" y="477" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Tasks</text><text x="48" y="513" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">generator + assigner</text><rect rx="9" x="444" y="428" width="356" height="112" fill="#FFFFFF"/><rect rx="9" x="444" y="428" width="356" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="468" y="453.0" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">SLOT</text><text x="468" y="493" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">ITrafficPlanner</text><text x="468" y="529" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">proposes routes</text><rect rx="9" x="864" y="428" width="356" height="112" fill="#FFFFFF"/><rect rx="9" x="864" y="428" width="356" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="888" y="453.0" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">SLOT</text><text x="888" y="493" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">IExecutor</text><text x="888" y="529" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">approves steps</text><rect rx="9" x="1284" y="428" width="356" height="112" fill="#FFFFFF"/><rect rx="9" x="1284" y="428" width="356" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1308" y="477" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Referee</text><text x="1308" y="513" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">collisions + metrics</text><text x="832" y="382" fill="#C8241B" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">plugs in</text></svg>
+<p class="reveal r4 kw" style="margin-top:20px">Red: the slots where algorithms plug in. The CLI and the server are two front doors to the same engine.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>4 / 19</span></div>
+</div>
+<aside class="notes">Arrows mean &quot;calls&quot;. The browser never talks to the engine directly: it calls the server, the server tells SimulationHost what to do, and SimulationHost calls Simulation.Step() on a timer. The CLI skips the web parts entirely and just runs N ticks.</aside>
+</section>
+<section class="slide" id="s-projects" data-id="projects" aria-label="Slide 5">
+<div class="frame ">
+<p class="reveal r1 eyebrow">04 Projects</p>
+<h2 class="reveal r2 title">Five C# projects; every reference points to Core</h2>
+<svg style="margin-top:48px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ex-proj-title ex-proj-desc" width="1680" height="504" viewBox="-8 -8 1680 504"><title id="ex-proj-title">Project references in the AgvSim solution</title><desc id="ex-proj-desc">Server and Cli reference Algorithms, Algorithms and Tests reference Core, and the web app talks to the server over HTTP only.</desc><defs><marker id="ex-proj-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ex-proj-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ex-proj-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ex-proj-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M290 56L416 56" fill="none" stroke="#6E6E6E" stroke-width="4" stroke-dasharray="12,8" marker-end="url(#ex-proj-soft)"/><path d="M596 112L596 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-proj-default)"/><path d="M1052 112L1052 216" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-proj-default)"/><path d="M824 328L824 376" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-proj-default)"/><path d="M1484 112L1484 424Q1484 432 1476 432L1232 432" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-proj-default)"/><text x="345.0" y="40.0" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">HTTP</text><rect rx="9" x="0" y="0" width="290" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="290" height="112" fill="#FFFFFF" stroke="#6E6E6E" stroke-width="3" stroke-dasharray="8,6"/><text x="24" y="33" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">web/</text><text x="24" y="69" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">React + Vite</text><text x="24" y="101" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">TypeScript</text><rect rx="9" x="416" y="0" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="416" y="0" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="440" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Server</text><text x="440" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">API + stream</text><rect rx="9" x="872" y="0" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="872" y="0" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="896" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Cli</text><text x="896" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">console app</text><rect rx="9" x="1304" y="0" width="360" height="112" fill="#FFFFFF"/><rect rx="9" x="1304" y="0" width="360" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1328" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Tests</text><text x="1328" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">xUnit</text><rect rx="9" x="416" y="216" width="816" height="112" fill="#FFFFFF"/><rect rx="9" x="416" y="216" width="816" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="440" y="265" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Algorithms</text><text x="440" y="301" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">plug-ins + Registry + Scenario</text><rect rx="9" x="416" y="376" width="816" height="112" fill="#FFFFFF"/><rect rx="9" x="416" y="376" width="816" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="440" y="425" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">AgvSim.Core</text><text x="440" y="461" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">model, interfaces, engine (no algorithms)</text><text x="0" y="424" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="400" text-anchor="start">Arrow = project reference</text><text x="0" y="456" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="400" text-anchor="start">Dashed = HTTP, not a reference</text></svg>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Core knows nothing about algorithms, HTTP or the GUI. That is why a new algorithm never changes the engine.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>5 / 19</span></div>
+</div>
+<aside class="notes">AgvSim.slnx is the solution file that lists the five C# projects. Server and Cli also reach Core through Algorithms. The web app is not a C# project: it only knows the server&#x27;s URLs and the JSON shapes in api.ts.</aside>
+</section>
+<section class="slide" id="s-folders" data-id="folders" aria-label="Slide 6">
+<div class="frame ">
+<p class="reveal r1 eyebrow">05 Folder structure</p>
+<h2 class="reveal r2 title">One folder per job; one file per algorithm</h2>
+<table class="reveal r3 tt" style="margin-top:40px;font-size:26px" data-compact="1"><tbody><tr><td class="m">src/AgvSim.Core/Model/</td><td class="s">Cell, GridMap, Route, Agent, TransportTask: the data</td></tr><tr><td class="m">src/AgvSim.Core/Interfaces/</td><td class="s">IPathPlanner, ITrafficPlanner, IExecutor: the three slots</td></tr><tr><td class="m">src/AgvSim.Core/Engine/</td><td class="s">Simulation (tick loop), CollisionChecker, Metrics, TaskGenerator, TaskAssigner</td></tr><tr><td class="m">src/AgvSim.Algorithms/</td><td class="s">PathPlanners/, TrafficPlanners/, Executors/, Registry.cs, Scenario.cs</td></tr><tr><td class="m">src/AgvSim.Server/</td><td class="s">Program (endpoints), SimulationHost (clock), Snapshot (JSON shapes)</td></tr><tr><td class="m">src/AgvSim.Cli/</td><td class="s">Program: load a scenario JSON, run it, print metrics</td></tr><tr><td class="m">web/src/</td><td class="s">App, ScenarioForm, GridView, MetricsPanel, api.ts (types + calls)</td></tr><tr><td class="m">tests/AgvSim.Tests/</td><td class="s">Map parsing, A*, collision checks, same-seed determinism (13 tests)</td></tr><tr><td class="m">maps/  scenarios/</td><td class="s">warehouse-small.map, baseline-independent.json</td></tr><tr><td class="m">docs/  .vscode/</td><td class="s">Notes per algorithm and milestone, editor setup</td></tr></tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>6 / 19</span></div>
+</div>
+<aside class="notes">Rule of thumb: Model = nouns, Interfaces = contracts, Engine = the loop that applies the rules. Algorithms live outside Core in their own project, one file each, so you can read an algorithm without reading the engine.</aside>
+</section>
+<section class="slide" id="s-model" data-id="model" aria-label="Slide 7">
+<div class="frame ">
+<p class="reveal r1 eyebrow">06 Data model</p>
+<h2 class="reveal r2 title">Five small types describe the whole world</h2>
+<table class="reveal r3 tt"><thead><tr><th style="width:260px">Type</th><th>Holds</th><th style="width:560px">Key rule</th></tr></thead><tbody><tr><td class="m">Cell</td><td>A grid position (X, Y). A record struct, so two cells with the same X and Y are equal.</td><td class="s">Neighbours4: up, down, left, right</td></tr><tr><td class="m">GridMap</td><td>Width, height, blocked cells, and lists of pickup, drop and parking cells.</td><td class="s">Parsed from a text file, one character per cell</td></tr><tr><td class="m">Route</td><td>The list of cells an AGV will occupy, one per tick, starting where it stands.</td><td class="s">Waiting = the same cell twice; Goal = last cell</td></tr><tr><td class="m">Agent</td><td>Id, Position, Home, Status, Goal, current Plan and PlanStep (index into the plan).</td><td class="s">Only the engine changes it; algorithms read it</td></tr><tr><td class="m">TransportTask</td><td>Pickup cell, drop cell, created tick, completed tick.</td><td class="s">Lead time = completed minus created</td></tr></tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>7 / 19</span></div>
+</div>
+<aside class="notes">Route is not called Path because System.IO.Path already uses that name in C#. A Route always starts at the AGV&#x27;s current cell, so Route.At(step) gives where it should be after that many ticks.</aside>
+</section>
+<section class="slide" id="s-states" data-id="states" aria-label="Slide 8">
+<div class="frame ">
+<p class="reveal r1 eyebrow">07 AGV life cycle</p>
+<h2 class="reveal r2 title">Each AGV loops through five states, one task per loop</h2>
+<svg style="margin-top:72px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ex-states-title ex-states-desc" width="1680" height="288" viewBox="-8 -8 1680 288"><title id="ex-states-title">AGV life cycle in the simulator</title><desc id="ex-states-desc">An AGV goes Idle, ToPickup, Loading, ToDrop, Unloading and back to Idle when its task is done.</desc><defs><marker id="ex-states-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ex-states-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ex-states-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ex-states-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><path d="M280 56L346 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-states-default)"/><path d="M626 56L692 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-states-default)"/><path d="M972 56L1038 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-states-default)"/><path d="M1318 56L1384 56" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-states-default)"/><path d="M1524 112L1524 188Q1524 196 1516 196L148 196Q140 196 140 188L140 112" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-states-default)"/><text x="832.0" y="180.0" fill="#3D3D3D" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="500" text-anchor="middle">task done: completed tick saved, throughput +1</text><rect rx="9" x="0" y="0" width="280" height="112" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="280" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="24" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Idle</text><text x="24" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">to parking</text><rect rx="9" x="346" y="0" width="280" height="112" fill="#FFFFFF"/><rect rx="9" x="346" y="0" width="280" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="370" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">ToPickup</text><text x="370" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">drives empty</text><rect rx="9" x="692" y="0" width="280" height="112" fill="#FFFFFF"/><rect rx="9" x="692" y="0" width="280" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="716" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Loading</text><text x="716" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">waits 3 ticks</text><rect rx="9" x="1038" y="0" width="280" height="112" fill="#FFFFFF"/><rect rx="9" x="1038" y="0" width="280" height="112" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="4"/><text x="1062" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">ToDrop</text><text x="1062" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">drives loaded</text><rect rx="9" x="1384" y="0" width="280" height="112" fill="#FFFFFF"/><rect rx="9" x="1384" y="0" width="280" height="112" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1408" y="49" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Unloading</text><text x="1408" y="85" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" text-anchor="start">waits 3 ticks</text></svg>
+<div class="reveal r4 cols3" style="margin-top:56px">
+<div class="item"><h3>Start a task</h3><p class="desc">TaskAssigner gives the oldest waiting task to the nearest idle AGV. Its goal becomes the pickup cell.</p><p class="kw">Idle to ToPickup</p></div>
+<div class="item"><h3>Arrive</h3><p class="desc">When Position equals Goal, the AGV stands still for HandlingTicks (default 3) to load or unload.</p><p class="kw">HandleArrivals()</p></div>
+<div class="item"><h3>Carry</h3><p class="desc">After loading, the goal becomes the drop cell. Red: the AGV is drawn filled while it carries a load.</p><p class="kw">IsCarrying</p></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>8 / 19</span></div>
+</div>
+<aside class="notes">A new goal means the old plan no longer fits, so the engine asks the traffic planner for a fresh route. Idle AGVs drive back to their own parking cell (Home).</aside>
+</section>
+<section class="slide" id="s-tick" data-id="tick" aria-label="Slide 9">
+<div class="frame ">
+<p class="reveal r1 eyebrow">08 One tick</p>
+<h2 class="reveal r2 title">Simulation.Step() runs the same six phases every tick</h2>
+<div class="reveal r3 grid3x2">
+<div class="item"><span class="num">1</span><h3>New tasks</h3><p class="desc">TaskGenerator adds tasks at TaskRate per tick (0.1 = one every 10 ticks), at random pickup and drop cells.</p></div>
+<div class="item"><span class="num">2</span><h3>Assign</h3><p class="desc">TaskAssigner: oldest waiting task goes to the nearest idle AGV. A fixed rule for now.</p></div>
+<div class="item"><span class="num">3</span><h3>Plan</h3><p class="desc">AGVs whose goal changed get a route from the ITrafficPlanner slot, in one call for all of them.</p></div>
+<div class="item"><span class="num">4</span><h3>Approve</h3><p class="desc">The IExecutor slot returns the ids of AGVs allowed to step. The rest wait in place.</p></div>
+<div class="item"><span class="num">5</span><h3>Move and check</h3><p class="desc">Approved AGVs move one cell. The CollisionChecker compares old and new positions and counts conflicts.</p></div>
+<div class="item"><span class="num">6</span><h3>Arrivals</h3><p class="desc">AGVs at their goal start loading or unloading; finished tasks are recorded in Metrics.</p></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>9 / 19</span></div>
+</div>
+<aside class="notes">Phases 3 and 4 are the only places algorithms run. Everything else is fixed engine code, so two algorithms always face the same tasks at the same ticks.</aside>
+</section>
+<section class="slide" id="s-slots" data-id="slots" aria-label="Slide 10">
+<div class="frame ">
+<p class="reveal r1 eyebrow">09 The three slots</p>
+<h2 class="reveal r2 title">Algorithms only propose; the engine decides and moves</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>IPathPlanner</h3><p class="sig">Route? FindPath(PathRequest r)</p><p class="desc">One AGV, one start, one goal. Knows nothing about other AGVs. Used inside traffic planners.</p><p class="kw">PathRequest(Map, Start, Goal)</p></div>
+<div class="item"><h3>ITrafficPlanner</h3><p class="sig">IReadOnlyDictionary&lt;int, Route&gt; Plan(PlanningContext c)</p><p class="desc">Called when some AGVs need a plan. Sees the whole fleet, so it can coordinate routes in time.</p><p class="kw">PlanningContext(Map, Tick, Agents, AgentsNeedingPlan)</p></div>
+<div class="item"><h3>IExecutor</h3><p class="sig">IReadOnlySet&lt;int&gt; ApproveSteps(ExecutorContext c)</p><p class="desc">Called every tick. Returns the AGVs allowed to take their next step; this is where run-time rules live.</p><p class="kw">ExecutorContext(Map, Tick, Agents); optional OnNewPlans(...)</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Each interface also has a Name, which is how the Registry, scenario files and the GUI find it.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>10 / 19</span></div>
+</div>
+<aside class="notes">Planning (before moving) and execution (while moving) are separate on purpose. Real fleets need both: plans go stale when AGVs run late, so an executor like node reservation keeps them safe anyway.</aside>
+</section>
+<section class="slide" id="s-plugins" data-id="plugins" aria-label="Slide 11">
+<div class="frame ">
+<p class="reveal r1 eyebrow">10 Milestone 1 plug-ins</p>
+<h2 class="reveal r2 title">The first plug-ins are deliberately naive baselines</h2>
+<div class="reveal r3 cols3">
+<div class="item"><h3>AStar</h3><p class="desc">Explores cells in order of f = g + h: steps so far plus Manhattan distance to the goal. Ties go to the smaller h.</p><p class="kw">PathPlanners/AStar.cs; PriorityQueue, came-from map</p></div>
+<div class="item"><h3>Independent</h3><p class="desc">Calls the path planner once per AGV, alone. Ignores everyone else, so routes cross and collide.</p><p class="kw">TrafficPlanners/IndependentPlanner.cs</p></div>
+<div class="item"><h3>PlanFollower</h3><p class="desc">Approves every AGV every tick. No run-time safety at all, which is what milestone 2 adds.</p><p class="kw">Executors/PlanFollower.cs</p></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Baseline result (2,000 ticks, 10 AGVs): 98 tasks per 1,000 ticks, but 203 collisions. Traffic control must close that gap.</p>
+<div class="footer"><span>Source: docs/milestone-1.md; docs/algorithms/astar.md</span><span>11 / 19</span></div>
+</div>
+<aside class="notes">A wrong algorithm is not hidden: AGVs still move, and the referee counts every conflict. That is why the baseline shows high throughput with many collisions; a safe algorithm will trade some throughput for zero collisions.</aside>
+</section>
+<section class="slide" id="s-scenario" data-id="scenario" aria-label="Slide 12">
+<div class="frame ">
+<p class="reveal r1 eyebrow">11 Scenario and Registry</p>
+<h2 class="reveal r2 title">A JSON file names the parts; the Registry builds them</h2>
+<div class="reveal r3 cols2 wide-left">
+<div><p class="label">scenarios/baseline-independent.json</p><pre class="code">{
+  "map": "maps/warehouse-small.map",
+  <span class="a">"pathPlanner": "AStar",
+  "trafficPlanner": "Independent",
+  "executor": "PlanFollower",</span>
+  "ticks": 2000,
+  "config": {
+    "agentCount": 10, "seed": 1,
+    "taskRate": 0.1, "handlingTicks": 3
+  }
+}</pre></div>
+<div class="rows">
+<div class="row"><span class="k">1 Read</span><span class="v">CLI or POST /api/reset turns the JSON into a Scenario record.</span></div>
+<div class="row"><span class="k">2 Look up</span><span class="v">Registry maps each name to a factory: "AStar" gives new AStar().</span></div>
+<div class="row"><span class="k">3 Build</span><span class="v">GridMap.Load(map) + SimulationConfig + planner + executor make a new Simulation.</span></div>
+<div class="row"><span class="k">4 Run</span><span class="v">CLI runs "ticks" steps; the server runs until you pause.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>12 / 19</span></div>
+</div>
+<aside class="notes">Registry.cs is the single place that knows the concrete classes. The GUI dropdowns come from GET /api/options, which lists the Registry&#x27;s names, so a new line there shows up everywhere.</aside>
+</section>
+<section class="slide" id="s-referee" data-id="referee" aria-label="Slide 13">
+<div class="frame ">
+<p class="reveal r1 eyebrow">12 Referee and metrics</p>
+<h2 class="reveal r2 title">The engine counts collisions instead of preventing them</h2>
+<div class="reveal r3 cols2" style="grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr)">
+<div><svg style="margin-top:8px" class="fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ex-ref-title ex-ref-desc" width="656" height="272" viewBox="-8 -8 656 272"><title id="ex-ref-title">Vertex and edge conflicts</title><desc id="ex-ref-desc">A vertex conflict is two AGVs in the same cell in the same tick; an edge conflict is two AGVs swapping cells in one tick.</desc><defs><marker id="ex-ref-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ex-ref-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ex-ref-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ex-ref-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="9" x="0" y="64" width="88" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="88" y="64" width="88" height="88" fill="rgba(200,36,27,0.08)" stroke="#C8241B" stroke-width="3"/><rect rx="9" x="176" y="64" width="88" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="44" cy="108" r="22" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="220" cy="108" r="22" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="352" y="64" width="88" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><rect rx="9" x="440" y="64" width="88" height="88" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="396" cy="108" r="22" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><circle cx="484" cy="108" r="22" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="0" y="30" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Vertex conflict</text><text x="352" y="30" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="start">Edge conflict</text><path d="M66 108H116" stroke="#C8241B" stroke-width="4" marker-end="url(#ex-ref-accent)"/><path d="M198 108H148" stroke="#C8241B" stroke-width="4" marker-end="url(#ex-ref-accent)"/><path d="M396 84V60Q396 52 404 52H476Q484 52 484 60V80" fill="none" stroke="#C8241B" stroke-width="4" marker-end="url(#ex-ref-accent)"/><path d="M484 132V156Q484 164 476 164H404Q396 164 396 156V136" fill="none" stroke="#C8241B" stroke-width="4" marker-end="url(#ex-ref-accent)"/><text x="0" y="212" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">two AGVs, same cell,</text><text x="0" y="244" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">same tick</text><text x="352" y="212" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">two AGVs swap cells</text><text x="352" y="244" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="400" text-anchor="start">in one tick</text></svg>
+<p class="kw" style="margin-top:40px;max-width:640px">CollisionChecker compares every pair of AGVs using their positions before and after the move. A red ring and cross mark the cell in the GUI.</p></div>
+<div class="rows"><div class="row"><span class="k">Throughput</span><span class="v">Tasks completed per 1,000 ticks. The main metric.</span></div><div class="row"><span class="k">Mean lead time</span><span class="v">Ticks from task created to dropped.</span></div><div class="row"><span class="k">Collisions</span><span class="v">Vertex and edge conflicts, counted separately.</span></div><div class="row"><span class="k">Wait ticks</span><span class="v">AGV-ticks spent waiting for approval.</span></div><div class="row"><span class="k">Planning ms</span><span class="v">Time per planner call, mean and max.</span></div></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>13 / 19</span></div>
+</div>
+<aside class="notes">Counting instead of blocking keeps algorithms honest: if the engine silently stopped collisions, a broken planner would look fine. Throughput is per 1,000 ticks because the task stream is continuous; there is no &quot;all orders done&quot; moment.</aside>
+</section>
+<section class="slide" id="s-server" data-id="server" aria-label="Slide 14">
+<div class="frame ">
+<p class="reveal r1 eyebrow">13 Server API</p>
+<h2 class="reveal r2 title">The server: REST to control, a stream to report</h2>
+<table class="reveal r3 tt" style="margin-top:48px"><thead><tr><th style="width:620px">Endpoint (port 5080)</th><th>What it does</th></tr></thead><tbody><tr><td class="m">GET /api/options</td><td>Names of planners, executors and map files (fills the dropdowns)</td></tr><tr><td class="m">GET /api/scenario, /api/map</td><td>The current scenario and the map rows</td></tr><tr><td class="m">GET /api/state</td><td>One Snapshot: tick, AGVs, collisions, metrics</td></tr><tr><td class="m">POST /api/reset</td><td>Body = scenario JSON. Builds a new Simulation</td></tr><tr><td class="m">POST /api/play, /pause, /step</td><td>Start the clock, stop it, or advance exactly one tick</td></tr><tr><td class="m">POST /api/speed/{n}</td><td>Ticks per second, 1 to 60</td></tr><tr><td class="m">GET /api/stream</td><td>Server-Sent Events: a new Snapshot after every change</td></tr></tbody></table>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>14 / 19</span></div>
+</div>
+<aside class="notes">Program.cs maps the URLs. SimulationHost is a background service: one Simulation, a lock, and a timer that calls Step() at the chosen speed. The lock matters: the timer thread and HTTP requests can touch the simulation at the same time. Every endpoint takes the lock, does its small job, and releases it.</aside>
+</section>
+<section class="slide" id="s-flow" data-id="flow" aria-label="Slide 15">
+<div class="frame ">
+<p class="reveal r1 eyebrow">14 Communication</p>
+<h2 class="reveal r2 title">REST calls go in; snapshots stream out</h2>
+<svg style="margin-top:40px" class="reveal r3 fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ex-flow-title ex-flow-desc" width="1680" height="576" viewBox="-8 -8 1680 576"><title id="ex-flow-title">Browser, server and engine messages</title><desc id="ex-flow-desc">The browser posts reset and play to the server, which drives SimulationHost; each Step changes the simulation and the server pushes a new snapshot to the browser over the open event stream.</desc><defs><marker id="ex-flow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3D3D3D"/></marker><marker id="ex-flow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8241B"/></marker><marker id="ex-flow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E8C"/></marker><marker id="ex-flow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6E6E6E"/></marker></defs><rect rx="9" x="40" y="376" width="1600" height="176" fill="none" stroke="#6E6E6E" stroke-width="2"/><text x="172" y="410" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="600" letter-spacing="0.08em" text-anchor="start">LOOP · EVERY 1/SPEED S</text><path d="M150 84L150 560" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M640 84L640 560" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M1110 84L1110 560" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M1514 84L1514 560" fill="none" stroke="#B5B5B3" stroke-width="2" stroke-dasharray="8,8"/><path d="M150 156L634 156" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M640 156L1104 156" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M1110 156L1508 156" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M150 244L634 244" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M150 340L634 340" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M640 340L1104 340" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M1110 460L1508 460" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M1110 524L646 524" fill="none" stroke="#3D3D3D" stroke-width="4" marker-end="url(#ex-flow-default)"/><path d="M640 524L156 524" fill="none" stroke="#C8241B" stroke-width="5" stroke-dasharray="12,8" marker-end="url(#ex-flow-accent)"/><text x="395.0" y="140.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">POST /api/reset</text><text x="875.0" y="140.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">Reset(scenario)</text><text x="1312.0" y="140.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">new (Registry)</text><text x="395.0" y="228.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">GET /api/stream</text><text x="395.0" y="324.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">POST /api/play</text><text x="875.0" y="324.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">Play()</text><text x="1312.0" y="444.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">Step()</text><text x="875.0" y="508.5" fill="#111111" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">changed</text><text x="395.0" y="508.0" fill="#C8241B" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="22" font-weight="400" text-anchor="middle">data: {Snapshot}</text><rect rx="9" x="0" y="0" width="300" height="84" fill="#FFFFFF"/><rect rx="9" x="0" y="0" width="300" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="150.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">Browser</text><rect rx="9" x="490" y="0" width="300" height="84" fill="#FFFFFF"/><rect rx="9" x="490" y="0" width="300" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="640.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">Server endpoints</text><rect rx="9" x="960" y="0" width="300" height="84" fill="#FFFFFF"/><rect rx="9" x="960" y="0" width="300" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1110.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">SimulationHost</text><rect rx="9" x="1364" y="0" width="300" height="84" fill="#FFFFFF"/><rect rx="9" x="1364" y="0" width="300" height="84" fill="#FFFFFF" stroke="#111111" stroke-width="3"/><text x="1514.0" y="51" fill="#111111" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" text-anchor="middle">Simulation</text><text x="395" y="280" fill="#6E6E6E" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="400" text-anchor="middle">stays open</text></svg>
+<p class="reveal r4 kw" style="margin-top:16px">In development every /api call goes browser to Vite (:5173), which forwards it to the server (:5080). Red dashed: pushed by the server.</p>
+<div class="footer"><span>Source: docs/web-gui-flow.md</span><span>15 / 19</span></div>
+</div>
+<aside class="notes">Server-Sent Events is a plain HTTP response that never ends: the server writes &quot;data: JSON&quot; plus a blank line each time something changes. The browser&#x27;s EventSource reads each message and React redraws. Simpler than WebSockets because data only flows one way.</aside>
+</section>
+<section class="slide" id="s-frontend" data-id="frontend" aria-label="Slide 16">
+<div class="frame ">
+<p class="reveal r1 eyebrow">15 Web GUI</p>
+<h2 class="reveal r2 title">The GUI only draws the Snapshots it receives</h2>
+<div class="reveal r3 cols2" style="grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:72px">
+<div><p class="label">One Snapshot (shortened)</p><pre class="code">{ "tick": 412, "running": true,
+  "planner": "Independent",
+  "agents": [{ "id": 3,
+    "position": {"x": 12, "y": 4},
+    "status": "ToDrop",
+    "carrying": true,
+    "remainingRoute": [ ... ] }],
+  "collisions": [ ... ],
+  "metrics": { "throughput": 98.0, ... }
+}</pre></div>
+<div class="rows"><div class="row" style="grid-template-columns:230px 1fr"><span class="k">api.ts</span><span class="v">TypeScript copies of the server's JSON shapes, plus fetch calls</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">App.tsx</span><span class="v">Opens the stream, keeps the latest Snapshot, lays out the page</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">ScenarioForm</span><span class="v">Dropdowns and numbers; sends POST /api/reset</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">GridView</span><span class="v">SVG map, 26 px per cell; draws cells, AGVs, routes</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">MetricsPanel</span><span class="v">Shows the metrics block of each Snapshot</span></div></div>
+</div>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 kw">Drawing rules: hollow circle = empty AGV, filled = carrying, red ring and cross = collision this tick. Snapshot.cs and api.ts must always match.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>16 / 19</span></div>
+</div>
+<aside class="notes">No simulation logic lives in the browser. If you rebuilt the GUI in another framework, only api.ts and the drawing would change; the server would not notice.</aside>
+</section>
+<section class="slide" id="s-spec" data-id="spec" aria-label="Slide 17">
+<div class="frame ">
+<p class="reveal r1 eyebrow">16 Map file and defaults</p>
+<h2 class="reveal r2 title">A map is a text file; the defaults fit on one card</h2>
+<div class="reveal r3 cols2" style="gap:80px;margin-top:56px">
+<div><p class="label">maps/warehouse-small.map (top rows)</p><pre class="code"><span class="c"># . free  @ shelf  P pickup
+# D drop  H parking</span>
+H.............................
+H..P.P.P.P..P.P.P.P..P.P.P....
+H..@@@@@@@..@@@@@@@..@@@@@@...
+H..@@@@@@@..@@@@@@@..@@@@@@..D
+H..P.P.P.P..P.P.P.P..P.P.P....</pre>
+<p class="kw" style="margin-top:24px">One character per cell, one line per row, # starts a comment. Row 0 is the top.</p></div>
+<div class="rows"><div class="row" style="padding:14px 0"><span class="k">Map</span><span class="v">warehouse-small: 30 x 20 cells</span></div><div class="row" style="padding:14px 0"><span class="k">AgentCount</span><span class="v">10 AGVs, start on parking cells</span></div><div class="row" style="padding:14px 0"><span class="k">Seed</span><span class="v">1 (same seed = same run)</span></div><div class="row" style="padding:14px 0"><span class="k">TaskRate</span><span class="v">0.1 tasks per tick</span></div><div class="row" style="padding:14px 0"><span class="k">HandlingTicks</span><span class="v">3 to load, 3 to unload</span></div><div class="row" style="padding:14px 0"><span class="k">Ticks</span><span class="v">2,000 per CLI run</span></div><div class="row" style="padding:14px 0"><span class="k">Ports</span><span class="v">server 5080, GUI 5173</span></div><div class="row" style="padding:14px 0"><span class="k">Speed</span><span class="v">1 to 60 ticks per second</span></div></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>17 / 19</span></div>
+</div>
+<aside class="notes">Pickup cells sit next to shelves (the shelf itself is blocked), drop stations are on the right edge, parking is the left column. Edit the text file to make a new map; GridMap.Parse checks the characters.</aside>
+</section>
+<section class="slide" id="s-extend" data-id="extend" aria-label="Slide 18">
+<div class="frame ">
+<p class="reveal r1 eyebrow">17 Run and extend</p>
+<h2 class="reveal r2 title">Run with three commands; extend with one class</h2>
+<div class="reveal r3 cols2" style="margin-top:56px">
+<div><p class="label">Run (from the repo root)</p><pre class="code">dotnet build
+dotnet test
+dotnet run --project src/AgvSim.Cli <span class="c">\</span>
+  -- scenarios/baseline-independent.json
+
+<span class="c"># GUI: two terminals</span>
+dotnet run --project src/AgvSim.Server
+cd web; npm run dev
+<span class="c"># then open http://localhost:5173</span></pre></div>
+<div class="rows">
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">1</span><span class="v">Add a class, for example Executors/NodeReservation.cs, that implements IExecutor. Start the file with a comment stating its core idea.</span></div>
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">2</span><span class="v">Add one line to Registry.cs: its Name and a factory. It now appears in the GUI dropdown and in scenario files.</span></div>
+<div class="row" style="grid-template-columns:70px 1fr"><span class="num" style="font-size:40px">3</span><span class="v">Add a test and a scenario JSON, run both, and compare its metrics with the baseline.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>18 / 19</span></div>
+</div>
+<aside class="notes">VS Code has matching tasks (build, test, web dev) and two debug configurations: &quot;CLI: baseline scenario&quot; and &quot;Server (API on :5080)&quot;. Set a breakpoint in Simulation.Step() to watch one tick happen.</aside>
+</section>
+<section class="slide" id="s-roadmap" data-id="roadmap" aria-label="Slide 19">
+<div class="frame ">
+<p class="reveal r1 eyebrow">18 Roadmap</p>
+<h2 class="reveal r2 title">Each milestone adds one idea and measures it</h2>
+<table class="reveal r3 tt"><thead><tr><th style="width:240px">Milestone</th><th>Adds</th><th style="width:640px">What you learn</th></tr></thead><tbody><tr class=""><td class="m">M1 (done)</td><td>Engine, A*, Independent, PlanFollower, GUI</td><td class="s">How a simulator, a planner and an executor fit together</td></tr><tr class="hl"><td class="m">M2 (next)</td><td>Rolling node reservation (3 ahead), deadlock detector</td><td class="s">The common industry method, and why it can deadlock</td></tr><tr class=""><td class="m">M3</td><td>Space-time A*, prioritized planning, random delays</td><td class="s">Planning in time; what delays do to plans</td></tr><tr class=""><td class="m">M4</td><td>SIPP, windowed (RHCR-style) planning, ADG executor</td><td class="s">Faster planning, replanning, robust execution</td></tr><tr class=""><td class="m">M5</td><td>CBS, PIBT, batch experiments, comparison page</td><td class="s">Optimal vs fast; comparing approaches fairly</td></tr></tbody></table>
+<div class="reveal r4 spacer"></div>
+<p class="reveal r5 callout">Milestone 2 changes no engine code: one executor, one detector, two Registry lines.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>19 / 19</span></div>
+</div>
+<aside class="notes">Node reservation: an AGV reserves the next 3 nodes of its route and releases a node when it reaches the following one. Deadlocks appear when reservations form a cycle, which the detector will find and report.</aside>
+</section>
+</main>
+</div>
+
+<div class="progress" id="progress"></div>
+<nav class="thumbs" id="thumbs" aria-label="All slides"></nav>
+<div class="notes-grip side" id="thumbsGrip" title="Drag to resize the slide list (double-click to reset)" role="separator" aria-label="Resize slide list"></div>
+<div class="notes-panel" id="notesPanel" aria-live="polite"></div>
+<div class="notes-grip" id="notesGrip" title="Drag to resize the notes (double-click to reset)" role="separator" aria-label="Resize speaker notes"></div>
+<nav class="deck-controls" aria-label="Deck controls">
+  <button id="prevBtn" aria-label="Previous slide">&larr;</button>
+  <span id="counter">1 / 19</span>
+  <button id="nextBtn" aria-label="Next slide">&rarr;</button>
+  <button id="thumbsBtn" aria-label="Show slide list">Slides (T)</button>
+  <button id="notesBtn" aria-label="Show speaker notes">Notes (N)</button>
+</nav>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows / Space / PageUp / PageDown / Home / End, N = notes, E = edit.
+   Mouse wheel and swipe also move between slides. URL hash #n opens slide n.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.panel = document.getElementById('notesPanel');
+    this.counter = document.getElementById('counter');
+    this.progress = document.getElementById('progress');
+    this.current = 0;
+    this.setupThumbs(); this.setupStageScale(); this.setupKeys(); this.setupWheel(); this.setupTouch();
+    document.getElementById('prevBtn').onclick = () => this.go(this.current - 1);
+    document.getElementById('nextBtn').onclick = () => this.go(this.current + 1);
+    document.getElementById('notesBtn').onclick = () => this.toggleNotes();
+    const h = parseInt(location.hash.slice(1), 10);
+    this.go(Number.isFinite(h) ? h - 1 : 0, true);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.go(n - 1, true);
+    });
+  }
+  setupStageScale() {
+    const scale = () => {
+      /* Area for the slide = window minus the open notes panel (side if wide, bottom if not). */
+      /* The slide area must always fit the Edit button plus the top-right controls (see VIEWER-SPEC.md). */
+      const ctrEl = document.querySelector('.deck-controls');
+      const MIN_W = Math.max(480, (ctrEl ? ctrEl.offsetWidth : 360) + 120), MIN_H = 240;
+      const tw = Math.round(Math.min(Math.max(this.thumbsW || 224, 140), Math.max(140, Math.min(640, innerWidth * 0.5, innerWidth - MIN_W))));
+      this.thumbs.style.width = tw + 'px';
+      const tg = this.thumbsGrip; tg.classList.toggle('open', !!this.thumbsOpen); tg.style.left = (tw - 6) + 'px';
+      const L = this.thumbsOpen ? tw : 0;
+      if (this.fitThumbs) this.fitThumbs();
+      let W = innerWidth - L, H = innerHeight;
+      const open = this.panel.classList.contains('open');
+      const side = W / innerHeight >= 1.25 && W >= 900;
+      this.panel.classList.toggle('side', side); this.panel.classList.toggle('bottom', !side);
+      /* Panel size: dragged size if any (remembered), else a default. Clamped so both stay usable. */
+      const cl = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const nw = cl(this.notesW || Math.min(Math.max(innerWidth * 0.34, 340), 620), 240, Math.max(240, W - MIN_W));
+      const nh = cl(this.notesH || innerHeight * 0.45, 120, Math.max(120, innerHeight - MIN_H));
+      if (open && side) W = W - Math.round(nw);
+      if (open && !side) H = innerHeight - Math.round(nh);
+      const g = this.grip;
+      g.classList.toggle('open', open); g.classList.toggle('side', side); g.classList.toggle('bottom', !side);
+      g.style.left = side ? (L + W - 6) + 'px' : L + 'px'; g.style.top = side ? '0' : (H - 6) + 'px';
+      this.panel.style.left = side ? '' : L + 'px'; g.style.width = side ? '' : (innerWidth - L) + 'px';
+      this.panel.style.setProperty('--notes-w', (innerWidth - L - W) + 'px');
+      this.panel.style.setProperty('--notes-h', (innerHeight - H) + 'px');
+      const f = Math.min(W / 1920, H / 1080);
+      const x = L + (W - 1920 * f) / 2, y = (H - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+      /* Keep every control inside the slide area, never under a panel. */
+      this.area = { L, W, H };
+      const ctr = document.querySelector('.deck-controls');
+      if (ctr) ctr.style.right = (innerWidth - L - W + 16) + 'px';
+      const et = document.getElementById('editToggle'), hz = document.querySelector('.edit-hotzone');
+      if (et) et.style.left = (L + 16) + 'px';
+      if (hz) hz.style.left = L + 'px';
+      this.progress.style.left = L + 'px';
+      this.progress.style.width = (W * (this.current + 1) / this.slides.length) + 'px';
+    };
+    this.rescale = scale;
+    /* Draggable divider between slide and notes. */
+    this.grip = document.getElementById('notesGrip');
+    try { const m = JSON.parse(localStorage.getItem('deck-notes-size') || '{}'); this.notesW = m.w; this.notesH = m.h; } catch (e) {}
+    this.grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.grip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => {
+        if (this.grip.classList.contains('side')) this.notesW = innerWidth - ev.clientX;
+        else this.notesH = innerHeight - ev.clientY;
+        scale();
+      };
+      const up = () => {
+        this.grip.removeEventListener('pointermove', move); this.grip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-notes-size', JSON.stringify({ w: this.notesW, h: this.notesH })); } catch (e) {}
+      };
+      this.grip.addEventListener('pointermove', move); this.grip.addEventListener('pointerup', up);
+    });
+    this.grip.addEventListener('dblclick', () => { this.notesW = this.notesH = undefined; scale();
+      try { localStorage.removeItem('deck-notes-size'); } catch (e) {} });
+    /* Draggable border of the slide list. */
+    this.thumbsGrip = document.getElementById('thumbsGrip');
+    try { const t = parseFloat(localStorage.getItem('deck-thumbs-w')); if (t) this.thumbsW = t; } catch (e) {}
+    this.thumbsGrip.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.thumbsGrip.setPointerCapture(e.pointerId); document.body.classList.add('resizing');
+      const move = (ev) => { this.thumbsW = ev.clientX; scale(); };
+      const up = () => {
+        this.thumbsGrip.removeEventListener('pointermove', move); this.thumbsGrip.removeEventListener('pointerup', up);
+        document.body.classList.remove('resizing');
+        try { localStorage.setItem('deck-thumbs-w', String(this.thumbsW)); } catch (e) {}
+        this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+      };
+      this.thumbsGrip.addEventListener('pointermove', move); this.thumbsGrip.addEventListener('pointerup', up);
+    });
+    this.thumbsGrip.addEventListener('dblclick', () => { this.thumbsW = undefined; scale();
+      try { localStorage.removeItem('deck-thumbs-w'); } catch (e) {} });
+    scale(); addEventListener('resize', scale);
+  }
+  setupThumbs() {
+    /* PowerPoint-style slide list on the left: live mini copies of each slide. T toggles it. */
+    this.thumbs = document.getElementById('thumbs');
+    const th = document.createElement('div'); th.className = 'panel-head';
+    const tl = document.createElement('span'); tl.textContent = 'Slides';
+    const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'panel-close';
+    tx.title = 'Close the slide list (T)'; tx.setAttribute('aria-label', 'Close the slide list'); tx.textContent = '×';
+    tx.onclick = () => this.toggleThumbs();
+    th.append(tl, tx); this.thumbs.append(th);
+    this.thumbItems = this.slides.map((s, k) => {
+      const b = document.createElement('button'); b.className = 'thumb'; b.type = 'button';
+      b.setAttribute('aria-label', 'Go to slide ' + (k + 1));
+      const n = document.createElement('span'); n.className = 'thumb-n'; n.textContent = k + 1;
+      const box = document.createElement('span'); box.className = 'thumb-box';
+      b.append(n, box); b.onclick = () => { this.go(k); b.blur(); };
+      this.thumbs.append(b); return b;
+    });
+    this.slides.forEach((s, k) => this.fillThumb(k));
+    let pref = null; try { pref = localStorage.getItem('deck-thumbs'); } catch (e) {}
+    this.thumbsOpen = pref ? pref === '1' : innerWidth >= 1000;
+    this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    document.getElementById('thumbsBtn').onclick = () => this.toggleThumbs();
+    /* Preview scale follows the real box width (after padding and any scrollbar), live while resizing. */
+    const fit = () => { const bw = this.thumbItems[0].querySelector('.thumb-box').clientWidth;
+      if (bw) this.thumbs.style.setProperty('--ts', (bw / 1920).toFixed(5)); };
+    this.fitThumbs = fit;
+    try { new ResizeObserver(fit).observe(this.thumbs); } catch (e) { addEventListener('resize', fit); }
+  }
+  fillThumb(k) {
+    const box = this.thumbItems[k].querySelector('.thumb-box');
+    const f = this.slides[k].querySelector('.frame').cloneNode(true);
+    f.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    f.querySelectorAll('[id]').forEach((el) => { if (el.tagName !== 'marker') el.removeAttribute('id'); });
+    f.setAttribute('aria-hidden', 'true');
+    box.replaceChildren(f);
+  }
+  toggleThumbs() {
+    this.thumbsOpen = !this.thumbsOpen; this.thumbs.classList.toggle('open', this.thumbsOpen); document.body.classList.toggle('thumbs-open', this.thumbsOpen);
+    try { localStorage.setItem('deck-thumbs', this.thumbsOpen ? '1' : '0'); } catch (e) {}
+    this.rescale();
+    if (this.thumbsOpen) this.thumbItems[this.current].scrollIntoView({ block: 'nearest' });
+  }
+  editing() { return document.body.classList.contains('editing'); }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.current + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.current - 1); }
+      else if (e.key === 'Home') this.go(0);
+      else if (e.key === 'End') this.go(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.toggleNotes();
+      else if (e.key === 't' || e.key === 'T') this.toggleThumbs();
+    });
+  }
+  setupWheel() {
+    /* Mouse wheel vs touchpad (VIEWER-SPEC.md, Input):
+       - A gesture starts after 180 ms without wheel events. Its first event decides its kind.
+       - Mouse (whole steps: line/page deltaMode, or >= 50 px in one event): every notch moves one slide at once,
+         no lock, so spinning faster moves faster, like clicking the arrows. A merged event worth n notches moves n.
+         notch = the smallest step seen so far (100 px in Chrome/Edge, less when the page is zoomed).
+       - Touchpad (many small deltas): the first event moves one slide; the rest of that swipe, including inertia,
+         is ignored. */
+    let lastEvt = 0, kind = null, notch = 100;
+    addEventListener('wheel', (e) => {
+      if (this.panel.contains(e.target) || this.thumbs.contains(e.target)) return;
+      const k = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? 100 : 1);
+      const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k;
+      const a = Math.abs(d);
+      if (a < 1) return;
+      const now = performance.now(), newGesture = now - lastEvt > 180;
+      lastEvt = now;
+      if (newGesture) kind = (e.deltaMode !== 0 || a >= 50) ? 'mouse' : 'pad';
+      const dir = d > 0 ? 1 : -1;
+      if (kind === 'mouse') {
+        if (a >= 50) notch = Math.min(notch, a);
+        this.go(this.current + dir * Math.max(1, Math.round(a / notch)));
+      } else if (newGesture) {
+        this.go(this.current + dir);
+      }
+    }, { passive: true });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => {
+      /* Swipes inside the slide list, notes or dividers scroll those, not the deck. */
+      if (e.target.closest && e.target.closest('.thumbs, .notes-panel, .notes-grip')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) this.go(this.current + (dx < 0 ? 1 : -1));
+    });
+  }
+  go(i, fromHash) {
+    i = Math.max(0, Math.min(i, this.slides.length - 1));
+    if (this.thumbItems && this.current !== i) this.fillThumb(this.current);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('visible', k === i); });
+    this.current = i;
+    this.counter.textContent = `${i + 1} / ${this.slides.length}`;
+    const aw = this.area ? this.area.W : innerWidth;
+    this.progress.style.width = (aw * (i + 1) / this.slides.length) + 'px';
+    if (!fromHash) { try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* sandboxed viewer (about:srcdoc): skip the hash */ } }
+    this.renderNotes();
+    if (this.thumbItems) this.thumbItems.forEach((t, k) => { t.classList.toggle('on', k === i); if (k === i) { t.setAttribute('aria-current', 'true'); if (this.thumbsOpen) t.scrollIntoView({ block: 'nearest' }); } else t.removeAttribute('aria-current'); });
+  }
+  renderNotes() {
+    /* Notes use a tiny markup: "## " heading, "- " bullet, **bold**, `code`, blank line = new paragraph. */
+    const n = this.slides[this.current].querySelector('aside.notes');
+    const text = n && n.textContent.trim() ? n.textContent : 'No speaker notes for this slide.';
+    this.panel.innerHTML = '';
+    const head = document.createElement('span'); head.className = 'np-head';
+    head.textContent = `Speaker notes · slide ${this.current + 1}`;
+    const body = document.createElement('div'); body.className = 'np-body';
+    const inline = (el, str) => {
+      str.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((part) => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**')) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); el.append(b); }
+        else if (part.startsWith('`') && part.endsWith('`')) { const c = document.createElement('code'); c.textContent = part.slice(1, -1); el.append(c); }
+        else el.append(document.createTextNode(part));
+      });
+    };
+    let ul = null, p = null;
+    text.split('\n').forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { ul = null; p = null; return; }
+      if (line.startsWith('## ')) { ul = null; p = null; const h = document.createElement('h4'); inline(h, line.slice(3)); body.append(h); return; }
+      if (line.startsWith('- ')) { p = null; if (!ul) { ul = document.createElement('ul'); body.append(ul); } const li = document.createElement('li'); inline(li, line.slice(2)); ul.append(li); return; }
+      ul = null;
+      if (!p) { p = document.createElement('p'); body.append(p); } else p.append(document.createTextNode(' '));
+      inline(p, line);
+    });
+    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'panel-close np-close';
+    nx.title = 'Close the notes (N)'; nx.setAttribute('aria-label', 'Close the notes'); nx.textContent = '×';
+    nx.onclick = () => this.toggleNotes();
+    this.panel.append(nx, head, body);
+  }
+  toggleNotes() { this.panel.classList.toggle('open'); this.rescale(); }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITOR
+   E toggles edit mode; edits autosave to this browser.
+   =========================================== */
+const editor = {
+  isActive: false,
+  key: 'fs-edits:' + location.pathname + ':' + document.title,
+  targets() { return document.querySelectorAll('.frame h1, .frame h2, .frame h3, .frame p, .frame li, .frame td, .frame th, .frame .v, .frame .k'); },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    this.targets().forEach((el) => el.setAttribute('contenteditable', this.isActive ? 'true' : 'false'));
+    if (!this.isActive) this.save();
+  },
+  save() {
+    const data = {};
+    this.targets().forEach((el, i) => data[i] = el.innerHTML);
+    try { localStorage.setItem(this.key, JSON.stringify(data)); } catch (e) {}
+  },
+  restore() {
+    let data = null; try { data = JSON.parse(localStorage.getItem(this.key)); } catch (e) {}
+    if (!data) return; this.targets().forEach((el, i) => { if (data[i] !== undefined) el.innerHTML = data[i]; });
+  }
+};
+editor.restore();
+document.addEventListener('input', () => editor.save());
+const editToggle = document.getElementById('editToggle');
+const hotzone = document.querySelector('.edit-hotzone');
+let hideTimeout = null;
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+});
+</script>
+</body>
+</html>

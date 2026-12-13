@@ -1,0 +1,39 @@
+<section id="binobj">
+<p class="eyebrow">02 Build and run</p>
+<h2 class="title">bin is what runs; obj is the build’s scratch space</h2>
+<table class="tt" style="margin-top:40px;font-size:26px" data-compact="1"><tbody>
+<tr><th>File</th><th>Folder</th><th>What it is</th></tr>
+<tr class="hl"><td class="m">AgvSim.Cli.dll</td><td>bin</td><td class="s">Your code as IL plus metadata. This is the program.</td></tr>
+<tr><td class="m">AgvSim.Cli.exe</td><td>bin</td><td class="s">A small native launcher (apphost) that starts .NET and loads the .dll</td></tr>
+<tr><td class="m">AgvSim.Core.dll, …Algorithms.dll</td><td>bin</td><td class="s">Referenced projects, copied next to the app</td></tr>
+<tr><td class="m">*.runtimeconfig.json</td><td>bin</td><td class="s">Which runtime to load: Microsoft.NETCore.App 10.0</td></tr>
+<tr><td class="m">*.deps.json, *.pdb</td><td>bin</td><td class="s">Dependency list for the loader; debug symbols</td></tr>
+<tr><td class="m">project.assets.json</td><td>obj</td><td class="s">Restore result: every package and version, resolved</td></tr>
+<tr><td class="m">*.GlobalUsings.g.cs</td><td>obj</td><td class="s">Generated global using lines</td></tr>
+</tbody></table>
+<div class="spacer"></div>
+<p class="callout">Both are safe to delete; the next build recreates them. Neither belongs in git.</p>
+<p class="kw" style="margin-top:16px">Path: src/AgvSim.Cli/bin/Debug/net10.0/</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>10 / 21</span></div>
+<aside>## The idea in plain words
+Every project gets two folders next to its `.csproj`: **bin** holds what you run, and **obj** holds the build's working files. Both can be deleted at any time; the next build recreates them. Neither belongs in git.
+
+## The files in the table
+- **AgvSim.Cli.dll**: your program, as IL plus metadata. All your code is in here.
+- **AgvSim.Cli.exe**: a small native launcher (the apphost). It finds the installed .NET runtime and asks it to load the `.dll`. Running the `.exe` and running `dotnet AgvSim.Cli.dll` do the same thing.
+- **AgvSim.Core.dll, AgvSim.Algorithms.dll**: the referenced projects, copied next to the app so they are found at run time.
+- **runtimeconfig.json**: tells the launcher which runtime to start, here `Microsoft.NETCore.App 10.0`.
+- **deps.json**: the list of `.dll` files the app needs and where to find them.
+- **.pdb**: debug symbols, so the debugger can map machine code back to your source lines. Same idea as a C++ `.pdb`.
+- **project.assets.json** (obj): the result of restore: every package and version.
+- **GlobalUsings.g.cs** (obj): the generated `using` lines.
+
+## Folder layout
+`bin/&lt;Configuration&gt;/&lt;TargetFramework&gt;/`, for example `bin/Debug/net10.0/`. C++: like a CMake build directory, but one per project, inside the source tree.
+
+## When something is strange
+After switching branches or changing packages, delete `bin` and `obj` in that project and build again. `dotnet publish -c Release` makes a folder you can copy to another computer.
+
+## In AgvSim
+`.vscode/launch.json` points the debugger at `AgvSim.Cli.dll`, not the `.exe`, because the debugger starts the runtime itself.</aside>
+</section>

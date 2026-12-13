@@ -1,0 +1,14 @@
+<section id="folders">
+<p class="eyebrow">09 Folder layout</p>
+<h2 class="title">One solution, one folder per job</h2>
+<pre class="code" style="margin-top:48px;font-size:26px">AGV-FMS/
+  src/AgvSim.Core/          <span class="c">map, agents, tasks, engine, metrics</span>
+  src/AgvSim.Algorithms/    <span class="c">PathPlanners/  TrafficPlanners/  Executors/</span>
+  src/AgvSim.Server/        <span class="c">REST API + live stream</span>
+  src/AgvSim.Cli/           <span class="c">headless batch runner</span>
+  web/                      <span class="c">React + TypeScript (Vite)</span>
+  tests/AgvSim.Tests/
+  maps/  scenarios/  docs/algorithms/</pre>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>maps/ holds MovingAI-style text maps; scenarios/ holds run and experiment JSON; docs/algorithms/ holds one short note per algorithm: idea, pseudocode, pros and cons. The solution file is AgvSim.slnx.</aside>
+</section>

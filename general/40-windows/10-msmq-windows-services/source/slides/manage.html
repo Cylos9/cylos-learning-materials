@@ -1,0 +1,33 @@
+<section>
+<p class="eyebrow">01 Windows services · managing</p>
+<h2 class="title">Manage services with services.msc, sc.exe or PowerShell</h2>
+<table class="tt" style="margin-top:40px" data-compact="1"><tbody>
+<tr><th>Task</th><th>Command (admin terminal)</th></tr>
+<tr><td>Install</td><td class="m">sc.exe create AgvDispatch binPath= "C:\agv\Dispatch.exe" start= auto</td></tr>
+<tr><td>Start, stop, status</td><td class="m">sc.exe start AgvDispatch · sc.exe stop AgvDispatch · sc.exe query AgvDispatch</td></tr>
+<tr><td>Show settings</td><td class="m">sc.exe qc AgvDispatch</td></tr>
+<tr><td>Restart on crash</td><td class="m">sc.exe failure AgvDispatch reset= 0 actions= restart/60000</td></tr>
+<tr><td>Uninstall</td><td class="m">sc.exe delete AgvDispatch</td></tr>
+<tr><td>PowerShell</td><td class="m">Get-Service Agv* · Restart-Service AgvDispatch</td></tr>
+<tr class="hl"><td>GUI and logs</td><td class="m">services.msc · eventvwr.msc</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: Microsoft Learn, Windows services and .NET worker services</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+There are three ways to control services: a window (`services.msc`), a command (`sc.exe`), and PowerShell. They all talk to the same SCM, so use whichever is handy. Installing and changing services needs an administrator terminal.
+
+## Each row
+- **sc.exe create**: writes the registry entry from slide 5. `binPath=` is the full path to the exe. `start= auto` makes it start at boot. **Note the space after every `=`**: `binPath= "..."`. Without the space sc.exe fails. It is an old tool with odd syntax. Add `obj= "NT AUTHORITY\LocalService"` to choose the account.
+- **start / stop / query**: change or show the state. `query` prints STATE: 4 RUNNING, for example.
+- **qc** ("query config"): shows exe path, start type and account.
+- **failure**: recovery actions. `actions= restart/60000` means restart after 60,000 ms. `reset= 0` sets when the failure count resets.
+- **delete**: removes the registry entry. If the service is running, it is removed once it stops.
+- **PowerShell**: `Get-Service`, `Start-Service`, `Stop-Service`, `Restart-Service`, `New-Service`. Friendlier syntax.
+- **services.msc**: the Services window. Double-click a service to see its account (Log On tab) and recovery settings.
+- **eventvwr.msc**: the Event Viewer. Under Windows Logs, System shows SCM messages like "service terminated unexpectedly". Application shows messages the service writes.
+
+## Why "sc.exe" and not "sc"
+In PowerShell, `sc` is an alias for `Set-Content`. Always type `sc.exe` there.
+
+## Nearest Linux idea
+`systemctl start/stop/status/enable`, and `journalctl` for logs.</aside>
+</section>

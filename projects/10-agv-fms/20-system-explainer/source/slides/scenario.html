@@ -1,0 +1,25 @@
+<section id="scenario">
+<p class="eyebrow">11 Scenario and Registry</p>
+<h2 class="title">A JSON file names the parts; the Registry builds them</h2>
+<div class="cols2 wide-left">
+<div><p class="label">scenarios/baseline-independent.json</p><pre class="code">{
+  "map": "maps/warehouse-small.map",
+  <span class="a">"pathPlanner": "AStar",
+  "trafficPlanner": "Independent",
+  "executor": "PlanFollower",</span>
+  "ticks": 2000,
+  "config": {
+    "agentCount": 10, "seed": 1,
+    "taskRate": 0.1, "handlingTicks": 3
+  }
+}</pre></div>
+<div class="rows">
+<div class="row"><span class="k">1 Read</span><span class="v">CLI or POST /api/reset turns the JSON into a Scenario record.</span></div>
+<div class="row"><span class="k">2 Look up</span><span class="v">Registry maps each name to a factory: "AStar" gives new AStar().</span></div>
+<div class="row"><span class="k">3 Build</span><span class="v">GridMap.Load(map) + SimulationConfig + planner + executor make a new Simulation.</span></div>
+<div class="row"><span class="k">4 Run</span><span class="v">CLI runs "ticks" steps; the server runs until you pause.</span></div>
+</div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>12 / 19</span></div>
+<aside>Registry.cs is the single place that knows the concrete classes. The GUI dropdowns come from GET /api/options, which lists the Registry's names, so a new line there shows up everywhere.</aside>
+</section>

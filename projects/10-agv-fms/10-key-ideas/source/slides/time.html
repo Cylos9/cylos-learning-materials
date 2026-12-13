@@ -1,0 +1,12 @@
+<section id="time">
+<p class="eyebrow">05 World model</p>
+<h2 class="title">The floor is a graph; the question is how to treat time</h2>
+<p class="lead">Example: AGV A and B both cross junction J, A at 8 s, B at 20 s.</p>
+<div class="cols3">
+<div class="item"><h3>Discrete ticks</h3><p class="desc">One move per tick. Clash = same node, same tick.</p><p class="kw">MAPF papers · simple</p></div>
+<div class="item"><h3>Time windows</h3><p class="desc">A books J 8–11 s, B 20–23 s. Overlap = wait.</p><p class="kw">accurate · costly, goes stale</p></div>
+<div class="item"><h3>No time</h3><p class="desc">Shortest path, lock J before entering, stop if taken.</p><p class="kw">common in industry · more stops</p></div>
+</div>
+<div class="footer"><span>Source: FMS primer doc; Pratissoli et al., IEEE T-ASE 2024</span><span>8 / 21</span></div>
+<aside>The same floor graph can be planned three ways. Discrete ticks make collision checks trivial (same node, same tick) and are used in most MAPF papers. Time windows book real time intervals on each node, which is accurate but costly and goes stale when AGVs run late. No-time planning just uses shortest paths plus locks, which is robust but causes more stops.</aside>
+</section>

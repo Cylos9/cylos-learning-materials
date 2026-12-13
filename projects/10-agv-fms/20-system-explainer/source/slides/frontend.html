@@ -1,0 +1,21 @@
+<section id="frontend">
+<p class="eyebrow">15 Web GUI</p>
+<h2 class="title">The GUI only draws the Snapshots it receives</h2>
+<div class="cols2" style="grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:72px">
+<div><p class="label">One Snapshot (shortened)</p><pre class="code">{ "tick": 412, "running": true,
+  "planner": "Independent",
+  "agents": [{ "id": 3,
+    "position": {"x": 12, "y": 4},
+    "status": "ToDrop",
+    "carrying": true,
+    "remainingRoute": [ ... ] }],
+  "collisions": [ ... ],
+  "metrics": { "throughput": 98.0, ... }
+}</pre></div>
+<div class="rows"><div class="row" style="grid-template-columns:230px 1fr"><span class="k">api.ts</span><span class="v">TypeScript copies of the server's JSON shapes, plus fetch calls</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">App.tsx</span><span class="v">Opens the stream, keeps the latest Snapshot, lays out the page</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">ScenarioForm</span><span class="v">Dropdowns and numbers; sends POST /api/reset</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">GridView</span><span class="v">SVG map, 26 px per cell; draws cells, AGVs, routes</span></div><div class="row" style="grid-template-columns:230px 1fr"><span class="k">MetricsPanel</span><span class="v">Shows the metrics block of each Snapshot</span></div></div>
+</div>
+<div class="spacer"></div>
+<p class="kw">Drawing rules: hollow circle = empty AGV, filled = carrying, red ring and cross = collision this tick. Snapshot.cs and api.ts must always match.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>16 / 19</span></div>
+<aside>No simulation logic lives in the browser. If you rebuilt the GUI in another framework, only api.ts and the drawing would change; the server would not notice.</aside>
+</section>

@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">Troubleshooting</p>
+<h2 class="title">AGV not answering? Check from the bottom up</h2>
+<div class="cols3"><div class="item"><h3>1. Can I reach it?</h3><p class="desc">Ping the AGV and check arp -a. No reply: Wi-Fi, address, mask or gateway. Wrong MAC: an IP conflict.</p><p class="kw">ping · arp -a · ipconfig</p></div><div class="item"><h3>2. Does the packet arrive?</h3><p class="desc">Capture on the FMS PC. Packets in Wireshark but not in the FMS: firewall or wrong port. No packets: the AGV side.</p><p class="kw">Wireshark · firewall · port</p></div><div class="item"><h3>3. Is the message right?</h3><p class="desc">Compare the bytes with the protocol document: AGV ID, sequence number, length, byte order.</p><p class="kw">framing · endianness · ID</p></div></div>
+<div class="spacer"></div>
+<p class="callout">Change one thing at a time, and write down what you saw at each step. Most faults are found at step 1 or 2.</p>
+<div class="footer"><span>Source: summary of slides 4 to 19</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+Network faults feel mysterious because a lost packet leaves no trace. The cure is to test one layer at a time, from the bottom up, so each step rules out a whole group of causes. If step 1 fails, nothing above it can work, so there is no point reading the FMS's logs yet.
+
+## Step by step
+- **1. Can I reach it?** (layers 1 to 3: radio, MAC, IP)
+  - `ping 192.168.10.12`. Replies with steady times: the path is fine. Timeouts: the AGV is off, out of Wi-Fi coverage, or has a wrong address, mask or gateway.
+  - `arp -a`: is there a MAC address for that IP, and is it the right one (compare with your address list)? A changing or unexpected MAC means two devices share the IP.
+  - `ipconfig`: is the FMS PC itself on the AGV network with the right mask?
+- **2. Does the packet arrive?** (layer 4: ports, firewall)
+  - Run Wireshark on the FMS PC with `ip.addr == 192.168.10.12`.
+  - Status packets visible in Wireshark but the FMS sees nothing: the Windows Firewall is dropping them (Wireshark sees packets before the firewall does), or the FMS is bound to another port, or another program owns the port (`netstat -ano`).
+  - Commands visible leaving but no status coming back: the problem is on the AGV side or the Wi-Fi. Check the AGV's own log or its setup tool.
+- **3. Is the message right?** (application layer)
+  - Compare the captured bytes with the protocol document. Typical bugs: wrong AGV ID, a reused or reset sequence number the AGV ignores, a length field that does not match, or byte order swapped (slide 11).
+
+## Habits that save time
+- Keep the **address list** (slide 13) at hand; half of all faults are a mismatch with it.
+- Make the FMS log, per AGV, the time of the last status packet and the last ack. "Last heard 12 s ago" points to the network; "heard but no ack" points to the protocol.
+- Save a Wireshark capture of a **good** day. Comparing a bad capture with a good one is often the fastest way to see what changed.</aside>
+</section>

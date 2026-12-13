@@ -1,0 +1,7 @@
+<section id="guide">
+<p class="eyebrow">09 Decision guide</p>
+<h2 class="title">Which combination fits which situation</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:760px">Situation</th><th>Use</th></tr></thead><tbody><tr><td>Up to ~20 AGVs, sparse, stable layout</td><td>Rules + reservation (F), or periodic planner (B)</td></tr><tr><td>Dense layout with dead ends</td><td>Planner on reservation with a cycle check (G)</td></tr><tr><td>About 20–100 AGVs on a roadmap</td><td>Windowed planner + reservation executor (C, G)</td></tr><tr><td>Hundreds to thousands on a grid</td><td>PIBT family, guidance weights, LNS (H)</td></tr><tr class="hl"><td>Continuous order stream</td><td>Windowed planner, re-plan every few seconds (C)</td></tr><tr><td>Frequent delays, people nearby</td><td>Reservation + switchable passing orders</td></tr></tbody></table>
+<div class="footer"><span>Source: Traffic control layers doc</span><span>1 / 1</span></div>
+<aside>Where rows disagree, the stricter safety need wins. Further rows in the doc: narrow two-way corridors (horizon covering the longest single-lane drive, one-way lanes, cycle check); free navigation (VDA 5050 v3.0 zones); known batch (route planner + TPG/ADG); reliable timing (k-robust planning + ADG); mixed vendors (VDA 5050 or Open-RMF); compute budget (tight: prioritized or PIBT; generous: windowed PBS or ECBS + LNS).</aside>
+</section>

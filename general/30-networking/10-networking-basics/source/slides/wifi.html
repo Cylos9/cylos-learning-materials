@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Wi-Fi</p>
+<h2 class="title">Wi-Fi is the weakest link: plan for gaps</h2>
+<div class="cols3"><div class="item"><h3>Roaming</h3><p class="desc">As an AGV drives, it hands over from one access point to the next. During the handover, packets are delayed or lost.</p><p class="kw">handover · tens to hundreds of ms</p></div><div class="item"><h3>Delay and loss</h3><p class="desc">Radio noise, metal racks and busy channels cause retries. Delay jumps from 2 ms to 200 ms and back.</p><p class="kw">jitter · retries · 5 GHz</p></div><div class="item"><h3>Design for it</h3><p class="desc">Small messages, sequence numbers, acks with resend, a heartbeat timeout, and a safe stop on the AGV if the FMS goes quiet.</p><p class="kw">heartbeat · timeout · fail-safe</p></div></div>
+<div class="spacer"></div>
+<p class="callout">Measure on the real floor: ping each AGV for an hour while it drives, and look at the worst delays, not the average.</p>
+<div class="footer"><span>Source: IEEE 802.11r fast roaming; typical vendor guidance for AGV Wi-Fi</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+On a cable, packet loss is close to zero and delay is steady. On Wi-Fi in a warehouse, neither is true. Steel racks reflect radio, forklifts and other Wi-Fi networks share the channels, and AGVs keep moving between access points. Most "the AGV stopped for no reason" problems turn out to be Wi-Fi. The FMS and the AGV protocol must expect short gaps and not panic, and must also notice long gaps and act safely.
+
+## Key words on this slide
+- **Access point (AP)**: one Wi-Fi base station; a warehouse needs many to cover the floor.
+- **Roaming (handover)**: the AGV's Wi-Fi client leaves one AP and joins the next one, on the same network name (SSID). A basic handover with WPA2-Enterprise login can take hundreds of milliseconds; with **802.11r fast roaming** or a simple pre-shared key, tens of milliseconds. Packets in that window are delayed or lost.
+- **Jitter**: variation in delay. An average of 5 ms means little if some packets take 300 ms.
+- **Retries**: the radio itself resends a unicast frame several times before giving up. So Wi-Fi loss shows up first as delay, then as loss.
+- **5 GHz**: less crowded than 2.4 GHz, with more channels, but shorter range. Many sites run AGVs on a dedicated 5 GHz SSID.
+- **Heartbeat**: a message sent at a fixed rate (for example the AGV status every 100 ms). Missing several in a row means the link is down.
+- **Timeout**: the time after which the FMS stops trusting an AGV's last known position, for example 1 s. For traffic control, a silent AGV keeps its reserved nodes until it reports again.
+- **Fail-safe**: the AGV itself must stop if it hears nothing from the FMS for a set time, because the FMS cannot command a vehicle it cannot reach.
+
+## For the FMS code
+- Never block a thread waiting for one AGV; one bad link must not slow the others.
+- Log every timeout with the AGV ID, the time and the position. A map of where timeouts happen points straight to the dead spots in Wi-Fi coverage.
+- In the simulator, add **artificial loss and delay** to the fake AGV link, so the FMS logic is tested against the real-world worst case.</aside>
+</section>

@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">04 Today · related ideas</p>
+<h2 class="title">MSMQ, MQTT and ROS 2 share one idea: talk through a name, not a call</h2>
+<svg style="margin-top:40px"></svg>
+<div class="spacer"></div>
+<p class="callout">Queue: one taker per message. Broker: every subscriber gets a copy. Peers: the same, with no server.</p>
+<div class="footer"><span>Source: Microsoft Learn (MSMQ); OASIS MQTT 5.0; ROS 2 documentation</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+All three are **messaging middleware**: software that carries messages between programs so the programs never call each other's functions. The sender only knows a **name** (a queue name or a topic name). It does not know who, or how many, will read the message, or whether they are running right now. That is the shared idea. The difference is what sits in the middle and who gets each message.
+
+## The three pictures
+- **MSMQ (queue)**: the message goes into a queue and waits there, on disk, until **one** receiver takes it. If three receivers read the same queue, each message still goes to only one of them, so they share the work. Nobody waiting? The message just waits.
+- **MQTT (broker)**: a publisher sends to a **topic**, such as `agv/7/state`. A central server, the **broker** (for example Mosquitto, HiveMQ or EMQX), sends a copy to **every** client that subscribed to that topic. Topics can use wildcards: `agv/+/state` means "state of every AGV".
+- **ROS 2 (peers)**: nodes publish and subscribe to topics too, such as `/agv_state`, but there is **no broker**. Nodes find each other automatically on the network (discovery) and send data directly. By default this uses **DDS**, an industry standard for this kind of peer-to-peer data sharing.
+
+## Key words
+- **Middleware**: the layer between your program and the network that moves messages for you.
+- **Queue**: point to point. One message, one consumer.
+- **Topic / publish-subscribe (pub/sub)**: one message, many consumers. Publishers and subscribers do not know about each other.
+- **Broker**: a central server that receives every message and forwards it. Simple to reason about, but it is one more thing to run and it can be a bottleneck or single point of failure.
+- **DDS (Data Distribution Service)**: the standard ROS 2 uses by default (implementations such as Fast DDS and Cyclone DDS). Since the 2025 release, ROS 2 also offers **Zenoh** as a fully supported alternative, but DDS is still the default.
+
+## Nearest C++ idea
+A queue is a `std::queue` shared by worker threads: each item is popped once. Pub/sub is the observer pattern, like a signal with many connected slots: every slot is called.</aside>
+</section>

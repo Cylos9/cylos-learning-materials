@@ -1,0 +1,8 @@
+<section id="ports">
+<p class="eyebrow">04 Ports</p>
+<h2 class="title">You open port 5173; Vite forwards /api to port 5080</h2>
+<svg class="fig" style="margin-top:56px"></svg>
+<p class="kw" style="margin-top:24px">A port is a numbered door on one computer. Only one program can listen at each door.</p>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>Port 5173 belongs to Vite, the dev server (set in web/vite.config.ts). This is the one you open in the browser. Port 5080 belongs to the C# server. Vite forwards every request that starts with /api to 5080, so the page only ever talks to one address. If you see “address already in use”, another program (often an old copy of the server) still holds that port: close it and start again.</aside>
+</section>

@@ -1,0 +1,30 @@
+<section>
+<p class="eyebrow">Your question · many AGVs</p>
+<h2 class="title">One UDP socket, 20 AGVs: the IP picks the AGV</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, UdpClient.SendAsync and ReceiveAsync</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+This is the direct answer to "if there are many AGVs on the network, how does UDP send to the right one?"
+- Every AGV has its **own IP address** (192.168.10.11, .12, .13 and so on). That is what makes it unique.
+- All AGVs can use the **same port** (5000 here), because the port only has to be unique inside one machine, and each AGV is a different machine.
+- The FMS keeps an **AGV table**: AGV number to IP address and port, usually loaded from a config file.
+- To command AGV 2, the FMS looks up its endpoint and calls `SendAsync(bytes, 192.168.10.12:5000)`. The packet's IP header carries `.12`, ARP finds AGV 2's MAC (slide 6), and the switch and access point deliver it only to AGV 2.
+- In the other direction, every status packet arrives at the FMS's one socket with a **sender address**. `ReceiveAsync` gives it to you as `RemoteEndPoint`. Look it up in the reverse table to know which AGV sent it.
+
+## Key words on this slide
+- **AGV table**: a `Dictionary<int, IPEndPoint>` plus the reverse `Dictionary<IPEndPoint, int>`. `IPEndPoint` compares by value, so it works as a key.
+- **One socket**: a single `UdpClient` bound to local port 5000 can send to any number of endpoints. You do not need one socket per AGV (you can, but you then need 20 receive loops).
+- **lookup**: done once per send. Cheap: a dictionary read.
+- **RemoteEndPoint (sender address)**: the source IP and port from the packet's headers, filled in by Windows.
+- **Status from .13**: dashed because any single UDP packet can be lost; the next status replaces it.
+
+## Two good habits
+- **Also put the AGV ID inside the message.** The source address can lie in odd setups (NAT, a Wi-Fi bridge, a simulator running all AGVs on 127.0.0.1 with different ports). Checking that the ID in the data matches the table catches configuration mistakes fast.
+- **The AGV's reply port**: the AGV sends status to the FMS's IP and port, which it must know. Usually it is set in the AGV's config, or the AGV simply replies to whatever address and port the last command came from.
+
+## In a simulator
+Twenty simulated AGVs on one PC cannot all use port 5000 on 127.0.0.1, because a port is unique per machine. Give each one its own port (5011, 5012 ...) and store those in the AGV table. Nothing else in the FMS changes, which is a good reason to keep the table in config.
+
+## Nearest C++ idea
+`sendto(sock, buf, len, 0, (sockaddr*)&agv[2], sizeof(sockaddr_in))` and `recvfrom(sock, buf, len, 0, (sockaddr*)&from, &fromlen)`. Same one socket, different `sockaddr_in` per AGV.</aside>
+</section>

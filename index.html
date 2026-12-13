@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning materials</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#111111; --muted:#3D3D3D; --subtle:#6E6E6E; --rule:#111111; --soft:#E2E2E0; --accent:#C8241B; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#FFFFFF; color:var(--ink); font:400 17px/1.55 Inter, system-ui, sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:72px 40px 96px; }
+  header { border-bottom:2px solid var(--rule); padding-bottom:28px; margin-bottom:48px; }
+  .kicker { font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+  h1 { font:700 48px/1.1 "Inter Tight", Inter, sans-serif; margin:12px 0 16px; letter-spacing:-.01em; }
+  header p { color:var(--muted); max-width:640px; }
+  section { margin-bottom:56px; }
+  h2.part { font:700 28px/1.2 "Inter Tight", Inter, sans-serif; border-bottom:1px solid var(--rule); padding-bottom:12px; }
+  h2.group { font:600 15px/1.2 Inter, sans-serif; text-transform:uppercase; letter-spacing:.06em; color:var(--subtle); margin:32px 0 4px; display:flex; gap:16px; }
+  ul { list-style:none; }
+  .row { display:grid; grid-template-columns:56px 1fr auto; gap:24px; align-items:baseline; padding:18px 0; border-bottom:1px solid var(--soft); }
+  .num { font-variant-numeric:tabular-nums; color:var(--subtle); font-size:15px; }
+  h3 { font:600 19px/1.3 "Inter Tight", Inter, sans-serif; }
+  .text p { color:var(--muted); font-size:15px; margin-top:4px; }
+  .links { display:flex; gap:16px; white-space:nowrap; font-size:15px; }
+  a { color:var(--ink); text-decoration:none; border-bottom:1px solid var(--ink); }
+  a:hover { color:var(--accent); border-color:var(--accent); }
+  a.primary { font-weight:600; }
+  a.quiet { color:var(--subtle); border-color:var(--soft); }
+  footer { border-top:1px solid var(--rule); padding-top:20px; color:var(--subtle); font-size:13px; }
+  @media (max-width:720px) { .row { grid-template-columns:40px 1fr; } .links { grid-column:2; } h1 { font-size:36px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">Learning path</div>
+    <h1>Learning materials</h1>
+    <p>Slide decks and reference notes, grouped by topic. Numbers give the reading order inside each group. In a deck, use the arrow keys to move, N for notes and T for the slide list.</p>
+  </header>
+  <section>
+    <h2 class="part">General</h2>
+    <h2 class="group"><span class="num">10</span>Programming</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>C# for a C++ developer</h3><p>How a C# solution is built and run, explained from a C++ point of view.</p></div>
+        <div class="links"><a class="primary" href="general/10-programming/10-csharp-for-cpp/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/10-programming/10-csharp-for-cpp">Files</a></div>
+      </li>
+    </ul>
+    <h2 class="group"><span class="num">20</span>Software design</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>Practical UML and living design docs</h3><p>Which UML diagrams are worth drawing, the tools for it, and keeping design docs next to the code.</p></div>
+        <div class="links"><a class="primary" href="general/20-software-design/10-uml-editor-tools/deck.html">Deck</a> <a href="general/20-software-design/10-uml-editor-tools/practical-uml.html">Guide</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/20-software-design/10-uml-editor-tools">Files</a></div>
+      </li>
+    </ul>
+    <h2 class="group"><span class="num">30</span>Networking</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>Networking basics for AGV systems</h3><p>IP addresses, subnets, ports, TCP and UDP, firewalls, VLANs and Wi-Fi.</p></div>
+        <div class="links"><a class="primary" href="general/30-networking/10-networking-basics/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/30-networking/10-networking-basics">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">20</span>
+        <div class="text"><h3>How the parts of an FMS talk</h3><p>UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol and in-process threads, and which link each one fits.</p></div>
+        <div class="links"><a class="primary" href="general/30-networking/20-comm-protocols/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/30-networking/20-comm-protocols">Files</a></div>
+      </li>
+    </ul>
+    <h2 class="group"><span class="num">40</span>Windows</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>MSMQ and Windows services</h3><p>What they are, how to use them from C#, and how they run.</p></div>
+        <div class="links"><a class="primary" href="general/40-windows/10-msmq-windows-services/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/40-windows/10-msmq-windows-services">Files</a></div>
+      </li>
+    </ul>
+    <h2 class="group"><span class="num">50</span>Web</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>Web GUI basics</h3><p>How a React and TypeScript web GUI talks to a C# server.</p></div>
+        <div class="links"><a class="primary" href="general/50-web/10-web-gui-basics/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/general/50-web/10-web-gui-basics">Files</a></div>
+      </li>
+    </ul>
+  </section>
+  <section>
+    <h2 class="part">AGV fleet management system</h2>
+    <ul>
+      <li class="row">
+        <span class="num">10</span>
+        <div class="text"><h3>Key ideas</h3><p>The problem a fleet manager solves: task allocation, path planning and robust execution.</p></div>
+        <div class="links"><a class="primary" href="projects/10-agv-fms/10-key-ideas/deck.html">Deck</a> <a href="projects/10-agv-fms/10-key-ideas/primer.html">Primer</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/10-key-ideas">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">20</span>
+        <div class="text"><h3>Simulator: how the system works</h3><p>Architecture, tick loop, states and plugin slots of the simulator.</p></div>
+        <div class="links"><a class="primary" href="projects/10-agv-fms/20-system-explainer/deck.html">Deck</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/20-system-explainer">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">30</span>
+        <div class="text"><h3>Path-planning simulator plan</h3><p>Stack, algorithm roadmap, metrics and open questions.</p></div>
+        <div class="links"><a class="primary" href="projects/10-agv-fms/30-simulator-plan/deck.html">Deck</a> <a href="projects/10-agv-fms/30-simulator-plan/plan.html">Plan</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/30-simulator-plan">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">40</span>
+        <div class="text"><h3>Traffic control layers</h3><p>Route planner, windowed planner and execution rules, and how to combine them.</p></div>
+        <div class="links"><a class="primary" href="projects/10-agv-fms/40-traffic-control/deck.html">Deck</a> <a href="projects/10-agv-fms/40-traffic-control/layers.html">Guide</a> <a href="projects/10-agv-fms/40-traffic-control/research.html">Research</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/40-traffic-control">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">50</span>
+        <div class="text"><h3>Parking locations</h3><p>Where idle AGVs should wait: strategies, layout rules and what fleet managers do.</p></div>
+        <div class="links"><a class="primary" href="projects/10-agv-fms/50-parking/deck.html">Deck</a> <a href="projects/10-agv-fms/50-parking/reference.html">Reference</a> <a href="projects/10-agv-fms/50-parking/research.html">Research</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/50-parking">Files</a></div>
+      </li>
+      <li class="row">
+        <span class="num">60</span>
+        <div class="text"><h3>PC setup</h3><p>Install the tools, get the code, run the tests and start the GUI.</p></div>
+        <div class="links"><a href="projects/10-agv-fms/60-pc-setup/runbook.html">Manual</a> <a class="quiet" href="https://github.com/Cylos9/cylos-learning-materials/tree/main/projects/10-agv-fms/60-pc-setup">Files</a></div>
+      </li>
+    </ul>
+  </section>
+  <footer>Sources for every deck are in the repository, next to each deck.</footer>
+</main>
+</body>
+</html>

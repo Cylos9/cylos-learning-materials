@@ -1,0 +1,14 @@
+<section id="experiments">
+<p class="eyebrow">07 Experiments</p>
+<h2 class="title">An experiment is one JSON file; results are one CSV row per run</h2>
+<div class="cols2 wide-left"><pre class="code">{
+  "map": "warehouse-30x20.map",
+  "agvCounts": [5, 10, 15, 20],
+  "combos": [ ... ],
+  "delayP": 0.05,
+  "ticks": 5000,
+  "seeds": 5
+}</pre><div class="rows"><div class="row"><span class="k">Sweep</span><span class="v">AGV counts, combinations, delay</span></div><div class="row"><span class="k">Repeat</span><span class="v">5 seeds per setting</span></div><div class="row"><span class="k">Output</span><span class="v">CSV, then charts in the GUI</span></div></div></div>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>The batch runner (AgvSim.Cli) runs every combination for every AGV count and seed without the GUI, writes one CSV row per run, and the GUI's experiment page turns the CSV into comparison charts. The JSON on the slide is illustrative; field names will be fixed in milestone 5.</aside>
+</section>

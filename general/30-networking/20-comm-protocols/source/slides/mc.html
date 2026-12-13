@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">06 MC Protocol · how it works</p>
+<h2 class="title">The FMS reads and writes PLC memory by device name</h2>
+<svg style="margin-top:40px"></svg>
+<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual; SLMP reference manual</span><span>1 / 23</span></div>
+<aside>## The idea in plain words
+**MC Protocol** (MELSEC Communication Protocol) is how a PC talks to a Mitsubishi MELSEC PLC over Ethernet (or serial). The PC sends a request such as "read 10 words starting at D100"; the PLC answers with the values. It is the same idea as Modbus: the PC asks, the PLC answers. The difference is that MC Protocol uses Mitsubishi's own **device names** (D, M, X, Y and others) and its own message layout, so you address PLC memory exactly as the PLC programmer sees it.
+
+## Key words on this slide
+- **MC client**: the FMS. It opens a TCP connection (or sends UDP) to the PLC's Ethernet port.
+- **Port set in the PLC**: unlike Modbus (always 502), the port number is chosen in the PLC's Ethernet settings (GX Works). Both sides must agree.
+- **Batch read, command 0401**: read many consecutive devices in one request. **1401** is batch write. Others read random devices, or many blocks at once.
+- **End code + data**: the answer starts with an end code: 0 means success; anything else is an error number from the PLC.
+- **D (data register)**: a 16-bit word, used for numbers such as states, counts and positions.
+- **M (internal relay)**: a bit inside the PLC program, used for flags such as "lift ready".
+- **X, Y**: physical inputs and outputs (bits).
+
+## Frames and SLMP
+- **3E frame**: the most common message format for Q, L and iQ-R series PLCs. Older A-series use 1E; **4E** adds a serial number so replies can be matched when several requests are in flight.
+- **Binary or ASCII**: the same frame can be sent as raw bytes (smaller, faster) or as ASCII text (easier to read in a network trace). The PLC setting decides.
+- **SLMP (Seamless Message Protocol)**: the open, published version of MC Protocol, managed by the CC-Link Partner Association. A 3E-frame MC request is also a valid SLMP request.
+
+## Nearest C++ idea
+Reading and writing a remote process's memory by address, through a fixed binary message layout, like a hand-written `struct` sent over a socket.</aside>
+</section>

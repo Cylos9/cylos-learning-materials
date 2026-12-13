@@ -1,0 +1,13 @@
+<section id="coupling">
+<p class="eyebrow">10 How they interact</p>
+<h2 class="title">Three ways to close the allocation–traffic loop</h2>
+<div class="cols3">
+<div class="item"><h3>Sequential</h3><p class="desc">Pick AGVs using travel times on an empty floor, then plan traffic for that choice.</p><p class="kw">simple · industry default</p></div>
+<div class="item"><h3>Feedback</h3><p class="desc">Plan traffic, measure the expected delays, and use them to re-score the allocation.</p><p class="kw">most of the gain, some tuning</p></div>
+<div class="item"><h3>Joint</h3><p class="desc">Search over who-does-what and the paths at the same time. Best quality, hardest to scale.</p><p class="kw">CBS-TA, token passing</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Idle AGVs are traffic too: parking and charging choices shape congestion.</p>
+<div class="footer"><span>Source: FMS primer doc</span><span>17 / 21</span></div>
+<aside>Sequential coupling ignores traffic when assigning and is the industry default. Feedback coupling plans traffic, measures the delays, and re-scores assignments; it gets most of the gain for some tuning effort. Joint methods search assignment and paths together and give the best plans but scale poorly. Remember that idle AGVs also occupy space, so parking and charging spots shape congestion.</aside>
+</section>

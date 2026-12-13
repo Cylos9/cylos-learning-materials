@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">04 MSMQ · how it works</p>
+<h2 class="title">Queues let services hand off work and logs without waiting</h2>
+<svg style="margin-top:32px"></svg>
+<div class="spacer"></div>
+<p class="callout">Full detail: the deck <a href="../../../../40-windows/10-msmq-windows-services/deck.html" target="_blank">MSMQ and Windows services</a>.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 23</span></div>
+<aside>## The idea in plain words
+MSMQ is a mailbox kept by Windows. A service drops a message in a named **queue**; another service takes it out later. They never call each other. In this FMS, MSMQ has two jobs:
+- **Work between services**: the order gateway puts each accepted order in a queue; the dispatcher takes it when ready. If the dispatcher is restarting, orders wait.
+- **Logging**: every service sends log records to a log queue and carries on at once. A **logger** service takes the records and writes them to the SQL database, usually many rows at a time.
+
+## Why log through a queue instead of writing to SQL directly
+- **Speed for the sender**: a queue send takes about a millisecond; an SQL insert can take longer and sometimes much longer. The dispatcher's threads should never wait for the database.
+- **Survives outages**: if SQL Server is down or being backed up, records pile up in the queue (on disk, if recoverable) and are written later.
+- **Batching**: the logger can insert 500 rows in one go, which is far cheaper for the database than 500 single inserts.
+- **One writer**: only the logger knows the database tables, so services do not need SQL connection strings.
+
+## Key words on this slide
+- **Queue name** `.\private$\fms.log`: `.` = this PC, `private$` = a private queue, `fms.log` = the name (an example).
+- **Receive()**: takes one message out; each message goes to exactly one receiver.
+- **Recoverable**: written to disk before Send() returns, so it survives a reboot.
+
+## Nearest C++ idea
+A producer/consumer queue where the consumer is a separate process and the queue lives on disk. Logging libraries such as spdlog's async mode do the same inside one process.</aside>
+</section>

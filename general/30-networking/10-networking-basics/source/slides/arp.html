@@ -1,0 +1,27 @@
+<section>
+<p class="eyebrow">MAC addresses and ARP</p>
+<h2 class="title">ARP turns an IP address into a MAC address</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 826, Address Resolution Protocol</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+The IP address names the machine, but on a cable or a Wi-Fi channel, frames are delivered by **MAC address**, the hardware address burned into each network card. So before the first packet to `192.168.10.12`, the FMS PC must learn AGV 2's MAC address. It asks everyone on the network, "who has 192.168.10.12?". Only AGV 2 answers. Windows remembers the answer in its **ARP cache** and uses it for the following packets.
+
+This is the lowest-level part of the answer to "how does the packet reach the right AGV": the switch and access point deliver the frame only to the card whose MAC address is written on it.
+
+## Key words on this slide
+- **MAC address**: 48 bits, written as six hex bytes like `3c:71:bf:0a:12:7a`. The first three bytes name the maker of the card. It only matters inside one network; routers replace it at every hop.
+- **ARP (Address Resolution Protocol)**: the question-and-answer protocol that maps an IPv4 address to a MAC address on the local network.
+- **ARP request (broadcast)**: sent to MAC `ff:ff:ff:ff:ff:ff`, which every card on the network accepts. AGV 1 reads it, sees it is not its address, and ignores it.
+- **ARP reply**: sent straight back to the asker, carrying the MAC address.
+- **ARP cache**: the table of recent answers. On Windows, entries expire after a short time (tens of seconds to a few minutes) and are refreshed as needed. `arp -a` lists it.
+- **Switch learning**: a switch remembers which MAC address it has seen on which port (cable), so it can send each frame only to that cable.
+
+## Why it matters for AGVs
+- **The first packet can be slow**: if the AGV's MAC is not cached, the packet waits for the ARP answer.
+- **Swapped hardware**: if an AGV's Wi-Fi module is replaced, its MAC changes. The FMS PC keeps the old entry until it expires, so the AGV seems dead for a short time.
+- **Duplicate IP addresses** show up here: `arp -a` shows the IP with a MAC you don't expect, or it keeps changing.
+- **Wi-Fi bridges on AGVs**: some vehicles have a Wi-Fi "client bridge" in front of an onboard PC. Then the MAC you see may belong to the bridge, not the PC.
+
+## Nearest C++ idea
+None in your code: ARP is done by the operating system, below the socket. You can see the result with `arp -a` or in Wireshark (filter `arp`).</aside>
+</section>

@@ -1,0 +1,7 @@
+<section id="clock">
+<p class="eyebrow">10 Who keeps time</p>
+<h2 class="title">The server keeps time; the browser only watches</h2>
+<div class="cols3"><div class="item"><span class="num">1</span><h3>Clock on the server</h3><p class="desc">SimulationHost.ExecuteAsync calls Simulation.Step() 1 to 60 times a second.</p><p class="kw">SimulationHost.cs</p></div><div class="item"><span class="num">2</span><h3>Push, not poll</h3><p class="desc">After each step the server writes a snapshot to the open stream.</p><p class="kw">Server-Sent Events</p></div><div class="item"><span class="num">3</span><h3>Draw on arrival</h3><p class="desc">React redraws the grid whenever a new snapshot arrives.</p><p class="kw">EventSource, React state</p></div></div>
+<div class="footer"><span>Source: Web GUI Basics doc</span><span>1 / 1</span></div>
+<aside>Keeping the clock on the server means the simulation speed does not depend on how fast the browser draws. Server-Sent Events are one-way, server to browser, which is all the GUI needs; buttons use ordinary POST requests.</aside>
+</section>

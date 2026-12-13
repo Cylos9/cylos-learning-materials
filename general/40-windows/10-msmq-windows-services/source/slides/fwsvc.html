@@ -1,0 +1,36 @@
+<section>
+<p class="eyebrow">01 Windows services · in C#</p>
+<h2 class="title">.NET Framework: derive from ServiceBase, start a thread in OnStart</h2>
+<pre class="code sm" style="margin-top:32px"><span class="c">// .NET Framework 4.x, the style most older services use</span>
+<span class="a">public class DispatchService : ServiceBase</span>
+{
+    private Thread _worker; private volatile bool _stop;
+
+    protected override void OnStart(string[] args)
+    {
+        _worker = new Thread(Work) { IsBackground = true };
+        _worker.Start();                   <span class="c">// return quickly: the SCM is waiting</span>
+    }
+    protected override void OnStop() { _stop = true; _worker.Join(10000); }
+    private void Work() { while (!_stop) { /* read a queue, handle one message */ } }
+}
+
+static void Main() =&gt; ServiceBase.Run(new DispatchService());</pre>
+<div class="footer"><span>Source: Microsoft Learn, System.ServiceProcess.ServiceBase</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+In .NET Framework, a service is a class that inherits from `ServiceBase` and overrides two methods: `OnStart` and `OnStop`. `Main` hands an instance to `ServiceBase.Run`, which does all the SCM work from slide 5. Look for this pattern when you open an older service's code.
+
+## Key words on this slide
+- **ServiceBase** (namespace `System.ServiceProcess`): the base class that wraps the Win32 service API. C++ comparison: a framework base class with virtual hooks.
+- **OnStart(string[] args)**: called during "Start pending". It must return fast, so it only starts a worker thread. The args come from the Start parameters box in services.msc, rarely used.
+- **OnStop()**: called during "Stop pending". It sets a flag and waits (`Join`) up to 10 seconds for the worker to finish its current message.
+- **Thread, IsBackground**: a background thread does not keep the process alive. C++: `std::thread`, but you are not forced to join it.
+- **volatile bool**: makes the flag change visible to the other thread. A `CancellationToken` is the more modern way.
+- **ServiceBase.Run**: calls `StartServiceCtrlDispatcher` and blocks until the service stops.
+
+## Installing it
+Older projects also contain a **ProjectInstaller** class (with `ServiceProcessInstaller` and `ServiceInstaller`) and are installed with `installutil.exe Dispatch.exe`. `sc.exe create` does the same job without that class.
+
+## Debugging tip
+You cannot press F5 on a service. Common tricks: a command-line switch such as `--console` that calls `OnStart` directly; or start the service, then in Visual Studio use Debug, Attach to Process (needs admin).</aside>
+</section>

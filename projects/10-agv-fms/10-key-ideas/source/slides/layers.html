@@ -1,0 +1,13 @@
+<section id="layers">
+<p class="eyebrow">07 Traffic planning</p>
+<h2 class="title">Traffic control has three layers, and every stack needs the last one</h2>
+<div class="cols3">
+<div class="item"><span class="num">1</span><h3>Route planner</h3><p class="desc">Plans each AGV's full timed route to its goal, before a batch or when re-planning. Best quality, but plans go stale when timing slips.</p><p class="kw">CBS, prioritized, time windows</p></div>
+<div class="item"><span class="num">2</span><h3>Windowed planner</h3><p class="desc">Plans only the next few steps for all AGVs and repeats every few seconds, like MPC. Near full-route quality for much less compute.</p><p class="kw">RHCR, PIBT</p></div>
+<div class="item"><span class="num">3</span><h3>Execution rules</h3><p class="desc">Locks the next nodes and edges and frees them once the AGV has passed. Keeps AGVs apart even when they run late.</p><p class="kw">ADG, zone control, node locks</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Planning layers set route quality. The execution layer makes driving safe.</p>
+<div class="footer"><span>Source: Traffic control layers doc; Li et al. 2021; Hönig et al. 2019</span><span>12 / 21</span></div>
+<aside>Layer 1 and 2 are a choice (one, the other, or both). Layer 3 is never optional, because real AGVs never keep a plan's timing exactly. A 5-step window lost only about 1.6% throughput against full-route planning in Li et al. 2021.</aside>
+</section>

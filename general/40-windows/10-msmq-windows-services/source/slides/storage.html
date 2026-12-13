@@ -1,0 +1,37 @@
+<section>
+<p class="eyebrow">03 MSMQ · underneath</p>
+<h2 class="title">Messages live in memory-mapped files in the MSMQ storage folder</h2>
+<div class="cols2 top" style="margin-top:56px">
+<div class="rows">
+<div class="row"><span class="k">p0000001.mq</span><span class="v">Recoverable and transactional messages</span></div>
+<div class="row"><span class="k">r0000001.mq</span><span class="v">Express messages that did not fit in memory</span></div>
+<div class="row"><span class="k">j0000001.mq</span><span class="v">Journal copies</span></div>
+<div class="row"><span class="k">l0000001.mq</span><span class="v">Index of free space in p and j files</span></div>
+<div class="row"><span class="k">MQTrans.lg1/2</span><span class="v">State of open transactions</span></div>
+</div>
+<div class="item"><h3>C:\Windows\System32\msmq\storage</h3><p class="desc">Each .mq file is up to 4 MB and is mapped into the service's memory. The service, not your code, reads and writes them.</p><p class="kw">memory-mapped files · storage quota</p></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">A queue that nobody reads keeps growing until the quota is full. Then every Send on the PC fails.</p>
+<div class="footer"><span>Source: Microsoft Learn, MSMQ Storage Folder Files</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+MSMQ keeps messages in a set of files on disk, in a folder owned by the MSMQ service. These are not one file per queue; they are shared blocks of up to 4 MB each that hold messages from all queues. The service maps them into memory, so reading and writing is fast, and the disk copy makes them survive a restart.
+
+## The files
+- **p*.mq (persistent)**: recoverable messages, including all transactional ones.
+- **r*.mq**: express (non-recoverable) messages normally stay in RAM; this file is only overflow when RAM is short. They are not kept across a restart.
+- **j*.mq**: journal messages (copies of removed messages, if journaling is on).
+- **l*.mq**: a bitmap index that tells the service which parts of the p and j files are in use.
+- **MQTrans.lg1 / lg2, MQInSeqs.lg1 / lg2**: logs for open transactions and for the order of received transactional messages. Two files each, written alternately, so one is always intact.
+- **QMLog**: a history of queue manager processing.
+
+## Key words
+- **Memory-mapped file**: a file the OS maps into a process's address space, so the process reads it like memory. C++: `CreateFileMapping` / `MapViewOfFile`, or `mmap` on Linux.
+- **Storage quota**: a limit on total message storage for the PC (set in Message Queuing properties), plus optional per-queue limits. When it is full, sends fail with "insufficient resources".
+- **Fragmentation**: MSMQ needs free space inside the 4 MB files; a few very old messages can keep whole files alive. That is why stuck queues should be purged.
+
+## Practical rules
+- Never edit or copy these files by hand while the service runs.
+- Watch queue lengths. A dead receiver service shows up as a growing queue, not as an error.
+- Turn journaling off unless someone reads the journal.</aside>
+</section>

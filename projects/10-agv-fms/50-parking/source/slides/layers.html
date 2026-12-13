@@ -1,0 +1,13 @@
+<section id="layers">
+<p class="eyebrow">08 Traffic control</p>
+<h2 class="title">Parking touches every layer of the fleet manager</h2>
+<table class="tt" style="margin-top:56px"><thead><tr><th style="width:380px">Layer</th><th style="width:620px">How parking affects it</th><th>What follows for spots</th></tr></thead><tbody><tr><td>Task assignment</td><td>The park spot is where the next trip starts.</td><td class="s">Place spots by demand; let a new order interrupt a parking trip.</td></tr><tr><td>Path planner</td><td>A parked AGV is an obstacle, or an agent the planner may move.</td><td class="s">Obstacle: keep spots off-route. Movable: the planner must plan it.</td></tr><tr><td>Reservation executor</td><td>A parked AGV holds its node with no end time.</td><td class="s">Never rest on a through-route node; push it if one is needed.</td></tr><tr><td>Deadlock handling</td><td>Two AGVs heading for one spot; full dead-end lanes.</td><td class="s">Reserve spots at assignment; include parked AGVs in the wait-for graph.</td></tr></tbody></table>
+<div class="footer"><span>Source: Le-Anh thesis (2005); Ma et al. (2017); Okumura et al. (2019)</span><span>1 / 1</span></div>
+<aside>## The idea in plain words
+Parking is not a separate module you can bolt on. Each layer either starts from park spots or is constrained by them.
+## Row by row
+- **Task assignment**: an idle AGV's next trip starts at its park spot, so spots decide empty travel. A vehicle reaching its park spot is itself a moment to run dispatching (Le-Anh thesis). The review says parking should be part of the scheduling problem. Advance notice of loads lets an AGV head to the next pickup instead of parking (Van der Meer 2000).
+- **Path planner (MAPF)**: if the planner treats parked AGVs as fixed obstacles, spots must be off-route; token passing and similar planners are proven complete only then (Ma et al. 2017). PIBT instead pushes idle agents aside every step, and is guaranteed to get every agent to its goal on maps where every pair of neighbouring nodes lies on a cycle (Okumura et al.).
+- **Reservation executor**: see the previous slide.
+- **Deadlock handling**: the circular waits from the reserve and deep-lane slides.</aside>
+</section>

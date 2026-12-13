@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">IP addresses</p>
+<h2 class="title">An IP address names one machine on a network</h2>
+<div class="cols3"><div class="item"><h3>IPv4 address</h3><p class="desc">Four numbers from 0 to 255, one per byte: 32 bits that name one network card. Each AGV gets its own.</p><p class="kw">192.168.10.12 · unique per network</p></div><div class="item"><h3>Subnet mask</h3><p class="desc">Splits the address into a network part and a machine part. /24 means the first 24 bits, three numbers, name the network.</p><p class="kw">/24 = 255.255.255.0 · 254 machines</p></div><div class="item"><h3>Private ranges</h3><p class="desc">Addresses reserved for inside a site, never used on the internet. Factories use them for AGVs and PLCs.</p><p class="kw">10.x · 172.16-31.x · 192.168.x</p></div></div>
+<div class="spacer"></div>
+<p class="callout">In 192.168.10.12/24 the network is 192.168.10, the machine is 12. Two special addresses: .0 names the network, .255 means everyone.</p>
+<div class="footer"><span>Source: RFC 791, Internet Protocol; RFC 1918, private address ranges</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+An IP address is like a street address for a network card. It has two parts: the street (the network) and the house number (the machine). The subnet mask tells you where the street ends and the house number starts. Machines on the same street can talk directly. To reach another street you go through a router (next slide).
+
+## Key words on this slide
+- **IPv4**: version 4 of the Internet Protocol, still the normal one in factories. An address is 32 bits, written as four decimal bytes separated by dots ("dotted decimal"). `192.168.10.12` is the bytes `C0 A8 0A 0C`.
+- **Unique per network**: two machines with the same IP address on one network is an **IP conflict**. Both become unreliable, and Windows shows a warning. With 20 AGVs configured by hand, this is a real risk: keep an address list.
+- **Subnet mask**: a 32-bit pattern of ones then zeros. `255.255.255.0` is 24 ones then 8 zeros. Ones mark the network part.
+- **/24 (CIDR notation)**: short for "the first 24 bits are the network". `/16` = `255.255.0.0`: the first two numbers are the network, which allows 65,534 machines. `/24` allows 254 machines (.1 to .254), plenty for one AGV network.
+- **Network address (.0)** and **broadcast address (.255)**: in a /24, the first and last addresses are special and are not given to machines. Sending to `.255` reaches every machine on the network (slide 12).
+- **Private ranges (RFC 1918)**: `10.0.0.0/8`, `172.16.0.0/12` (172.16 to 172.31) and `192.168.0.0/16`. Routers on the internet drop them, so any site can reuse them. That is why so many factories use 192.168.x.x.
+- **Loopback 127.0.0.1**: "this machine itself". The simulator and the FMS on one PC can talk over `127.0.0.1` with no network card involved.
+- **IPv6**: the newer version with 128-bit addresses like `fe80::1`. Windows has it turned on, and you will see it in `ipconfig`, but AGVs and PLCs almost always use IPv4. Ignore it until a device needs it.
+
+## How to see it
+On Windows, `ipconfig` shows each network card's IPv4 address, subnet mask and default gateway.
+
+## Nearest C++ idea
+In Winsock an address is a `sockaddr_in` with `sin_addr` (the 32-bit address, in network byte order) and `sin_port`. In C# it is `IPAddress.Parse("192.168.10.12")`, and the pair of address and port is an `IPEndPoint`.</aside>
+</section>

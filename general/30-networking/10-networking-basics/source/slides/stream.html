@@ -1,0 +1,37 @@
+<section>
+<p class="eyebrow">TCP in practice</p>
+<h2 class="title">TCP is a stream: you must mark message ends</h2>
+<div class="cols2 code-left">
+<pre class="code sm">// length-prefixed messages over TCP
+var s = tcp.GetStream();
+var head = new byte[4];
+await s.ReadExactlyAsync(head, ct);
+int len = BinaryPrimitives
+    .ReadInt32BigEndian(head);
+var body = new byte[len];
+await s.ReadExactlyAsync(body, ct);
+Handle(body);
+
+tcp.NoDelay = true; // send small msgs now</pre>
+<div class="stack"><div class="item"><h3>Framing</h3><p class="desc">One send can arrive as two reads, or two sends as one. Every TCP protocol carries a length or an end marker. Modbus and MC Protocol both have length fields.</p></div><div class="item"><h3>Byte order</h3><p class="desc">Numbers bigger than a byte can be sent high byte first or low byte first. Modbus is big-endian; MC Protocol binary is little-endian.</p></div><div class="item"><h3>Small delays</h3><p class="desc">TCP may hold small sends to group them (Nagle). Set NoDelay for request and reply traffic.</p></div></div>
+</div>
+<div class="footer"><span>Source: Microsoft Learn, NetworkStream and BinaryPrimitives; modbus.org; MELSEC communication protocol manual</span><span>1 / 21</span></div>
+<aside>## The idea in plain words
+UDP keeps message borders: one `SendAsync` is one datagram is one `ReceiveAsync`. **TCP does not.** It delivers a continuous stream of bytes, like reading a file that keeps growing. If the FMS sends two 10-byte messages, the other side may read 20 bytes at once, or 7 and then 13. So every protocol on TCP must say where a message ends. This is called **framing**, and getting it wrong is the most common bug in hand-written TCP code.
+
+## The code, line by line
+- `tcp.GetStream()`: the `NetworkStream` of a connected `TcpClient`.
+- `ReadExactlyAsync(head, ct)`: keeps reading until exactly 4 bytes have arrived (available since .NET 7). A plain `ReadAsync` may return fewer bytes than you asked for.
+- `ReadInt32BigEndian(head)`: turns the 4 bytes into the message length, high byte first.
+- Then read exactly that many bytes: one whole message.
+- `tcp.NoDelay = true`: turns off the Nagle algorithm, so a small request goes out at once instead of waiting up to about 200 ms for more data.
+
+## Keywords in the three points
+- **Framing**: the two common ways are a **length prefix** (as in the code) and an **end marker** (like a newline, used by text protocols). The **Modbus TCP** header (MBAP) has a length field. The **MC Protocol 3E frame** has a "request data length" field. Libraries for both do the framing for you.
+- **Byte order (endianness)**: **big-endian** = most significant byte first, also called **network byte order**; IP, TCP and UDP headers use it. **Little-endian** = least significant byte first, which is how x86 PCs store numbers in memory. **Modbus** sends 16-bit registers big-endian. **MC Protocol** in binary mode sends values low byte first. Mixing them up gives numbers like 0x3412 instead of 0x1234, a bug that is easy to see in Wireshark. Your own AGV protocol: pick one and write it down.
+- **Nagle algorithm**: TCP's trick of holding back small sends until earlier data is acknowledged, to save packets. Good for bulk transfers, bad for request and reply traffic.
+- **Partial reads and writes**: a read returning 0 bytes means the other side closed the connection.
+
+## Nearest C++ idea
+Exactly the C++ problem: `recv()` on a `SOCK_STREAM` socket may return fewer bytes than asked, so you loop until you have the whole message. `htonl()` / `ntohl()` convert between host and network byte order, and `TCP_NODELAY` is the Nagle switch. In C#, `BinaryPrimitives` replaces `htonl`.</aside>
+</section>

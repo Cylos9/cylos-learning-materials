@@ -1,0 +1,46 @@
+<section>
+<p class="eyebrow">02 MSMQ · in C#</p>
+<h2 class="title">Sending and receiving take a few lines with System.Messaging</h2>
+<div class="cols2 top">
+<div><p class="label">Sender</p><pre class="code sm">const string Q = @".\private$\agv.orders";
+if (!MessageQueue.Exists(Q))
+    MessageQueue.Create(Q, true); <span class="c">// transactional</span>
+
+using (var q = new MessageQueue(Q))
+{
+    var order = new Order { Id = 42, To = "B7" };
+    q.Send(order, "order 42",
+        <span class="a">MessageQueueTransactionType.Single</span>);
+}</pre></div>
+<div><p class="label">Receiver</p><pre class="code sm">using (var q = new MessageQueue(Q))
+{
+    q.Formatter = new XmlMessageFormatter(
+        new[] { typeof(Order) });
+    Message m = q.Receive(
+        TimeSpan.FromSeconds(5),
+        <span class="a">MessageQueueTransactionType.Single</span>);
+    var order = (Order)m.Body;
+}</pre></div>
+</div>
+<div class="spacer"></div>
+<p class="callout">Receive blocks until a message arrives or the timeout passes, then throws a MessageQueueException.</p>
+<div class="footer"><span>Source: Microsoft Learn, System.Messaging.MessageQueue</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+`MessageQueue` is one object per queue. The sender calls `Send(object)`. The receiver calls `Receive()`, which waits for the next message, removes it from the queue, and gives it back. That is all the basic API.
+
+## Key words, sender
+- **System.Messaging**: the .NET Framework assembly for MSMQ. Add a reference to `System.Messaging.dll`. Not available on modern .NET (slide 21).
+- **MessageQueue.Exists / Create**: check and create a local queue by path name. `Create(path, true)` makes it transactional. Creating needs admin rights; production code usually creates queues in the installer, not at run time.
+- **using (var q = ...)**: `MessageQueue` holds a native handle, so dispose it. C++: RAII.
+- **Send(body, label, transactionType)**: the body is serialized by `q.Formatter` (XML by default). The label is "order 42".
+- **MessageQueueTransactionType.Single**: "wrap just this one call in its own transaction". Needed for transactional queues. Use `None` for non-transactional ones. Getting this wrong is the dead-letter bug from slide 12.
+
+## Key words, receiver
+- **Formatter**: the receiver must set a formatter that knows the body type, or `m.Body` throws.
+- **Receive(timeout, transactionType)**: blocks the thread. If nothing arrives in 5 seconds it throws `MessageQueueException` with `MessageQueueErrorCode.IOTimeout`. Catch that specific code and loop; it is normal, not an error.
+- **Peek()**: like Receive, but leaves the message in the queue.
+- **m.Body**: deserializes and returns the object; cast it to your type.
+
+## Nearest C++ idea
+`Send` is `queue.push(x)`, `Receive` is a blocking `pop` with `condition_variable::wait_for`.</aside>
+</section>

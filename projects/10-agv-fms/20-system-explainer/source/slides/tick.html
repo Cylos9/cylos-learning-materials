@@ -1,0 +1,14 @@
+<section id="tick">
+<p class="eyebrow">08 One tick</p>
+<h2 class="title">Simulation.Step() runs the same six phases every tick</h2>
+<div class="grid3x2">
+<div class="item"><span class="num">1</span><h3>New tasks</h3><p class="desc">TaskGenerator adds tasks at TaskRate per tick (0.1 = one every 10 ticks), at random pickup and drop cells.</p></div>
+<div class="item"><span class="num">2</span><h3>Assign</h3><p class="desc">TaskAssigner: oldest waiting task goes to the nearest idle AGV. A fixed rule for now.</p></div>
+<div class="item"><span class="num">3</span><h3>Plan</h3><p class="desc">AGVs whose goal changed get a route from the ITrafficPlanner slot, in one call for all of them.</p></div>
+<div class="item"><span class="num">4</span><h3>Approve</h3><p class="desc">The IExecutor slot returns the ids of AGVs allowed to step. The rest wait in place.</p></div>
+<div class="item"><span class="num">5</span><h3>Move and check</h3><p class="desc">Approved AGVs move one cell. The CollisionChecker compares old and new positions and counts conflicts.</p></div>
+<div class="item"><span class="num">6</span><h3>Arrivals</h3><p class="desc">AGVs at their goal start loading or unloading; finished tasks are recorded in Metrics.</p></div>
+</div>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>9 / 19</span></div>
+<aside>Phases 3 and 4 are the only places algorithms run. Everything else is fixed engine code, so two algorithms always face the same tasks at the same ticks.</aside>
+</section>

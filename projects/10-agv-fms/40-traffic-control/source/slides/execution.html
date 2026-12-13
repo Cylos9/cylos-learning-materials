@@ -1,0 +1,7 @@
+<section id="execution">
+<p class="eyebrow">04 Layer 3</p>
+<h2 class="title">Execution rules: lock before entering, release after leaving</h2>
+<div class="cols2"><div class="item"><h3>Industry</h3><p class="desc">Zone control and segment reservation: one AGV per zone or segment, others wait.</p><p class="kw">Kiva patent, Kollmorgen blockings, VDA 5050 base</p></div><div class="item"><h3>Research</h3><p class="desc">Precedence graphs from a plan keep each cell's passing order and drop the timing.</p><p class="kw">TPG, ADG</p></div></div><div class="spacer"></div><p class="callout">Locks prevent collisions however late AGVs run. Deadlock-freedom needs good layout or a cycle check.</p>
+<div class="footer"><span>Source: Traffic control layers doc [13–19, 26, 31, 36]</span><span>1 / 1</span></div>
+<aside>A precedence graph runs to completion without collisions exactly when it has no cycles and every delay is finite. Without disturbances, ADG execution cost almost nothing (347.99 s executed vs 347.38 s planned); one intruding obstacle added 5.6%. Letting the executor swap passing orders recovers waiting: BTPG cut unnecessary waits 8–20%, a switchable ADG cut completion time up to 25% in simulation. This layer is not a certified safety system; VDA 5050 says it is not a safety standard.</aside>
+</section>

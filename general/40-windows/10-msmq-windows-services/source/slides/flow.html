@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">03 MSMQ · underneath</p>
+<h2 class="title">Underneath, each PC's queue manager stores the message, then forwards it</h2>
+<svg style="margin-top:24px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing architecture</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Your program never sends a message over the network itself. It hands the message to the **queue manager**, the MSMQ service running on its own PC. The queue manager saves it to disk first, and only then tries to deliver it. If the other PC is off, the message simply waits. This "save, then forward" approach is called **store and forward**, like a postal system with a post office in every town.
+
+## The four steps
+- 1. **Store**: `Send` calls the MSMQ runtime library (`mqrt.dll`) inside your process, which passes the message to the local queue manager over a local channel. For a remote queue, the queue manager puts it in an **outgoing queue** on disk, then `Send` returns. Your program can now exit.
+- 2. **Forward**: the queue manager connects to the other PC's queue manager on **TCP port 1801** (MSMQ's own protocol) and sends the message. The receiver confirms with an acknowledgement at the session level. Without confirmation, it retries, with growing intervals, for as long as the message's time limit allows.
+- 3. **Store at destination**: PC 2's queue manager writes the message into the destination queue on its disk. For transactional messages, extra acknowledgements and sequence numbers make sure each message is stored exactly once and in order.
+- 4. **Receive**: the receiver's `Receive` asks its local queue manager for the next message.
+
+## Same PC (the common IPC case)
+If sender and receiver are on the same PC, there is no outgoing queue and no network: the queue manager writes straight into the local queue. Everything else (disk storage, transactions, waiting for the receiver) is the same.
+
+## Key words
+- **Queue manager (QM)**: the core of the MSMQ service `mqsvc.exe`. One per PC.
+- **mqrt.dll**: the MSMQ runtime. `System.Messaging` is a .NET wrapper around it. C++ programs can call it directly (`MQSendMessage`, `MQReceiveMessage`).
+- **Ports**: TCP 1801 for messages; RPC ports (135, 2101, 2103, 2105) for remote reads and admin; UDP 1801 and 3527 for some features. Firewalls must allow these between PCs.</aside>
+</section>

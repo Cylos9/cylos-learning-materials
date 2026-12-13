@@ -1,0 +1,7 @@
+<section id="risks">
+<p class="eyebrow">12 Risks</p>
+<h2 class="title">Main risks and how we handle them</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:800px">Risk</th><th>Mitigation</th></tr></thead><tbody><tr><td>Short windows can deadlock</td><td>Deadlock detector; horizons as long as corridors</td></tr><tr><td>Planning 100 AGVs may overrun the budget</td><td>Anytime solver with a fallback</td></tr><tr><td>Wrong motion model adds waiting at locks</td><td>Model turning and acceleration</td></tr><tr><td>Lock released on timeout, not on exit</td><td>Release only on confirmed exit</td></tr><tr><td>Too many AGVs lower throughput</td><td>Find the saturation point; park the rest</td></tr></tbody></table>
+<div class="footer"><span>Source: Traffic control layers doc</span><span>1 / 1</span></div>
+<aside>Also: grid-tuned methods may struggle in narrow roadmap corridors, so re-test after moving to the roadmap. The literature has no p95 data and no head-to-head test of reservation against windowed planning, so our own measurements will be the main evidence.</aside>
+</section>

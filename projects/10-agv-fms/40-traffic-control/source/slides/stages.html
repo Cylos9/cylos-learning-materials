@@ -1,0 +1,7 @@
+<section id="stages">
+<p class="eyebrow">11 Build order</p>
+<h2 class="title">Build the safety floor first, then add planning</h2>
+<div class="cols3"><div class="item"><span class="num">1</span><h3>Safety floor</h3><p class="desc">Shortest paths, lock 2–3 nodes ahead, one-way lanes, cycle check, random delays.</p><p class="kw">Measure: throughput, p50/p95 lead time, deadlocks</p></div><div class="item"><span class="num">2</span><h3>Windowed planner</h3><p class="desc">Plans become passing orders for the same executor, with a PIBT fallback.</p><p class="kw">Measure: gain over stage 1, planner p99 time</p></div><div class="item"><span class="num">3</span><h3>Roadmap, 100 AGVs</h3><p class="desc">Horizon covers corridors; model turning and acceleration.</p><p class="kw">Measure: throughput vs fleet size</p></div></div>
+<div class="footer"><span>Source: Traffic control layers doc</span><span>1 / 1</span></div>
+<aside>Stage 1 uses greedy nearest-task assignment and a simple recovery where the lowest-priority vehicle backs off. In stage 2, if the planner overruns its budget, keep executing the last valid plan; cap re-assignments to avoid thrashing; sweep window length and re-plan period. Stage 3 adds switchable passing orders at chosen spots, parking of surplus vehicles and a VDA 5050-style base/horizon interface. Modeling rotation cut execution time 27–33% in one study, so turn and acceleration time belong in the planner early.</aside>
+</section>

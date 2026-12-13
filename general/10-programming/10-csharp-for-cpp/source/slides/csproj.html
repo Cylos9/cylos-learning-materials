@@ -1,0 +1,44 @@
+<section id="csproj">
+<p class="eyebrow">01 Organization</p>
+<h2 class="title">A .csproj is short because the SDK supplies the defaults</h2>
+<div class="cols2 top wide-left">
+<pre class="code">&lt;Project <span class="a">Sdk="Microsoft.NET.Sdk"</span>&gt;
+  &lt;ItemGroup&gt;
+    &lt;ProjectReference Include="..\AgvSim.Core\…" /&gt;
+    &lt;ProjectReference Include="..\AgvSim.Algorithms\…" /&gt;
+  &lt;/ItemGroup&gt;
+  &lt;PropertyGroup&gt;
+    &lt;OutputType&gt;<span class="a">Exe</span>&lt;/OutputType&gt;
+    &lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;
+    &lt;ImplicitUsings&gt;enable&lt;/ImplicitUsings&gt;
+    &lt;Nullable&gt;enable&lt;/Nullable&gt;
+  &lt;/PropertyGroup&gt;
+&lt;/Project&gt;</pre>
+<div class="rows">
+<div class="row"><span class="k">Sdk</span><span class="v">Imports thousands of lines of build rules. Server uses Sdk.Web instead.</span></div>
+<div class="row"><span class="k">OutputType</span><span class="v">Exe makes an app. Leave it out (Core) and you get a library.</span></div>
+<div class="row"><span class="k">TargetFramework</span><span class="v">Which .NET runtime and API set to build against.</span></div>
+<div class="row"><span class="k">ImplicitUsings</span><span class="v">Adds common using lines (System, System.IO, LINQ) to every file.</span></div>
+<div class="row"><span class="k">Nullable</span><span class="v">Turns on null warnings for reference types.</span></div>
+</div>
+</div>
+<p class="kw" style="margin-top:32px">File: src/AgvSim.Cli/AgvSim.Cli.csproj</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>4 / 21</span></div>
+<aside>## The idea in plain words
+A `.csproj` file is short because most build rules come from the **SDK**, a large set of default rules shipped with .NET. You only write what differs from the defaults.
+
+## Key words on this slide
+- **MSBuild file**: a `.csproj` is read by MSBuild, the .NET build engine. It has properties (settings, in `PropertyGroup`) and items (lists, in `ItemGroup`).
+- **Sdk="Microsoft.NET.Sdk"**: imports thousands of lines of ready-made rules: compile all `.cs` files, put output in `bin/Debug/net10.0`, offer Debug and Release builds. AgvSim.Server uses `Microsoft.NET.Sdk.Web`, which adds the ASP.NET Core web framework. C++: as if CMake came with a complete preset that already did `add_executable` for you.
+- **ProjectReference**: "this project uses that project". Explained on the next slide.
+- **OutputType Exe**: makes an app with an entry point. Leave it out and you get a library. AgvSim.Cli has it; AgvSim.Core does not.
+- **TargetFramework net10.0**: which .NET runtime and which set of library APIs to build against. C++: roughly choosing the standard library version and platform at once.
+- **ImplicitUsings**: the build adds common `using` lines (`System`, `System.IO`, LINQ) to every file. That is why `Program.cs` can call `Console.WriteLine` with no `using` at the top. The generated file is `obj/Debug/net10.0/AgvSim.Cli.GlobalUsings.g.cs`.
+- **Nullable**: turns on compiler warnings about null. With it, `string` means "never null" and `string?` means "may be null". Only warnings; nothing is checked at run time. Slide 19.
+
+## Debug and Release
+`dotnet build` builds Debug by default. `dotnet build -c Release` turns on optimization. There is no per-file `-O2`.
+
+## In AgvSim
+Open `src/AgvSim.Cli/AgvSim.Cli.csproj`: about ten lines, two references, four settings.</aside>
+</section>

@@ -1,0 +1,9 @@
+<section id="roadmap">
+<p class="eyebrow">18 Roadmap</p>
+<h2 class="title">Each milestone adds one idea and measures it</h2>
+<table class="tt"><thead><tr><th style="width:240px">Milestone</th><th>Adds</th><th style="width:640px">What you learn</th></tr></thead><tbody><tr class=""><td class="m">M1 (done)</td><td>Engine, A*, Independent, PlanFollower, GUI</td><td class="s">How a simulator, a planner and an executor fit together</td></tr><tr class="hl"><td class="m">M2 (next)</td><td>Rolling node reservation (3 ahead), deadlock detector</td><td class="s">The common industry method, and why it can deadlock</td></tr><tr class=""><td class="m">M3</td><td>Space-time A*, prioritized planning, random delays</td><td class="s">Planning in time; what delays do to plans</td></tr><tr class=""><td class="m">M4</td><td>SIPP, windowed (RHCR-style) planning, ADG executor</td><td class="s">Faster planning, replanning, robust execution</td></tr><tr class=""><td class="m">M5</td><td>CBS, PIBT, batch experiments, comparison page</td><td class="s">Optimal vs fast; comparing approaches fairly</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">Milestone 2 changes no engine code: one executor, one detector, two Registry lines.</p>
+<div class="footer"><span>Source: AGV-FMS repo, branch milestone-1-skeleton</span><span>19 / 19</span></div>
+<aside>Node reservation: an AGV reserves the next 3 nodes of its route and releases a node when it reaches the following one. Deadlocks appear when reservations form a cycle, which the detector will find and report.</aside>
+</section>

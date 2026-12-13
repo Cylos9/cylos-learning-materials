@@ -1,0 +1,7 @@
+<section id="metrics">
+<p class="eyebrow">06 Metrics</p>
+<h2 class="title">Throughput is the score; the rest explains it</h2>
+<table class="tt" style="margin-top:48px"><thead><tr><th style="width:440px">Metric</th><th style="width:560px">Unit</th><th>Why it matters</th></tr></thead><tbody><tr class="hl"><td>Throughput</td><td>tasks per 1,000 ticks</td><td class="s">Main objective</td></tr><tr><td>Lead time, mean and p95</td><td>ticks from creation to drop</td><td class="s">Do some tasks starve?</td></tr><tr><td>Path stretch</td><td>actual / shortest ticks</td><td class="s">Cost of detours and waiting</td></tr><tr><td>Wait time</td><td>ticks per AGV</td><td class="s">Where congestion happens</td></tr><tr><td>Collisions</td><td>count</td><td class="s">Must be 0</td></tr><tr><td>Deadlocks</td><td>count, ticks lost</td><td class="s">Weak spot of reservation-only</td></tr><tr><td>Planning time</td><td>ms per call</td><td class="s">Fast enough to replan live?</td></tr></tbody></table>
+<div class="footer"><span>Source: Path-Planning Simulator: Plan doc</span><span>1 / 1</span></div>
+<aside>Planning time is measured as mean and max per call; the target is live replanning every 1 to 5 seconds. Collisions must be zero for every combination that claims to be safe; the engine counts them independently of the algorithm.</aside>
+</section>
