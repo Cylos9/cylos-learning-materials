@@ -1,0 +1,32 @@
+<section>
+<p class="eyebrow">Worked examples · summary</p>
+<h2 class="title">The three trips side by side</h2>
+<table class="tt" style="margin-top:36px;font-size:26px"><tbody>
+<tr><th></th><th>Same machine</th><th>Same network</th><th>Other network</th></tr>
+<tr><td>Example</td><td class="s">FMS to simulator</td><td class="s">FMS to AGV 2</td><td class="s">FMS to PLC</td></tr>
+<tr><td>Destination IP</td><td class="m">127.0.0.1</td><td class="m">192.168.10.12</td><td class="m">192.168.20.10</td></tr>
+<tr><td>ARP asks for</td><td class="s">Nothing</td><td class="s">The AGV's MAC</td><td class="s">The router's MAC</td></tr>
+<tr><td>MAC header</td><td class="s">None</td><td class="s">FMS to AGV, unchanged</td><td class="s">New at each hop</td></tr>
+<tr class="hl"><td>IP header</td><td>Unchanged</td><td>Unchanged</td><td>Unchanged</td></tr>
+<tr><td>Devices on the way</td><td class="s">None</td><td class="s">Switch, access point</td><td class="s">Switch, router, switch</td></tr>
+<tr><td>Typical time</td><td class="s">Microseconds</td><td class="s">Under 1 ms wired, ms on Wi-Fi</td><td class="s">Same, plus a little per router</td></tr>
+</tbody></table>
+<div class="footer"><span>Source: summary of slides 7 to 9</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+One table to remember the three trips. Read a column to recall one trip; read a row to see how one thing changes with distance.
+
+## Row by row
+- **Destination IP**: the only thing your program chooses. Everything else in the table follows from it and from the PC's address, mask and gateway.
+- **ARP asks for**: nothing on the same machine; the destination itself on the same network; the **gateway** when the destination is on another network. A common surprise: `arp -a` on the FMS PC never shows the PLC's MAC, only the router's.
+- **MAC header**: none for loopback; the same from end to end inside one network; rewritten by every router.
+- **IP header**: always unchanged from sender to receiver (except through NAT, slide 18). That is why the PLC sees the FMS PC's real address and can reply to it.
+- **Devices on the way**: switches and access points work on MAC addresses (layer 2), routers on IP addresses (layer 3).
+- **Typical time**: orders of magnitude on a local site. Wi-Fi to an AGV is usually the slowest and least steady part of any trip (slide 20).
+
+## How to use this when something fails
+- Loopback works but the real AGV does not: the problem is outside the PC (address, Wi-Fi, firewall for traffic from outside).
+- AGVs on the same network work but the PLC on another network does not: check the gateway on **both** ends, then the router's firewall rules. `tracert` shows how far the packet gets.
+
+## Try it
+On a Windows PC: `ping 127.0.0.1`, then `ping` a machine on your own network, then `ping` one on another network. Compare the times. Then run `arp -a`: you will find the MAC of the machine on your network and of your gateway, but not of the machine on the other network.</aside>
+</section>

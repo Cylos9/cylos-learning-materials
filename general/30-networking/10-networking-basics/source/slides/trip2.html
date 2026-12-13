@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">Worked example 2 of 3 · same network</p>
+<h2 class="title">Same network: straight to the machine, by its MAC</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 1122; RFC 826, ARP; IEEE 802.1D, MAC bridges</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Now the FMS on 192.168.10.5 sends a command to the real AGV 2 on 192.168.10.12. Both are on the same network, so no router is needed. The FMS PC finds AGV 2's MAC address with ARP and sends a frame addressed to that MAC. The switch, and the Wi-Fi access point after it, read only the MAC address and pass the frame towards AGV 2. They do not change anything in it: the IP addresses and the MAC addresses are the same at both ends.
+
+## Step by step
+- 1. **Same network?** Windows applies the mask /24 to both addresses: 192.168.10.5 and 192.168.10.12 both give 192.168.10. Same network, so send directly (slide 5).
+- 2. **Find the MAC.** Windows looks for 192.168.10.12 in its ARP cache. If it is not there, it broadcasts "who has 192.168.10.12?" and AGV 2 answers with its MAC (slide 6). The answer is cached, so this happens only now and then.
+- 3. **Build the frame.** MAC header: from the FMS PC's card to AGV 2's MAC. IP header: from .5 to .12. UDP header: port 5000 to 5000. Then the data.
+- 4. **The switch forwards it.** The switch has learned on which of its ports AGV 2's MAC was seen (behind the access point) and sends the frame only there. The access point sends it over the radio to AGV 2, which acknowledges it at the radio level.
+- 5. **AGV 2 takes it in.** Its card accepts the frame because the MAC matches. Its IP layer sees its own address. Its UDP layer hands the data to the program on port 5000.
+
+## Key words on this slide
+- **Switch**: works at layer 2. It reads only the destination MAC address and never changes the frame.
+- **AP (access point)**: a bridge between the cable and Wi-Fi. It changes the frame's format from Ethernet to Wi-Fi and back, but the MAC addresses and everything inside stay the same.
+- **Reads the MAC, changes nothing**: this is the main difference from the next slide. Inside one network, nobody rewrites the headers.
+- **Typical time**: well under 1 ms on a cable; a few milliseconds over Wi-Fi, more during roaming (slide 20).
+
+## What can go wrong here
+- **Wrong mask** on one side: the FMS thinks the AGV is on another network and sends it to the gateway instead.
+- **Duplicate IP**: two devices answer the ARP question, and frames go to the wrong one now and then.
+- **AGV out of Wi-Fi coverage**: ARP gets no answer, so the packet is dropped before it is even sent. `arp -a` shows no entry for .12.
+
+## Nearest C++ idea
+Nothing changes in your code compared with the first example, except the address: `sendto()` to 192.168.10.12. All of steps 1 to 4 are done by the operating system and the network devices.</aside>
+</section>

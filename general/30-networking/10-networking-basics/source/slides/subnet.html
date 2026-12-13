@@ -2,7 +2,7 @@
 <p class="eyebrow">Subnets and gateways</p>
 <h2 class="title">Same network: direct. Other network: via gateway</h2>
 <svg style="margin-top:44px"></svg>
-<div class="footer"><span>Source: RFC 1122, Requirements for Internet Hosts</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: RFC 1122, Requirements for Internet Hosts</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 Every time the FMS PC sends a packet, Windows asks one question: **is the destination on my own network?** It answers by applying the subnet mask to both addresses and comparing.
 - `192.168.10.11` with mask /24 gives network `192.168.10`, the same as the FMS PC. So Windows sends the packet **directly** to AGV 1.
@@ -11,7 +11,7 @@ Every time the FMS PC sends a packet, Windows asks one question: **is the destin
 ## Key words on this slide
 - **Default gateway**: the router address a machine sends to when the destination is not on its own network. It is set with the IP address and mask, by hand or by DHCP. A wrong or missing gateway is a classic fault: the FMS can reach the AGVs but not the PLCs or the WMS.
 - **Router**: a device with one address in each network it joins. Here `192.168.10.1` on the AGV side and `192.168.20.1` on the equipment side. It looks at the destination IP address and forwards the packet to the right side.
-- **Forwards**: the router does not change the IP addresses (unless it does NAT, slide 14). It does change the MAC addresses, because each hop is a separate link.
+- **Forwards**: the router does not change the IP addresses (unless it does NAT, slide 18). It does change the MAC addresses, because each hop is a separate link.
 - **Routing table**: the list Windows uses for this decision. `route print` shows it. A PC with two network cards (one on the AGV network, one on the office network) has two "own networks" and does not need the router to reach either.
 - **Mask mismatch**: if one machine has /24 and another /16, they may disagree about who is "local", and packets go one way but not the other. Always set the same mask on every machine of one network.
 

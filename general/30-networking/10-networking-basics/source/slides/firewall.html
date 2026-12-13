@@ -14,7 +14,7 @@ New-NetFirewallRule `
 Get-NetFirewallRule -DisplayName &quot;FMS*&quot;</pre>
 <div class="stack"><div class="item"><h3>Blocks new incoming</h3><p class="desc">Windows Firewall drops incoming packets unless a rule allows their port. Outgoing traffic is allowed by default.</p></div><div class="item"><h3>Replies are allowed</h3><p class="desc">It remembers what you sent, so the answer gets in. UDP status that arrives on its own needs a rule.</p></div><div class="item"><h3>Keep NAT out</h3><p class="desc">NAT rewrites addresses at a router. Between the FMS and its AGVs it breaks sender lookups, so avoid it there.</p></div></div>
 </div>
-<div class="footer"><span>Source: Microsoft Learn, Windows Firewall and New-NetFirewallRule; RFC 3022, NAT</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: Microsoft Learn, Windows Firewall and New-NetFirewallRule; RFC 3022, NAT</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 A **firewall** is a filter that looks at each packet's addresses and ports and decides: let it in, or drop it. Windows has one built in, and routers usually have one too. The typical symptom of a missing rule: the FMS can send commands to the AGVs (outgoing is allowed), but the status packets they send never reach the program (incoming is blocked). Nothing logs an error; the packets just vanish.
 
@@ -30,7 +30,7 @@ A **firewall** is a filter that looks at each packet's addresses and ports and d
 - **Profiles (Domain, Private, Public)**: Windows applies different rules per network type. An isolated AGV network often gets classed as **Public**, the strictest profile. A rule made for "Private" then does not apply. Check the network's profile in Settings, or add the rule for all profiles.
 - **Stateful**: the firewall remembers outgoing flows. A reply to a request you sent is let in, even for UDP (it remembers the address and port pair for a short time, often around 30 s or more). But AGV status sent every 100 ms after a long silence, or from a different port, does not count as a reply. Add an explicit rule.
 - **Program rules**: the first time an .exe listens, Windows may pop up "allow access?". A Windows service has no desktop, so that popup never appears and the traffic is silently blocked. Add rules in the installer.
-- **NAT (network address translation)**: a router replaces private addresses with its own address and port. It lets many PCs share one internet address. Between the FMS and AGVs it would make every AGV appear to come from the router, breaking the sender lookup of slide 9. Keep the FMS and AGVs routed, not NATed.
+- **NAT (network address translation)**: a router replaces private addresses with its own address and port. It lets many PCs share one internet address. Between the FMS and AGVs it would make every AGV appear to come from the router, breaking the sender lookup of slide 13. Keep the FMS and AGVs routed, not NATed.
 
 ## Nearest C++ idea
 None in code: the firewall sits below the socket, and a blocked packet looks exactly like a lost one. That is why Wireshark on the receiving PC is the fastest check: if the packet shows in Wireshark but not in your program, suspect the firewall or the port.</aside>

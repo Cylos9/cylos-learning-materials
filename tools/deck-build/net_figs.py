@@ -193,3 +193,58 @@ if want("broker"):
     d.text(0, 490, "Topic, e.g. uagv/v2/Maker/0002/order", 26, INK, 500, family=MONO)
     d.save(OUT / "broker.svg")
 print("ok")
+
+# ---- Packet journeys (added 2026-12-13) ----
+def steps(d, y, lines):
+    for i, t in enumerate(lines):
+        d.text(0, y + i * 38, t, 24, INK if i == 0 else MUTED, 600 if i == 0 else 400)
+
+if want("trip1"):
+    d = Diagram("trip1", 1664, 560, "Journey 1: inside one machine",
+                "The FMS program sends a UDP datagram to 127.0.0.1 port 5011. Windows sees the loopback address and hands it straight to the AGV simulator on port 5011 on the same PC. The network card is not used.")
+    d.zone(0, 0, 1664, 420, "FMS PC · loopback 127.0.0.1")
+    a1 = [(324, 190), (640, 190)]; d.arrow(a1)
+    d.on(a1, "to 127.0.0.1 : 5011", color=INK); d.on(a1, "no MAC needed", side="below", color=SOFT)
+    a2 = [(940, 190), (1316, 190)]; d.arrow(a2)
+    d.on(a2, "to port 5011", color=INK); d.on(a2, "same PC", side="below", color=SOFT)
+    d.node(24, 120, 300, 140, "FMS", "program", sub2="UDP port 5000")
+    d.node(640, 110, 300, 160, "Windows TCP/IP", subs=["loopback:", "turns it around"], kind="focal")
+    d.node(1316, 120, 324, 140, "AGV simulator", "program", sub2="UDP port 5011")
+    d.node(640, 310, 300, 84, "Network card", "not used", kind="optional", name_size=26)
+    steps(d, 470, ["1. The FMS sends to 127.0.0.1, which always means \"this PC\".",
+                   "2. Windows hands it straight to whichever program owns port 5011.",
+                   "3. No cable, no MAC address, no ARP, no router: it takes microseconds."])
+    d.save(OUT / "trip1.svg")
+
+if want("trip2"):
+    d = Diagram("trip2", 1664, 480, "Journey 2: to another machine on the same network",
+                "The FMS PC 192.168.10.5 sends to AGV 2 at 192.168.10.12. Both are in 192.168.10.0/24, so it sends directly. ARP gives AGV 2's MAC address. The switch or access point reads the MAC and passes the frame on unchanged.")
+    d.zone(0, 0, 1664, 330, "AGV network · 192.168.10.0/24")
+    a1 = [(300, 190), (640, 190)]; d.arrow(a1)
+    d.on(a1, "IP .5 to .12", color=INK); d.on(a1, "MAC: FMS to AGV 2", side="below", color=SOFT)
+    a2 = [(940, 190), (1316, 190)]; d.arrow(a2)
+    d.on(a2, "IP .5 to .12", color=INK); d.on(a2, "MAC: FMS to AGV 2", side="below", color=SOFT)
+    d.node(24, 120, 276, 140, "FMS PC", "192.168.10.5", mono_sub=True)
+    d.node(640, 120, 300, 140, "Switch or AP", "reads the MAC", sub2="changes nothing")
+    d.node(1316, 120, 324, 140, "AGV 2", "192.168.10.12", mono_sub=True, kind="focal")
+    steps(d, 392, ["1. 192.168.10.12 is inside my network (mask /24), so send it directly.",
+                   "2. ARP finds AGV 2's MAC address, once; after that it is cached.",
+                   "3. The switch or access point passes the frame on as it is: same IP, same MAC."])
+    d.save(OUT / "trip2.svg")
+
+if want("trip3"):
+    d = Diagram("trip3", 1664, 480, "Journey 3: to a machine on another network",
+                "The FMS PC 192.168.10.5 sends to the PLC at 192.168.20.10, which is on another network, so the frame goes to the router at 192.168.10.1. The router writes a new MAC header and forwards it to the PLC. The IP addresses stay the same on both hops.")
+    d.zone(0, 0, 820, 330, "192.168.10.0/24")
+    d.zone(844, 0, 820, 330, "192.168.20.0/24")
+    a1 = [(300, 190), (682, 190)]; d.arrow(a1)
+    d.on(a1, "IP .10.5 to .20.10", color=INK); d.on(a1, "MAC: FMS to router", side="below", color=SOFT)
+    a2 = [(982, 190), (1340, 190)]; d.arrow(a2)
+    d.on(a2, "IP .10.5 to .20.10", color=INK); d.on(a2, "MAC: router to PLC", side="below", color=SOFT)
+    d.node(24, 120, 276, 140, "FMS PC", "192.168.10.5", mono_sub=True)
+    d.node(682, 105, 300, 170, "Router", subs=["192.168.10.1", "192.168.20.1"], mono_sub=True, kind="focal")
+    d.node(1340, 120, 300, 140, "PLC", "192.168.20.10", mono_sub=True)
+    steps(d, 392, ["1. 192.168.20.10 is outside my network, so send to the gateway 192.168.10.1.",
+                   "2. ARP finds the router's MAC address, not the PLC's. The IP header still says .20.10.",
+                   "3. The router writes a new MAC header for the next network and forwards: IP kept, MAC new."])
+    d.save(OUT / "trip3.svg")

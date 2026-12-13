@@ -2,7 +2,7 @@
 <p class="eyebrow">Layers</p>
 <h2 class="title">Each packet is wrapped in layers: MAC, IP, port</h2>
 <svg style="margin-top:44px"></svg>
-<div class="footer"><span>Source: RFC 1122, Requirements for Internet Hosts; RFC 768, UDP</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: RFC 1122, Requirements for Internet Hosts; RFC 768, UDP</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 When the FMS sends "GOTO N42" to AGV 2, the operating system does not send just those bytes. It wraps them like a letter in several envelopes:
 - 1. The **UDP header** says which **program** (port) on the AGV should get it.
@@ -16,12 +16,12 @@ Each layer only reads its own envelope. The switch reads the MAC header, the rou
 - **Header**: a small block of fixed fields in front of the data. The IPv4 header is usually 20 bytes, the UDP header 8 bytes, the TCP header at least 20 bytes, the Ethernet header 14 bytes.
 - **Encapsulation**: putting one layer's whole packet inside the next layer's data field. The receiver removes the headers in reverse order.
 - **Application layer**: your own message format, or a standard one such as HTTP, Modbus or MC Protocol.
-- **Transport layer (UDP or TCP)**: carries the **port numbers**. TCP also carries sequence numbers and acknowledgements (slide 10).
+- **Transport layer (UDP or TCP)**: carries the **port numbers**. TCP also carries sequence numbers and acknowledgements (slide 14).
 - **Network layer (IP)**: carries the source and destination **IP addresses**. Routers look only at this.
 - **Link layer (Ethernet, Wi-Fi)**: carries the source and destination **MAC addresses**, which only matter on the local network.
 - **FCS (frame check sequence)**: a CRC checksum at the end of each frame. A frame with a bad FCS is thrown away silently. That is one way a UDP packet can simply vanish.
 - **MTU (maximum transmission unit)**: the biggest packet one frame can carry, usually 1500 bytes on Ethernet. Keep AGV messages well under that (about 1400 bytes of data) so they are never split.
 
 ## Nearest C++ idea
-Like nested structs: `struct Frame { MacHeader mac; struct { IpHeader ip; struct { UdpHeader udp; uint8_t data[]; }; }; uint32_t fcs; }`. With a normal socket, the operating system builds every header for you; you pass only `data`. Wireshark (slide 19) shows all the layers of a real packet.</aside>
+Like nested structs: `struct Frame { MacHeader mac; struct { IpHeader ip; struct { UdpHeader udp; uint8_t data[]; }; }; uint32_t fcs; }`. With a normal socket, the operating system builds every header for you; you pass only `data`. Wireshark (slide 23) shows all the layers of a real packet.</aside>
 </section>

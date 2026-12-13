@@ -4,7 +4,7 @@
 <div class="cols3"><div class="item"><h3>Static addresses</h3><p class="desc">AGVs, PLCs, I/O modules and the FMS PC get fixed addresses, set by hand or reserved, and kept in one list.</p><p class="kw">set on the device · address list</p></div><div class="item"><h3>DHCP</h3><p class="desc">A server hands out addresses automatically. Fine for office PCs. For devices, only with a reservation tied to the MAC address.</p><p class="kw">lease · reservation by MAC</p></div><div class="item"><h3>Names and DNS</h3><p class="desc">DNS turns a name into an address. Use names for the WMS and HTTPS; use plain addresses for AGVs and PLCs.</p><p class="kw">fms.site.local · hosts file</p></div></div>
 <div class="spacer"></div>
 <p class="callout">The FMS stores each AGV's and PLC's address in its config, so an address change never needs a code change.</p>
-<div class="footer"><span>Source: RFC 2131, DHCP; RFC 1034, DNS</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: RFC 2131, DHCP; RFC 1034, DNS</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 The FMS has to find each AGV, PLC and I/O module by address, every time, for years. If a device's address changed on its own, the FMS would lose it. So devices that others look up get **fixed** addresses. PCs that only connect out (office laptops) can get whatever address is free. Names are a convenience on top, for things people type.
 

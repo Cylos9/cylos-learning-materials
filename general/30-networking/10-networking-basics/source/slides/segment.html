@@ -4,7 +4,7 @@
 <div class="cols3"><div class="item"><h3>Separate networks</h3><p class="desc">Put AGVs, equipment and office traffic in different networks, by separate switches or by VLANs on one switch.</p><p class="kw">VLAN · subnet per role</p></div><div class="item"><h3>Allow only what is needed</h3><p class="desc">The router between them lets through only the listed ports: for example the WMS to the FMS on TCP 443.</p><p class="kw">allow list · default deny</p></div><div class="item"><h3>Old protocols trust everyone</h3><p class="desc">Plain UDP, Modbus and MC Protocol have no password. Anyone who can reach the device can command it.</p><p class="kw">no authentication · isolate</p></div></div>
 <div class="spacer"></div>
 <p class="callout">A good rule: the WMS may reach the FMS, the FMS may reach AGVs and PLCs, and nothing in the office reaches an AGV or PLC directly.</p>
-<div class="footer"><span>Source: IEC 62443 zones and conduits (summary); IEEE 802.1Q, VLANs</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: IEC 62443 zones and conduits (summary); IEEE 802.1Q, VLANs</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 An AGV network should be small, quiet and private. Small and quiet, because AGVs need steady delays, and a busy office network (backups, video calls, Windows updates, broadcast chatter) adds random delays. Private, because the protocols AGVs and PLCs use were made for closed networks: a packet that looks right is obeyed, no matter who sent it. So the usual design is one network per role, with a firewall between them that lets through only the few flows the system needs.
 
