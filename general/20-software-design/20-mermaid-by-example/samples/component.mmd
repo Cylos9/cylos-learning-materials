@@ -1,0 +1,11 @@
+flowchart LR
+  order[Order service]
+  subgraph host["PlannerHost.exe (one process)"]
+    planner[Planner service]
+    gw[Device gateway]
+    planner -->|method call| gw
+  end
+  plc[(PLC devices)]
+  order -- PlanRequest --> planner
+  planner -. PlanResult .-> order
+  gw -- TCP --> plc

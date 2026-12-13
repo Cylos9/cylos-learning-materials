@@ -1,0 +1,10 @@
+sequenceDiagram
+  actor U as Operator
+  participant UI as Operator UI
+  participant OS as Order service
+  U->>UI: Create order
+  UI->>+OS: POST /orders
+  OS-->>-UI: 201 Created
+  OS-)OS: Queue PlanRequest
+  UI-xOS: Cancel (lost)
+  Note right of OS: async: no reply

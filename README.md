@@ -18,6 +18,7 @@ Each topic folder has a `README.md`, the built deck (`deck.html`, open it in a b
 |---|---|---|---|
 | 10.10 | C# for a C++ developer | [general/10-programming/10-csharp-for-cpp](general/10-programming/10-csharp-for-cpp) | |
 | 20.10 | Practical UML and living design docs | [general/20-software-design/10-uml-editor-tools](general/20-software-design/10-uml-editor-tools) | practical-uml.md |
+| 20.20 | Mermaid by example | [general/20-software-design/20-mermaid-by-example](general/20-software-design/20-mermaid-by-example) | samples/, mermaid.code-snippets |
 | 30.10 | Networking basics for AGV systems | [general/30-networking/10-networking-basics](general/30-networking/10-networking-basics) | |
 | 30.20 | How the parts of an FMS talk | [general/30-networking/20-comm-protocols](general/30-networking/20-comm-protocols) | |
 | 40.10 | MSMQ and Windows services | [general/40-windows/10-msmq-windows-services](general/40-windows/10-msmq-windows-services) | |

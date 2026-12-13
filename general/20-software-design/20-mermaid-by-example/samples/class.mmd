@@ -1,0 +1,18 @@
+classDiagram
+  direction LR
+  class AppBase {
+    <<abstract>>
+    +Start()
+    #OnStart()
+  }
+  class CommBase {
+    <<abstract>>
+    #Send(msg)
+    #OnMessage(msg)*
+  }
+  AppBase <|-- CommBase
+  CommBase o-- MessageQueue : holds
+  CommBase <|-- OrderApp
+  CommBase <|-- PlannerApp
+  OrderApp : #OnMessage(msg)
+  PlannerApp : #OnMessage(msg)

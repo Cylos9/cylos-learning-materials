@@ -1,0 +1,15 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Disconnected
+  Disconnected --> Connecting : Start()
+  Connecting --> Connected : TCP open
+  Connecting --> Faulted : timeout
+  state Connected {
+    direction TB
+    [*] --> Idle
+    Idle --> Busy : command sent
+    Busy --> Idle : reply received
+  }
+  Connected --> Faulted : socket error
+  Faulted --> Connecting : retry in 5 s
+  Connected --> [*] : Stop()

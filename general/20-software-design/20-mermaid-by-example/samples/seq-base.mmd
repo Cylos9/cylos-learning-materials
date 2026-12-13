@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant Q as MSMQ queue
+  participant B as CommBase
+  participant A as OrderApp
+  Note over B,A: One object at runtime
+  loop ReceiveLoop()
+    Q-)B: message arrives
+    B->>+A: OnMessage(msg)
+    A->>A: Handle order
+    A->>-B: Send(reply)
+    alt queue available
+      B-)Q: enqueue reply
+    else queue full
+      B->>B: retry after 1 s
+    end
+  end

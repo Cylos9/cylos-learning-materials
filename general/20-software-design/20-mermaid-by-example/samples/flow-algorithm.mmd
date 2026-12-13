@@ -1,0 +1,13 @@
+flowchart LR
+  start([Cycle starts])
+  load[Load pending orders]
+  more{More orders?}
+  idle{Idle device<br/>found?}
+  keep[Keep order queued]
+  send[Reserve nearest,<br/>send PlanResult]
+  wait([Wait for next cycle])
+  start --> load --> more
+  more -- no --> wait
+  more -- yes --> idle
+  idle -- no --> keep --> more
+  idle -- yes --> send --> more

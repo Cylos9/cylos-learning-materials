@@ -1,0 +1,7 @@
+flowchart LR
+  S([Start]) --> P[Step]
+  P --> D{Decision?}
+  D -- yes --> R[[Subroutine]]
+  D -- no --> DB[(Database)]
+  R -.-> L>Log entry]
+  DB ==> E([End])

@@ -1,0 +1,9 @@
+flowchart LR
+  %% classDef makes a reusable style
+  classDef focus stroke:#C8241B,stroke-width:3px,color:#C8241B
+  classDef ext stroke-dasharray:6 4
+  os[Order service] --> ps[Planner service]:::focus
+  ps --> gw[Device gateway]
+  gw --> dev[PLC devices]
+  class dev ext
+  linkStyle 0 stroke:#C8241B,stroke-width:3px

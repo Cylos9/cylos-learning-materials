@@ -1,0 +1,17 @@
+flowchart LR
+  ui["OperatorUI.exe<br/>on Operator PC"]
+  subgraph a["Server A"]
+    os["OrderService.exe"]
+    subgraph ph["PlannerHost.exe"]
+      ps[Planner service]
+      gw[Device gateway]
+    end
+  end
+  subgraph b["Server B"]
+    db[("SQL Server")]
+  end
+  dev["PLC devices"]
+  ui -- HTTP --> os
+  os -- MSMQ --> ps
+  os -- SQL --> db
+  gw -- TCP --> dev

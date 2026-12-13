@@ -1,0 +1,16 @@
+flowchart LR
+  op(["Operator"])
+  subgraph sys["Order system"]
+    ui["Operator UI<br/>WPF app"]
+    os["Order service<br/>C# service"]
+    db[("Orders DB<br/>SQL Server")]
+    ps["Planner service<br/>C# service"]
+    gw["Device gateway<br/>C# library"]
+  end
+  dev["Devices<br/>PLCs"]
+  op --> ui
+  ui -- "HTTP" --> os
+  os -- "SQL" --> db
+  os -. "MSMQ" .-> ps
+  ps -- "in-process" --> gw
+  gw -- "TCP" --> dev
