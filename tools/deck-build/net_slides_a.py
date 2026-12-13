@@ -3,7 +3,7 @@ import pathlib, html
 D = pathlib.Path(__file__).parent.parent / "net" / "slides"
 D.mkdir(parents=True, exist_ok=True)
 S = {}
-def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 21</span></div>'
+def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 25</span></div>'
 def C(code): return '<pre class="code sm">' + html.escape(code.strip("\n")) + '</pre>'
 def items(cls, its):
     return f'<div class="{cls}">' + "".join(
@@ -23,20 +23,21 @@ S["cover"] = r'''<section class="cover">
 An FMS is a networked program. It takes orders from a WMS over the office network, talks to 10 to 20 AGVs over Wi-Fi, reads PLCs and I/O modules on an equipment network, and pushes live data to a display. When something "doesn't connect", the cause is almost always one of a few basic ideas: the wrong address, the wrong port, a firewall, or a lost packet. This deck explains those ideas from the ground up, with examples from an AGV system.
 
 ## The two questions that started it
-- **If there are many AGVs on the network, how does a UDP packet reach the right one?** Short answer: every AGV has its own IP address, and the FMS sends to that address. Slides 4 to 6 build up to it, and slide 9 answers it directly.
-- **What is a port?** A number that picks which program on a machine gets the packet. Slides 7 and 8.
+- **If there are many AGVs on the network, how does a UDP packet reach the right one?** Short answer: every AGV has its own IP address, and the FMS sends to that address. Slides 4 to 10 build up to it, and slide 13 answers it directly.
+- **What is a port?** A number that picks which program on a machine gets the packet. Slides 11 and 12.
 
 ## How the deck is organized
 - **Slides 2 to 6**: machines and addresses. The network map, the layers of a packet, IP addresses, subnets and gateways, and MAC addresses with ARP.
-- **Slides 7 to 12**: programs and delivery. Ports, a port table, one socket talking to many AGVs, TCP and UDP, byte streams and framing, and unicast, broadcast and multicast.
-- **Slides 13 to 16**: running a real site. Fixed addresses and names, firewalls, separate networks, and Wi-Fi.
-- **Slides 17 to 20**: putting it together. Every FMS link on the wire, MQTT brokers (VDA 5050), the six commands to check a network, and a troubleshooting order.
+- **Slides 7 to 10**: three worked examples of one packet's trip: inside the same machine, to another machine on the same network, and to a machine on another network, then a side-by-side summary.
+- **Slides 11 to 16**: programs and delivery. Ports, a port table, one socket talking to many AGVs, TCP and UDP, byte streams and framing, and unicast, broadcast and multicast.
+- **Slides 17 to 20**: running a real site. Fixed addresses and names, firewalls, separate networks, and Wi-Fi.
+- **Slides 21 to 24**: putting it together. Every FMS link on the wire, MQTT brokers (VDA 5050), the six commands to check a network, and a troubleshooting order.
 
 ## How to use the notes
 Each note starts with the idea in plain words, then explains every keyword on the slide, with the nearest C++ (Winsock or BSD sockets) idea where there is one, and an AGV example. The addresses used (192.168.10.x for AGVs and so on) are made-up examples, not a real site.
 
 ## Related deck
-The protocol comparison deck explains each protocol in the FMS (UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol) one by one: general/30-networking/20-comm-protocols/deck.html . This deck explains the network underneath all of them.</aside>
+The protocol comparison deck explains each protocol in the FMS (UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol) one by one: ../20-comm-protocols/deck.html . This deck explains the network underneath all of them.</aside>
 </section>'''
 
 S["map"] = rf'''<section>
@@ -56,13 +57,13 @@ Every box in the drawing has an **IP address**, such as 192.168.10.5. To send an
 - **Network (subnet)**: a group of machines that can reach each other directly, without a router in between. The text after each zone name, like `192.168.10.0/24`, names the group. Slide 5 explains how to read it.
 - **IP address**: the number that identifies one machine (more exactly, one network card) on an IP network. Written as four numbers from 0 to 255, for example `192.168.10.12`. Slide 4.
 - **.11, .12, .13**: shorthand for `192.168.10.11` and so on. Inside one network, only the last number changes from machine to machine.
-- **Router**: a box that joins networks and passes packets between them. It usually also contains a **firewall**, which decides which packets may pass (slide 14).
+- **Router**: a box that joins networks and passes packets between them. It usually also contains a **firewall**, which decides which packets may pass (slide 18).
 - **Wi-Fi access point (AP)**: a radio base station. It turns Wi-Fi frames from the AGVs into normal wired network frames. To the FMS, an AGV on Wi-Fi looks like any other machine on the network. The dashed lines are radio links.
 - **Switch** (not drawn): the box that the cables in one network plug into. It forwards each frame to the right cable using MAC addresses (slide 6). The solid lines inside a zone stand for a switch.
 - **PLC (programmable logic controller)** and **I/O module**: industrial controllers wired to motors, sensors, door drives and lamps. The FMS talks to them with Modbus or MC Protocol.
 
 ## Why the networks are separated
-Safety and calm. The office network is busy and full of PCs that get viruses. AGVs and PLCs need short, steady delays, and old industrial protocols have no passwords, so anyone who can reach a PLC can command it. Slide 15 covers this.
+Safety and calm. The office network is busy and full of PCs that get viruses. AGVs and PLCs need short, steady delays, and old industrial protocols have no passwords, so anyone who can reach a PLC can command it. Slide 19 covers this.
 
 ## Nearest C++ idea
 None needed yet. Everything later in the deck (sockets, `sendto`, `connect`) needs one of these addresses as its first argument.</aside>
@@ -86,14 +87,14 @@ Each layer only reads its own envelope. The switch reads the MAC header, the rou
 - **Header**: a small block of fixed fields in front of the data. The IPv4 header is usually 20 bytes, the UDP header 8 bytes, the TCP header at least 20 bytes, the Ethernet header 14 bytes.
 - **Encapsulation**: putting one layer's whole packet inside the next layer's data field. The receiver removes the headers in reverse order.
 - **Application layer**: your own message format, or a standard one such as HTTP, Modbus or MC Protocol.
-- **Transport layer (UDP or TCP)**: carries the **port numbers**. TCP also carries sequence numbers and acknowledgements (slide 10).
+- **Transport layer (UDP or TCP)**: carries the **port numbers**. TCP also carries sequence numbers and acknowledgements (slide 14).
 - **Network layer (IP)**: carries the source and destination **IP addresses**. Routers look only at this.
 - **Link layer (Ethernet, Wi-Fi)**: carries the source and destination **MAC addresses**, which only matter on the local network.
 - **FCS (frame check sequence)**: a CRC checksum at the end of each frame. A frame with a bad FCS is thrown away silently. That is one way a UDP packet can simply vanish.
 - **MTU (maximum transmission unit)**: the biggest packet one frame can carry, usually 1500 bytes on Ethernet. Keep AGV messages well under that (about 1400 bytes of data) so they are never split.
 
 ## Nearest C++ idea
-Like nested structs: `struct Frame {{ MacHeader mac; struct {{ IpHeader ip; struct {{ UdpHeader udp; uint8_t data[]; }}; }}; uint32_t fcs; }}`. With a normal socket, the operating system builds every header for you; you pass only `data`. Wireshark (slide 19) shows all the layers of a real packet.</aside>
+Like nested structs: `struct Frame {{ MacHeader mac; struct {{ IpHeader ip; struct {{ UdpHeader udp; uint8_t data[]; }}; }}; uint32_t fcs; }}`. With a normal socket, the operating system builds every header for you; you pass only `data`. Wireshark (slide 23) shows all the layers of a real packet.</aside>
 </section>'''
 
 S["ip"] = rf'''<section>
@@ -114,7 +115,7 @@ An IP address is like a street address for a network card. It has two parts: the
 - **Unique per network**: two machines with the same IP address on one network is an **IP conflict**. Both become unreliable, and Windows shows a warning. With 20 AGVs configured by hand, this is a real risk: keep an address list.
 - **Subnet mask**: a 32-bit pattern of ones then zeros. `255.255.255.0` is 24 ones then 8 zeros. Ones mark the network part.
 - **/24 (CIDR notation)**: short for "the first 24 bits are the network". `/16` = `255.255.0.0`: the first two numbers are the network, which allows 65,534 machines. `/24` allows 254 machines (.1 to .254), plenty for one AGV network.
-- **Network address (.0)** and **broadcast address (.255)**: in a /24, the first and last addresses are special and are not given to machines. Sending to `.255` reaches every machine on the network (slide 12).
+- **Network address (.0)** and **broadcast address (.255)**: in a /24, the first and last addresses are special and are not given to machines. Sending to `.255` reaches every machine on the network (slide 16).
 - **Private ranges (RFC 1918)**: `10.0.0.0/8`, `172.16.0.0/12` (172.16 to 172.31) and `192.168.0.0/16`. Routers on the internet drop them, so any site can reuse them. That is why so many factories use 192.168.x.x.
 - **Loopback 127.0.0.1**: "this machine itself". The simulator and the FMS on one PC can talk over `127.0.0.1` with no network card involved.
 - **IPv6**: the newer version with 128-bit addresses like `fe80::1`. Windows has it turned on, and you will see it in `ipconfig`, but AGVs and PLCs almost always use IPv4. Ignore it until a device needs it.
@@ -139,7 +140,7 @@ Every time the FMS PC sends a packet, Windows asks one question: **is the destin
 ## Key words on this slide
 - **Default gateway**: the router address a machine sends to when the destination is not on its own network. It is set with the IP address and mask, by hand or by DHCP. A wrong or missing gateway is a classic fault: the FMS can reach the AGVs but not the PLCs or the WMS.
 - **Router**: a device with one address in each network it joins. Here `192.168.10.1` on the AGV side and `192.168.20.1` on the equipment side. It looks at the destination IP address and forwards the packet to the right side.
-- **Forwards**: the router does not change the IP addresses (unless it does NAT, slide 14). It does change the MAC addresses, because each hop is a separate link.
+- **Forwards**: the router does not change the IP addresses (unless it does NAT, slide 18). It does change the MAC addresses, because each hop is a separate link.
 - **Routing table**: the list Windows uses for this decision. `route print` shows it. A PC with two network cards (one on the AGV network, one on the office network) has two "own networks" and does not need the router to reach either.
 - **Mask mismatch**: if one machine has /24 and another /16, they may disagree about who is "local", and packets go one way but not the other. Always set the same mask on every machine of one network.
 
@@ -194,7 +195,7 @@ Each program asks the operating system for a port when it starts. This is called
 - **Endpoint**: an IP address plus a port, like `192.168.10.5:5000`. In C#, `IPEndPoint`.
 - **Socket**: the operating system object your program uses to send and receive on an endpoint. `UdpClient` and `TcpClient` wrap a `Socket`.
 - **Windows TCP/IP (the network stack)**: the part of Windows that reads the headers, checks the port, and puts the data into the right socket's receive buffer. If no program has bound that port, a UDP packet is dropped (and Windows may send back an "ICMP port unreachable"), and a TCP connection attempt is refused.
-- **"Address already in use"**: only one program can bind a port (unless both ask for sharing). If you start the FMS twice, the second copy fails with `SocketException` 10048. `netstat -ano` shows who owns the port (slide 19).
+- **"Address already in use"**: only one program can bind a port (unless both ask for sharing). If you start the FMS twice, the second copy fails with `SocketException` 10048. `netstat -ano` shows who owns the port (slide 23).
 - **TCP 443, UDP 5000, TCP 1801, TCP 1433**: the usual port for HTTPS, an example port for the AGV protocol, the MSMQ port and the SQL Server port. The next slide lists more.
 
 ## Two sides of every connection
@@ -230,7 +231,7 @@ Most protocols have a **well-known port**, so a client can find the server witho
 - **MC Protocol (SLMP)**: Mitsubishi PLCs have no fixed port. You open a port in the PLC's Ethernet settings (in GX Works), choose TCP or UDP and binary or ASCII, and the FMS must use the same. Write the settings down.
 - **TCP 1801**: MSMQ between computers. Remote reads and some management also use RPC: port 135 and 2101, 2103 and 2105, and UDP 1801 and 3527 for other features. Sending to a private queue on the same PC does not use the network at all.
 - **TCP 1433**: the default SQL Server instance. A **named instance** (like `PC\SQLEXPRESS`) uses a dynamic port found through the SQL Browser service on UDP 1434.
-- **TCP 1883 / 8883**: MQTT, plain and TLS. VDA 5050 AGVs connect to an MQTT broker (slide 18).
+- **TCP 1883 / 8883**: MQTT, plain and TLS. VDA 5050 AGVs connect to an MQTT broker (slide 22).
 - **TCP 4840**: OPC UA, the modern industrial standard. Not in our reference FMS, but you will meet it on new PLCs and machines.
 - **49152 to 65535**: the default **ephemeral** (dynamic) range on Windows. The client end of each outgoing connection gets one of these.
 

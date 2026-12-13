@@ -2,7 +2,7 @@
 import pathlib, html
 D = pathlib.Path(__file__).parent.parent / "net" / "slides"
 S = {}
-def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 21</span></div>'
+def F(src): return f'<div class="footer"><span>Source: {src}</span><span>1 / 25</span></div>'
 def C(code): return '<pre class="code sm">' + html.escape(code.strip("\n")) + '</pre>'
 def items(cls, its):
     return f'<div class="{cls}">' + "".join(
@@ -105,7 +105,7 @@ A **firewall** is a filter that looks at each packet's addresses and ports and d
 - **Profiles (Domain, Private, Public)**: Windows applies different rules per network type. An isolated AGV network often gets classed as **Public**, the strictest profile. A rule made for "Private" then does not apply. Check the network's profile in Settings, or add the rule for all profiles.
 - **Stateful**: the firewall remembers outgoing flows. A reply to a request you sent is let in, even for UDP (it remembers the address and port pair for a short time, often around 30 s or more). But AGV status sent every 100 ms after a long silence, or from a different port, does not count as a reply. Add an explicit rule.
 - **Program rules**: the first time an .exe listens, Windows may pop up "allow access?". A Windows service has no desktop, so that popup never appears and the traffic is silently blocked. Add rules in the installer.
-- **NAT (network address translation)**: a router replaces private addresses with its own address and port. It lets many PCs share one internet address. Between the FMS and AGVs it would make every AGV appear to come from the router, breaking the sender lookup of slide 9. Keep the FMS and AGVs routed, not NATed.
+- **NAT (network address translation)**: a router replaces private addresses with its own address and port. It lets many PCs share one internet address. Between the FMS and AGVs it would make every AGV appear to come from the router, breaking the sender lookup of slide 13. Keep the FMS and AGVs routed, not NATed.
 
 ## Nearest C++ idea
 None in code: the firewall sits below the socket, and a blocked packet looks exactly like a lost one. That is why Wireshark on the receiving PC is the fastest check: if the packet shows in Wireshark but not in your program, suspect the firewall or the port.</aside>
@@ -183,12 +183,12 @@ S["links"] = rf'''<section>
 <tr><td>Logger to database</td><td>SQL Server (TDS)</td><td class="s">TCP</td><td class="m">1433</td><td class="s">Logger connects to SQL</td></tr>
 </tbody></table>
 <p class="callout" style="margin-top:40px">"Who opens it" tells you which side needs an inbound firewall rule: the side that is connected to.</p>
-{F("summary of slides 7 to 14; details per protocol in the comms deck")}
+{F("summary of slides 11 to 18; details per protocol in the comms deck")}
 <aside>## The idea in plain words
 This table applies the whole deck to the reference FMS. For each link, it says which protocol is used, what carries it (TCP or UDP), which port the server side listens on, and which side starts the conversation. With these four facts you can write the firewall rules, set up a test, and know what to look for in Wireshark.
 
 ## Row by row
-- **WMS to FMS, HTTPS**: the FMS runs a web server (ASP.NET Core, Kestrel) on TCP 443. The WMS connects in, so the FMS PC needs an inbound rule for 443 from the WMS's address. A name and a certificate for the FMS are needed (slide 13).
+- **WMS to FMS, HTTPS**: the FMS runs a web server (ASP.NET Core, Kestrel) on TCP 443. The WMS connects in, so the FMS PC needs an inbound rule for 443 from the WMS's address. A name and a certificate for the FMS are needed (slide 17).
 - **Display UI, WebSocket**: the browser loads the page, then opens a WebSocket to the same server and port. After that, the FMS can push data at any time over that one connection.
 - **AGVs, UDP 5000**: no connection; either side sends whenever it wants. The FMS PC needs an inbound rule for UDP 5000 from the AGV network, because status packets arrive on their own. The AGV maker's documentation gives the real ports.
 - **I/O modules, Modbus TCP 502**: the FMS is the Modbus client and connects out to each module. No inbound rule on the FMS PC. The module only answers; it never starts a message, so the FMS polls.
@@ -200,7 +200,7 @@ This table applies the whole deck to the reference FMS. For each link, it says w
 A firewall rule is needed only on the side that is **connected to** (the server), for its listening port. The side that connects out uses an ephemeral port and is allowed by default. UDP links where both sides send on their own need rules on both sides.
 
 ## More detail
-Each protocol is explained on its own slides, with C# examples, in the communication deck: general/30-networking/20-comm-protocols/deck.html</aside>
+Each protocol is explained on its own slides, with C# examples, in the communication deck: ../20-comm-protocols/deck.html</aside>
 </section>'''
 
 S["broker"] = rf'''<section>
@@ -270,7 +270,7 @@ S["trouble"] = rf'''<section>
  ("3. Is the message right?", "Compare the bytes with the protocol document: AGV ID, sequence number, length, byte order.", "framing · endianness · ID")])}
 <div class="spacer"></div>
 <p class="callout">Change one thing at a time, and write down what you saw at each step. Most faults are found at step 1 or 2.</p>
-{F("summary of slides 4 to 19")}
+{F("summary of slides 4 to 23")}
 <aside>## The idea in plain words
 Network faults feel mysterious because a lost packet leaves no trace. The cure is to test one layer at a time, from the bottom up, so each step rules out a whole group of causes. If step 1 fails, nothing above it can work, so there is no point reading the FMS's logs yet.
 
@@ -284,10 +284,10 @@ Network faults feel mysterious because a lost packet leaves no trace. The cure i
   - Status packets visible in Wireshark but the FMS sees nothing: the Windows Firewall is dropping them (Wireshark sees packets before the firewall does), or the FMS is bound to another port, or another program owns the port (`netstat -ano`).
   - Commands visible leaving but no status coming back: the problem is on the AGV side or the Wi-Fi. Check the AGV's own log or its setup tool.
 - **3. Is the message right?** (application layer)
-  - Compare the captured bytes with the protocol document. Typical bugs: wrong AGV ID, a reused or reset sequence number the AGV ignores, a length field that does not match, or byte order swapped (slide 11).
+  - Compare the captured bytes with the protocol document. Typical bugs: wrong AGV ID, a reused or reset sequence number the AGV ignores, a length field that does not match, or byte order swapped (slide 15).
 
 ## Habits that save time
-- Keep the **address list** (slide 13) at hand; half of all faults are a mismatch with it.
+- Keep the **address list** (slide 17) at hand; half of all faults are a mismatch with it.
 - Make the FMS log, per AGV, the time of the last status packet and the last ack. "Last heard 12 s ago" points to the network; "heard but no ack" points to the protocol.
 - Save a Wireshark capture of a **good** day. Comparing a bad capture with a good one is often the fastest way to see what changed.</aside>
 </section>'''
@@ -299,6 +299,7 @@ S["sources"] = rf'''<section>
 <a href="https://www.rfc-editor.org/rfc/rfc1122" target="_blank">RFC 1122, Requirements for Internet Hosts (layers, IP, routing) <span class="s">· IETF</span></a>
 <a href="https://www.rfc-editor.org/rfc/rfc1918" target="_blank">RFC 1918, Address Allocation for Private Internets <span class="s">· IETF</span></a>
 <a href="https://www.rfc-editor.org/rfc/rfc826" target="_blank">RFC 826, Address Resolution Protocol <span class="s">· IETF</span></a>
+<a href="https://www.rfc-editor.org/rfc/rfc1812" target="_blank">RFC 1812, Requirements for IP Version 4 Routers (forwarding, TTL) <span class="s">· IETF</span></a>
 <a href="https://www.rfc-editor.org/rfc/rfc768" target="_blank">RFC 768, User Datagram Protocol; RFC 9293, TCP <span class="s">· IETF</span></a>
 <a href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml" target="_blank">Service name and port number registry <span class="s">· IANA</span></a>
 <a href="https://learn.microsoft.com/dotnet/fundamentals/networking/sockets/socket-services" target="_blank">Use Sockets to send and receive data over TCP and UDP <span class="s">· Microsoft Learn</span></a>
@@ -306,11 +307,11 @@ S["sources"] = rf'''<section>
 <a href="https://learn.microsoft.com/powershell/module/netsecurity/new-netfirewallrule" target="_blank">New-NetFirewallRule <span class="s">· Microsoft Learn</span></a>
 <a href="https://github.com/VDA5050/VDA5050" target="_blank">VDA 5050 interface specification <span class="s">· GitHub, VDA</span></a>
 <a href="https://www.wireshark.org/docs/wsug_html_chunked/" target="_blank">Wireshark User's Guide <span class="s">· wireshark.org</span></a>
-<a href="general/30-networking/20-comm-protocols/deck.html" target="_blank">How the parts of an AGV FMS talk (protocol by protocol) <span class="s">· our deck</span></a>
+<a href="../20-comm-protocols/deck.html" target="_blank">How the parts of an AGV FMS talk (protocol by protocol) <span class="s">· our deck</span></a>
 </div>
 {F("IETF; IANA; Microsoft Learn; VDA; wireshark.org")}
 <aside>## How to use these
-- The RFCs are the official definitions. They are long, but the first pages of each explain the purpose in plain words. RFC 1122 is a good overview of how a host uses IP, TCP and UDP.
+- The RFCs are the official definitions. They are long, but the first pages of each explain the purpose in plain words. RFC 1122 is a good overview of how a host uses IP, TCP and UDP, including loopback and the choice between sending direct or to the gateway. RFC 1812 describes what a router does with each packet (the third worked example).
 - The IANA registry lists the official port for every registered protocol; search it by name or number.
 - Microsoft's "Service overview and network port requirements" lists the ports of every Windows service, including MSMQ and SQL Server. Use it when writing firewall rules.
 - The Microsoft Learn sockets page shows complete C# examples for TCP and UDP.

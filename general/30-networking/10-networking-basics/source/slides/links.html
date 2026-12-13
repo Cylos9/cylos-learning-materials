@@ -12,12 +12,12 @@
 <tr><td>Logger to database</td><td>SQL Server (TDS)</td><td class="s">TCP</td><td class="m">1433</td><td class="s">Logger connects to SQL</td></tr>
 </tbody></table>
 <p class="callout" style="margin-top:40px">"Who opens it" tells you which side needs an inbound firewall rule: the side that is connected to.</p>
-<div class="footer"><span>Source: summary of slides 7 to 14; details per protocol in the comms deck</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: summary of slides 11 to 18; details per protocol in the comms deck</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 This table applies the whole deck to the reference FMS. For each link, it says which protocol is used, what carries it (TCP or UDP), which port the server side listens on, and which side starts the conversation. With these four facts you can write the firewall rules, set up a test, and know what to look for in Wireshark.
 
 ## Row by row
-- **WMS to FMS, HTTPS**: the FMS runs a web server (ASP.NET Core, Kestrel) on TCP 443. The WMS connects in, so the FMS PC needs an inbound rule for 443 from the WMS's address. A name and a certificate for the FMS are needed (slide 13).
+- **WMS to FMS, HTTPS**: the FMS runs a web server (ASP.NET Core, Kestrel) on TCP 443. The WMS connects in, so the FMS PC needs an inbound rule for 443 from the WMS's address. A name and a certificate for the FMS are needed (slide 17).
 - **Display UI, WebSocket**: the browser loads the page, then opens a WebSocket to the same server and port. After that, the FMS can push data at any time over that one connection.
 - **AGVs, UDP 5000**: no connection; either side sends whenever it wants. The FMS PC needs an inbound rule for UDP 5000 from the AGV network, because status packets arrive on their own. The AGV maker's documentation gives the real ports.
 - **I/O modules, Modbus TCP 502**: the FMS is the Modbus client and connects out to each module. No inbound rule on the FMS PC. The module only answers; it never starts a message, so the FMS polls.
@@ -29,5 +29,5 @@ This table applies the whole deck to the reference FMS. For each link, it says w
 A firewall rule is needed only on the side that is **connected to** (the server), for its listening port. The side that connects out uses an ephemeral port and is allowed by default. UDP links where both sides send on their own need rules on both sides.
 
 ## More detail
-Each protocol is explained on its own slides, with C# examples, in the communication deck: ../../../20-comm-protocols/deck.html</aside>
+Each protocol is explained on its own slides, with C# examples, in the communication deck: ../20-comm-protocols/deck.html</aside>
 </section>

@@ -4,7 +4,7 @@
 <div class="cols3"><div class="item"><h3>Roaming</h3><p class="desc">As an AGV drives, it hands over from one access point to the next. During the handover, packets are delayed or lost.</p><p class="kw">handover · tens to hundreds of ms</p></div><div class="item"><h3>Delay and loss</h3><p class="desc">Radio noise, metal racks and busy channels cause retries. Delay jumps from 2 ms to 200 ms and back.</p><p class="kw">jitter · retries · 5 GHz</p></div><div class="item"><h3>Design for it</h3><p class="desc">Small messages, sequence numbers, acks with resend, a heartbeat timeout, and a safe stop on the AGV if the FMS goes quiet.</p><p class="kw">heartbeat · timeout · fail-safe</p></div></div>
 <div class="spacer"></div>
 <p class="callout">Measure on the real floor: ping each AGV for an hour while it drives, and look at the worst delays, not the average.</p>
-<div class="footer"><span>Source: IEEE 802.11r fast roaming; typical vendor guidance for AGV Wi-Fi</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: IEEE 802.11r fast roaming; typical vendor guidance for AGV Wi-Fi</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 On a cable, packet loss is close to zero and delay is steady. On Wi-Fi in a warehouse, neither is true. Steel racks reflect radio, forklifts and other Wi-Fi networks share the channels, and AGVs keep moving between access points. Most "the AGV stopped for no reason" problems turn out to be Wi-Fi. The FMS and the AGV protocol must expect short gaps and not panic, and must also notice long gaps and act safely.
 

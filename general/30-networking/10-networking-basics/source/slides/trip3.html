@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">Worked example 3 of 3 · other network</p>
+<h2 class="title">Other network: via the router, with new MACs at each hop</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 1122; RFC 1812, Requirements for IP Version 4 Routers</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+Last trip: the FMS on 192.168.10.5 sends a request to the PLC on 192.168.20.10, which is on the equipment network. The FMS PC cannot reach it directly, so it sends the frame to its **default gateway**, the router. The trick to remember: **the IP addresses stay the same for the whole trip, but the MAC addresses are new on every hop.** The IP header says where the packet is finally going; the MAC header only says who the next stop is.
+
+## Step by step
+- 1. **Same network?** 192.168.20.10 with mask /24 gives 192.168.20, which is not the FMS PC's network. So the packet must go to the gateway, 192.168.10.1 (slide 5).
+- 2. **Find the gateway's MAC.** Windows runs ARP for **192.168.10.1**, the router, not for the PLC. The PLC is on another network, so it would never hear the ARP broadcast.
+- 3. **Hop 1.** The frame goes out with MAC header "FMS PC to router" and IP header "192.168.10.5 to 192.168.20.10".
+- 4. **The router decides.** It removes the MAC header, reads the destination IP, finds in its routing table that 192.168.20.0/24 is on its other port, and lowers the packet's **TTL** by one. If a firewall is built in, it checks its rules here (slide 18).
+- 5. **Hop 2.** The router runs ARP on the equipment network for 192.168.20.10, then sends a new frame: MAC header "router to PLC", the same IP header "192.168.10.5 to 192.168.20.10".
+- 6. **The PLC takes it in** and sees the sender as 192.168.10.5. Its reply goes the same way back: to its own gateway, 192.168.20.1, then to the FMS PC.
+
+## Key words on this slide
+- **Hop**: one link between two devices that read the IP header. This trip has two hops; a trip across the internet often has 10 to 20. `tracert 192.168.20.10` lists them.
+- **Router**: works at layer 3. It has one address and one MAC on each network it joins.
+- **IP kept, MAC new**: the routers on the way rewrite the MAC header at every hop and leave the IP addresses alone. (NAT, slide 18, is the exception: it also rewrites the IP address and port.)
+- **TTL (time to live)**: a counter in the IP header, lowered by one at each router. When it reaches 0 the packet is dropped. It stops packets circling forever if routes form a loop. `tracert` uses it to find each hop.
+- **Both sides need a gateway**: the reply must find its way back. If the PLC has no gateway set, or the wrong one, the FMS's request arrives but the reply never leaves the equipment network. This "one way works" fault is very common with PLCs and I/O modules.
+
+## Typical time
+Each router adds a little, usually well under a millisecond on a local site. A firewall that inspects every packet can add more.
+
+## Nearest C++ idea
+Again, nothing in your code changes: `sendto()` to 192.168.20.10. Whether the packet goes direct or through a router is decided by the routing table, not by the program.</aside>
+</section>

@@ -15,7 +15,7 @@ Handle(body);
 tcp.NoDelay = true; // send small msgs now</pre>
 <div class="stack"><div class="item"><h3>Framing</h3><p class="desc">One send can arrive as two reads, or two sends as one. Every TCP protocol carries a length or an end marker. Modbus and MC Protocol both have length fields.</p></div><div class="item"><h3>Byte order</h3><p class="desc">Numbers bigger than a byte can be sent high byte first or low byte first. Modbus is big-endian; MC Protocol binary is little-endian.</p></div><div class="item"><h3>Small delays</h3><p class="desc">TCP may hold small sends to group them (Nagle). Set NoDelay for request and reply traffic.</p></div></div>
 </div>
-<div class="footer"><span>Source: Microsoft Learn, NetworkStream and BinaryPrimitives; modbus.org; MELSEC communication protocol manual</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: Microsoft Learn, NetworkStream and BinaryPrimitives; modbus.org; MELSEC communication protocol manual</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 UDP keeps message borders: one `SendAsync` is one datagram is one `ReceiveAsync`. **TCP does not.** It delivers a continuous stream of bytes, like reading a file that keeps growing. If the FMS sends two 10-byte messages, the other side may read 20 bytes at once, or 7 and then 13. So every protocol on TCP must say where a message ends. This is called **framing**, and getting it wrong is the most common bug in hand-written TCP code.
 

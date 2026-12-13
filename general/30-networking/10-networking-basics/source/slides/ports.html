@@ -2,7 +2,7 @@
 <p class="eyebrow">Ports</p>
 <h2 class="title">A port picks the program on that machine</h2>
 <svg style="margin-top:44px"></svg>
-<div class="footer"><span>Source: RFC 768, UDP; RFC 9293, TCP; Microsoft Learn, Socket.Bind</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: RFC 768, UDP; RFC 9293, TCP; Microsoft Learn, Socket.Bind</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 An IP address gets the packet to the right **machine**. But the FMS PC runs many programs that use the network at once: a web API for orders, the AGV link, MSMQ, SQL Server. The **port number** in the UDP or TCP header says which **program** should get it. Think of the IP address as a building and the port as the apartment number.
 
@@ -14,7 +14,7 @@ Each program asks the operating system for a port when it starts. This is called
 - **Endpoint**: an IP address plus a port, like `192.168.10.5:5000`. In C#, `IPEndPoint`.
 - **Socket**: the operating system object your program uses to send and receive on an endpoint. `UdpClient` and `TcpClient` wrap a `Socket`.
 - **Windows TCP/IP (the network stack)**: the part of Windows that reads the headers, checks the port, and puts the data into the right socket's receive buffer. If no program has bound that port, a UDP packet is dropped (and Windows may send back an "ICMP port unreachable"), and a TCP connection attempt is refused.
-- **"Address already in use"**: only one program can bind a port (unless both ask for sharing). If you start the FMS twice, the second copy fails with `SocketException` 10048. `netstat -ano` shows who owns the port (slide 19).
+- **"Address already in use"**: only one program can bind a port (unless both ask for sharing). If you start the FMS twice, the second copy fails with `SocketException` 10048. `netstat -ano` shows who owns the port (slide 23).
 - **TCP 443, UDP 5000, TCP 1801, TCP 1433**: the usual port for HTTPS, an example port for the AGV protocol, the MSMQ port and the SQL Server port. The next slide lists more.
 
 ## Two sides of every connection

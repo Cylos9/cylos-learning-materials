@@ -2,7 +2,7 @@
 <p class="eyebrow">Another design · MQTT and VDA 5050</p>
 <h2 class="title">With MQTT, devices find each other by topic</h2>
 <svg style="margin-top:44px"></svg>
-<div class="footer"><span>Source: VDA 5050 (github.com/VDA5050/VDA5050); MQTT 3.1.1 and 5.0, OASIS</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: VDA 5050 (github.com/VDA5050/VDA5050); MQTT 3.1.1 and 5.0, OASIS</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 In the UDP design, the FMS must know every AGV's IP address and both sides send directly. **VDA 5050**, the German standard interface between a fleet manager ("master control") and AGVs, uses a different pattern: **publish and subscribe** through an **MQTT broker**. Every party opens one TCP connection **out** to the broker. The FMS publishes an order on a **topic** that names one AGV; the broker passes it to whoever subscribed to that topic. AGVs publish their state the same way, and the FMS subscribes to all of them.
 

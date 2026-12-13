@@ -13,7 +13,7 @@
 <tr><td class="m">TCP 4840</td><td>OPC UA</td><td class="s">Modern PLCs and machines</td><td class="s">Common in new equipment</td></tr>
 <tr><td class="m">49152-65535</td><td>Ephemeral</td><td class="s">Client end of connections</td><td class="s">Picked by Windows</td></tr>
 </tbody></table>
-<div class="footer"><span>Source: IANA port registry; Microsoft Learn, MSMQ and SQL Server ports; modbus.org; VDA 5050</span><span>1 / 21</span></div>
+<div class="footer"><span>Source: IANA port registry; Microsoft Learn, MSMQ and SQL Server ports; modbus.org; VDA 5050</span><span>1 / 25</span></div>
 <aside>## The idea in plain words
 Most protocols have a **well-known port**, so a client can find the server without asking. Knowing the common ones lets you read a firewall rule or a Wireshark trace at a glance, and spot quickly when something listens on the wrong one.
 
@@ -24,7 +24,7 @@ Most protocols have a **well-known port**, so a client can find the server witho
 - **MC Protocol (SLMP)**: Mitsubishi PLCs have no fixed port. You open a port in the PLC's Ethernet settings (in GX Works), choose TCP or UDP and binary or ASCII, and the FMS must use the same. Write the settings down.
 - **TCP 1801**: MSMQ between computers. Remote reads and some management also use RPC: port 135 and 2101, 2103 and 2105, and UDP 1801 and 3527 for other features. Sending to a private queue on the same PC does not use the network at all.
 - **TCP 1433**: the default SQL Server instance. A **named instance** (like `PC\SQLEXPRESS`) uses a dynamic port found through the SQL Browser service on UDP 1434.
-- **TCP 1883 / 8883**: MQTT, plain and TLS. VDA 5050 AGVs connect to an MQTT broker (slide 18).
+- **TCP 1883 / 8883**: MQTT, plain and TLS. VDA 5050 AGVs connect to an MQTT broker (slide 22).
 - **TCP 4840**: OPC UA, the modern industrial standard. Not in our reference FMS, but you will meet it on new PLCs and machines.
 - **49152 to 65535**: the default **ephemeral** (dynamic) range on Windows. The client end of each outgoing connection gets one of these.
 

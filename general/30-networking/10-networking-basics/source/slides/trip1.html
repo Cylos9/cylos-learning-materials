@@ -1,0 +1,28 @@
+<section>
+<p class="eyebrow">Worked example 1 of 3 · same machine</p>
+<h2 class="title">Same machine: the packet never leaves the PC</h2>
+<svg style="margin-top:44px"></svg>
+<div class="footer"><span>Source: RFC 1122, section 3.2.1.3 (loopback); Microsoft Learn, IPAddress.Loopback</span><span>1 / 25</span></div>
+<aside>## The idea in plain words
+The next three slides follow one UDP packet on three different trips, from the shortest to the longest. The first trip does not touch the network at all. The FMS and an AGV simulator run on the same PC, as they will during development. The FMS sends its command to `127.0.0.1`, port 5011. Windows sees that this address means "this PC", so it does not build a frame or pass it to a network card. It turns the packet around inside the network stack and puts it straight into the receive buffer of the program that owns UDP port 5011.
+
+## Step by step
+- 1. The FMS calls `SendAsync(bytes, new IPEndPoint(IPAddress.Loopback, 5011))`. `IPAddress.Loopback` is `127.0.0.1`.
+- 2. Windows TCP/IP checks the destination. Any address that starts with 127 is a **loopback** address, so the packet goes to the internal loopback interface, not to a network card.
+- 3. The stack reads the UDP header, finds the socket bound to port 5011 (the simulator), and delivers it. The simulator's `ReceiveAsync` returns with `RemoteEndPoint` = `127.0.0.1:5000`, so it knows where to reply.
+
+## Key words on this slide
+- **127.0.0.1 (loopback)**: an address every machine has, which always means "myself". The whole range 127.0.0.0/8 is reserved for this. The name `localhost` normally resolves to it.
+- **Loopback interface**: a pretend network card inside the operating system. Packets sent to it come straight back in. `ipconfig` does not list it, but `route print` shows its routes.
+- **Turns it around**: there is no MAC header, no ARP and no cable. The IP and UDP headers are still there, so ports work exactly as on a real network.
+- **Network card: not used**: unplug the cable and this still works. That is why it is the right setup for the simulator.
+- **Microseconds**: a loopback round trip is typically well under 0.1 ms, because only memory is copied.
+
+## Things that catch people out
+- **Ports must differ**: on one PC, only one program can own UDP port 5000. So the FMS and the simulator, or 20 simulated AGVs, each need their own port (5011, 5012 ...). That is the simulator setup from slide 13.
+- **Own address works too**: sending to the PC's own address `192.168.10.5` also stays inside the PC. Windows notices it is its own address and loops it back, without sending it on the wire.
+- **Bound to the wrong address**: a program bound only to `127.0.0.1` cannot be reached from other machines. Bind to `IPAddress.Any` (0.0.0.0) to accept packets on every interface, or to one card's address to accept only there.
+
+## Nearest C++ idea
+The same: `inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr)` and `sendto()`. The `INADDR_LOOPBACK` constant is 127.0.0.1, and `INADDR_ANY` is 0.0.0.0.</aside>
+</section>
