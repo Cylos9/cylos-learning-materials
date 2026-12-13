@@ -10,8 +10,7 @@ head=old[:old.index('</style>')]
 chrome=old[old.index('</main>'):]
 head=head.replace('.label{margin:0 0 20px','p.label{margin:0 0 20px')
 head=head.replace('<title>Practical UML and Living Design Docs</title>','<title>Mermaid by Example</title>')
-head=re.sub(r'<meta name="claude:search" content="[^"]*">\n?','',head)
-head=head.replace('</title>','</title>\n'+'<meta name="claude:search" content="A slide deck that teaches Mermaid diagram syntax by example: flowchart, component, container, deployment, sequence, class and state diagrams, each with sample code beside the exact rendered diagram, plus styling, common errors, and tips for writing Mermaid quickly with VS Code snippets.">',1)
+head=re.sub(r'<meta name="[^"]*:search" content="[^"]*">\n?','',head)
 EXTRA_CSS='''
 .mmsplit{display:grid;grid-template-columns:auto minmax(0,1fr);gap:56px;margin-top:44px;align-items:start;flex:1;min-height:0}
 .mmbox{display:flex;align-items:center;justify-content:center;height:600px}
@@ -251,7 +250,7 @@ Paste the block into mermaid.live (with made-up names if the design is confident
 ## Quoting
 When in doubt, put the label in double quotes. Quotes make almost any text safe.''','Source: mermaid.js.org/syntax/flowchart (“end”, “o and x”), classDiagram (generics), sequenceDiagram (entity codes)')
 # 16 write fast
-inner='<div class="reveal r3 cols3">'+item('Start from a sample','Open this deck or mermaid.live, copy the closest diagram and rename the boxes. Never start from an empty block.','mermaid.live · Samples menu','item hl')+item('Type a snippet','The snippets file inserts each skeleton from a short prefix; Tab jumps between the names to fill in.','mflow · mcomp · mcont · mdep · mseq · mclass · mstate')+item('Describe it in words','Tell Claude what calls what, in what order, and what can fail. Then check every name against the code.','“Planner sends PlanRequest, retries on timeout”')+'</div><p class="reveal r4 callout" style="margin-top:64px"><b>Company rules first.</b> Pasting real class names into a website or AI tool may be against policy. The snippets and VS Code preview work offline; use made-up names on public sites.</p>'
+inner='<div class="reveal r3 cols3">'+item('Start from a sample','Open this deck or mermaid.live, copy the closest diagram and rename the boxes. Never start from an empty block.','mermaid.live · Samples menu','item hl')+item('Type a snippet','The snippets file inserts each skeleton from a short prefix; Tab jumps between the names to fill in.','mflow · mcomp · mcont · mdep · mseq · mclass · mstate')+item('Describe it in words','Write down what calls what, in what order, and what can fail. Then check every name against the code.','“Planner sends PlanRequest, retries on timeout”')+'</div><p class="reveal r4 callout" style="margin-top:64px"><b>Company rules first.</b> Pasting real class names into a website or AI tool may be against policy. The snippets and VS Code preview work offline; use made-up names on public sites.</p>'
 add('fast',frame('11 Writing it fast','Copy, snippet or describe; never write from memory',inner),
 '''## Order of preference
 1. Copy a sample from this deck: fastest and already in our style.
