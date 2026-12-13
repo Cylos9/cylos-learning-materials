@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Recording</p>
+<h2 class="title">SimRelay forwards and records every datagram</h2>
+<svg style="margin-top:36px;height:590px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Record, playback and replay; MCAP specification</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+To record a run, put one small program in the middle. The FMS and the AGV control programs are configured to send to the **SimRelay** instead of directly to each other (only addresses change in config). The relay:
+- forwards each datagram to its real destination,
+- stamps it with the current sim time (from CLOCK) and a sequence number,
+- writes it to a file.
+
+It also records the CLOCK messages, the control commands (pause, step, reset), the seed, the config files and the versions of all programs. In replay mode (slide 21) the same relay can hold back a live sender and inject recorded datagrams instead.
+
+## Why a relay and not logging in each program
+Each program could log its own traffic, but then you need to change each program (including the C++ code) and merge the logs afterwards. A relay needs no code changes, sees every datagram in one order, and is the one place where delivery order can be fixed for determinism (slide 22). The cost is one extra hop and one more program to keep running.
+
+## Key words on this slide
+- **MCAP**: an open file format for timestamped messages, the default format of ROS 2 bag recordings. Each message has `log_time` and `publish_time` in nanoseconds since any epoch you choose, so sim time fits. It supports indexes for fast seeking, and the Foxglove viewer can play it with speed and seek controls.
+- **log_time / publish_time**: we use log_time = sim time when the relay saw it, publish_time = the sender's `timeMs`.
+- **No C# library**: official MCAP libraries exist for C++, Python, Go, Rust, TypeScript and Swift, not C#. So write the relay in C++, or write the simple unindexed format by hand.
+- **Size**: 20 AGVs at 10 Hz plus commands is roughly 100 KB/s, about 360 MB per hour before compression. Not a problem.
+
+## Why not just Wireshark?
+A Wireshark capture (pcap) needs no code at all, but its timestamps are real capture times. Once the run is scaled or paused, those times mean nothing. Keep pcap for looking at bytes, not as the simulation log.</aside>
+</section>

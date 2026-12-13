@@ -1,0 +1,17 @@
+<section>
+<p class="eyebrow">Speed up and slow down</p>
+<h2 class="title">Speed comes from AgvEmu alone</h2>
+<div class="cols2" style="margin-top:64px"><div><p class="label">How it works</p><div class="stack"><div class="item"><h3>Scaled</h3><p class="desc">AgvEmu sleeps 20/k ms between steps. 4x: 5 ms. 0.5x: 40 ms.</p></div><div class="item"><h3>Lockstep</h3><p class="desc">No sleep at all, or a sleep to cap the speed. Each step waits for DONE.</p></div><div class="item"><h3>Others follow</h3><p class="desc">The FMS and AGV code never know the speed. They just see CLOCK arrive faster.</p></div></div></div><div><p class="label">Pitfalls</p><div class="stack"><div class="item"><h3>Speeding up one program</h3><p class="desc">If only AgvEmu or only the FMS scales, the programs disagree on how long 1 s is.</p></div><div class="item"><h3>Windows timer resolution</h3><p class="desc">At 10x a step is 2 ms of wall time. Short sleeps on Windows are coarse and get worse when a window is minimized.</p></div><div class="item"><h3>Falling behind</h3><p class="desc">If a step takes longer than its slot, scaled mode slips. Lockstep cannot slip.</p></div></div></div></div>
+<div class="footer"><span>Source: research doc, Pause, step, speed up; MS Learn timeBeginPeriod; openTCS user's guide</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Speed is a setting in one place only: AgvEmu's loop. In scaled mode it sleeps a shorter or longer time between steps. The FMS and the AGV control code don't have a speed setting at all. They just receive CLOCK messages more often or less often, and their timers fire accordingly. That is why all three always agree.
+
+## Pitfalls in detail
+- **Speeding up only one program**: openTCS, an open-source fleet manager, has a "simulation time factor" that speeds up only its virtual vehicles while the fleet manager kernel stays on wall time. That works there because its vehicles are pure simulation. Ours run real control code. If AgvEmu ran at 4x but the AGV code still waited 100 real ms between status messages, the FMS would see vehicles that report four times too rarely. The earlier AgvEmu design proposed a self-scaled `TimeProvider` in the FMS; this deck replaces that idea with "follow CLOCK".
+- **Windows timer resolution**: Windows wakes sleeping threads on a timer tick, about 15.6 ms by default. A program can ask for finer ticks with `timeBeginPeriod(1)`. Since Windows 10 version 2004 that request only affects the program that makes it, and on Windows 11 a program whose window is minimized or hidden is not guaranteed the finer resolution. So at 10x (2 ms per step), a minimized AgvEmu could quietly run slower than asked. Lockstep avoids the problem because it does not depend on short sleeps.
+- **Falling behind**: if 20 vehicles of physics plus sending take longer than 5 ms, a 4x scaled run cannot keep up. The ns-3 network simulator offers two choices for this: catch up (BestEffort) or stop with an error (HardLimit). For us, simply showing the real achieved speed is enough.
+
+## Key words on this slide
+- **k**: the speed factor.
+- **Cap the speed**: in lockstep you may still want "no faster than 2x" so a person can watch. Then AgvEmu sleeps if a step finished early.</aside>
+</section>

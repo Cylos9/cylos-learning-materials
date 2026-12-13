@@ -1,0 +1,31 @@
+<section>
+<p class="eyebrow">C++ trap</p>
+<h2 class="title">A custom clock type is not enough</h2>
+<div class="cols2 wide-left" style="margin-top:56px"><div><p class="label">Looks right, waits in wall time</p><pre class="code sm">auto t = sim_clock::now() + 100ms;
+std::this_thread::sleep_until(t);
+// converted to system_clock:
+// sleeps 100 REAL ms</pre><p class="label" style="margin-top:28px">What to do instead</p><pre class="code sm">void SimClock::sleep_until(int64_t t) {
+  std::unique_lock lk(m_);
+  cv_.wait(lk, [&amp;]{ return simNow_ &gt;= t; });
+}
+// on each CLOCK: set simNow_, notify_all()</pre></div><div><div class="stack"><div class="item"><h3>The library converts</h3><p class="desc">Real implementations turn a custom-clock deadline into a system_clock wait.</p></div><div class="item"><h3>Own every wait</h3><p class="desc">The seam must own sleeps and timed waits, not only now().</p></div><div class="item"><h3>Asio has a hook</h3><p class="desc">basic_waitable_timer accepts a custom clock and wait traits.</p></div></div></div></div>
+<div class="footer"><span>Source: cppreference condition_variable::wait_until; Asio time_t_timer example</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+In C++ it is easy to write your own clock type for `std::chrono`: a struct with `rep`, `period`, `duration`, `time_point`, `is_steady` and a static `now()`. So it is tempting to think "make `now()` return sim time and I'm done". You are not.
+
+cppreference explains that real standard library implementations of `condition_variable::wait_until` convert a deadline on a custom clock into a `system_clock` deadline and then wait in the operating system. The wait follows the system clock, not yours. `std::this_thread::sleep_until` behaves the same way. So with a paused simulation, the thread still wakes up after 100 real milliseconds.
+
+## The fix
+The seam must **own** the waiting, not only the reading. `SimClock::sleep_until` waits on its own condition variable until `simNow_` reaches the deadline. The receiver thread updates `simNow_` on every CLOCK and calls `notify_all()`. A paused simulation sends no CLOCK, so the thread keeps sleeping, which is exactly what we want. The `stopping_` flag lets the program shut down cleanly.
+
+## Asio
+If the control code uses Asio (or Boost.Asio) timers, there is a cleaner hook: `asio::basic_waitable_timer<Clock, WaitTraits>` takes a custom clock, and `WaitTraits::to_wait_duration` tells Asio how long to really sleep before it checks the custom clock again. The Asio examples include one (`time_t_timer`) that shows the pattern.
+
+## Key words on this slide
+- **condition_variable**: a C++ object a thread can sleep on until another thread notifies it.
+- **Predicate (`pred`)**: the condition re-checked on every wake-up, which also protects against spurious wake-ups.
+- **notify_all**: wake every thread sleeping on that condition variable; each re-checks its own deadline.
+
+## Try it (later)
+Write a ten-line test: a thread sleeps until sim time 100 ms; feed CLOCK values 0, 50, 100 from the test; check that it wakes only after 100.</aside>
+</section>

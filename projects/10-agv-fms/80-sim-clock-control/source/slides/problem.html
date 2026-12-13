@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">The problem</p>
+<h2 class="title">Three programs, three clocks, one simulation</h2>
+<div class="cols3"><div class="item"><h3>FMS (C#)</h3><p class="desc">Timeouts, resends, status checks. Reads the Windows clock today.</p><p class="kw">comm-lost 1 s · resend 200 ms</p></div><div class="item"><h3>AGV control (C++)</h3><p class="desc">The real vehicle code, unchanged. Its own control loop, watchdog and status timer.</p><p class="kw">status 100 ms · watchdog 2 s</p></div><div class="item"><h3>AgvEmu</h3><p class="desc">Moves the simulated vehicles in physics steps.</p><p class="kw">one step = 20 ms</p></div></div>
+<div class="spacer"></div>
+<p class="callout">If AgvEmu pauses but the FMS keeps counting real seconds, every AGV looks lost after 1 s. The programs must share one notion of time.</p>
+<div class="footer"><span>Source: research doc, The setup</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Each program has timers: the FMS waits 1 s before it declares an AGV lost, the AGV control code sends a status every 100 ms and stops itself if it hears nothing for 2 s, and the emulator moves the world in 20 ms steps. Today each of them asks Windows for the time. That is fine at normal speed. It breaks the moment you want to control time: pause the emulator and the FMS still counts real seconds, so after 1 s it thinks every vehicle has vanished. Speed up only the emulator and the AGV control code still waits 100 real ms between status messages, so vehicles look slow and sluggish to the FMS.
+
+So the goal is simple to state: one simulated time, and every program reads it instead of the PC clock.
+
+## Key words on this slide
+- **Wall time (wall-clock time)**: real time, as a clock on the wall would show. In code: `DateTime.UtcNow`, `Stopwatch`, `std::chrono::steady_clock`.
+- **Sim time (simulated time)**: the time inside the simulation. It can stop, run slower or faster than wall time, or jump back to 0 on a reset.
+- **Timeout**: "if nothing happens within X, do Y". A timeout is a time value, so it must be measured on the same clock as everything else.
+- **Watchdog**: a timeout on the vehicle side: if the FMS goes quiet for 2 s, stop the vehicle for safety.
+- **Physics step**: one update of the simulated world: move every vehicle forward by 20 ms of motion.
+
+## Nearest C++ idea
+A game loop with a fixed time step. If one part of the game used real time and another used game time, pausing the game would still let enemies move.</aside>
+</section>

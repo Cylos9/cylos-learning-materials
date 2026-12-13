@@ -1,0 +1,21 @@
+<section>
+<p class="eyebrow">Three ways to move time</p>
+<h2 class="title">Real time, scaled and lockstep</h2>
+<svg style="margin-top:36px;height:590px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Time models</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Once one program owns time, it still has to decide **how fast** to move it. There are three common choices, shown against real (wall) time:
+- **Real time (1x)**: one 20 ms step every 20 ms of real time. The simulation runs at normal speed. This is what you need when real hardware is in the loop.
+- **Scaled (k times)**: the owner sleeps for 20/k ms between steps. At 4x it does four steps in 20 ms of real time. At 0.5x it does one step every 40 ms. Speed is set by how long the owner sleeps.
+- **Lockstep**: the owner sends a step, then waits until every program says "done", then sends the next step. A step can take 2 ms or 200 ms of real time, depending on how much work there is. Sim time still moves exactly 20 ms per step.
+
+A fourth mode, **free-running**, means every program runs as fast as it can with no shared pacing. CARLA calls this asynchronous mode. Results then depend on how busy the PC is, so it is not useful for us.
+
+## Key words on this slide
+- **Pacing**: deciding when the next step starts in real time.
+- **DONE ack**: a short reply each program sends when it has finished all work for the current step (slide 12).
+- **Deterministic**: the same inputs give the same results every time. Only lockstep can give this, because nothing depends on how fast the PC happens to be.
+
+## Nearest C++ idea
+Real time and scaled are like a game loop with `sleep_until(next_frame)`. Lockstep is like a turn-based game: the next turn starts only after every player has moved.</aside>
+</section>

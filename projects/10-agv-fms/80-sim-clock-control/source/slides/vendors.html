@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">How others test fleets</p>
+<h2 class="title">Real controllers need a virtual clock</h2>
+<table class="tt" style="margin-top:56px" data-compact="1"><tbody><tr><th>Tool or product</th><th>Vehicles</th><th>Time handling (as documented)</th></tr><tr><td>openTCS virtual vehicle</td><td class="s">simulated inside the fleet manager</td><td class="s">simulationTimeFactor; only the vehicle scales</td></tr><tr><td>VDA 5050 simulators (open source)</td><td class="s">N lightweight fake vehicles over MQTT</td><td class="s">fixed speeds and rates; no sim clock</td></tr><tr><td>Emulate3D (virtual commissioning)</td><td class="s">emulated plant with real or emulated PLC</td><td class="s">real time, or virtual time shared with partners</td></tr><tr><td>Synopsys Silver (automotive SIL)</td><td class="s">real ECU code on a PC</td><td class="s">sandboxed from host time; real time or faster</td></tr><tr><td>Vector SIL Kit (automotive SIL)</td><td class="s">real software parts</td><td class="s">lockstep virtual time</td></tr></tbody></table>
+<div class="footer"><span>Source: openTCS user's guide; vda5050 simulators on GitHub; Rockwell device emulation; Synopsys blog; Vector SIL Kit docs</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Public material from AGV and AMR vendors says little about how they handle time, but a pattern shows. Where the vehicles are pure simulation, speed-up is easy: openTCS has a simulation time factor in its virtual vehicle driver, and the open-source VDA 5050 vehicle simulators run lightweight fake vehicles at fixed rates. Where real control software is in the loop, tools either run at real time, or give every participant a virtual clock.
+
+## Row by row
+- **openTCS**: an open-source fleet manager. Its "virtual vehicle" driver has `simulationTimeFactor` (1.0 = real time). The fleet manager itself stays on wall time; only the fake vehicle runs faster.
+- **VDA 5050 simulators**: VDA 5050 is the open standard for AGV-to-fleet-manager messages (over MQTT and JSON). Several open-source projects simulate N vehicles for testing. The ones checked have fixed speeds and publish rates and no shared sim clock.
+- **Emulate3D**: a virtual commissioning tool. In "scheduled" mode it runs in real time against a real controller; in "synchronized" mode it uses virtual time locked to a co-simulation partner.
+- **Synopsys Silver**: runs real car control-unit code as normal PC programs inside a sandbox that hides the PC's time and scheduling, so it can run deterministically at real time or faster.
+- **Vector SIL Kit**: lockstep virtual time across all parts (slide 3).
+
+## What this means for us
+Our case is closest to automotive SIL: real controller code on a PC. Those tools solve time by virtualizing it for every participant. Our CLOCK message plus clock seams is a small, home-made version of the same idea.
+
+## Key words on this slide
+- **SIL (software in the loop)**: the real software runs on a PC against a simulated world.
+- **HIL (hardware in the loop)**: the real controller hardware runs against a simulated world, always in real time.
+- **Virtual commissioning**: testing control software against a simulated machine before the real machine exists.</aside>
+</section>

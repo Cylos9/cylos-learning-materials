@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">C# trap</p>
+<h2 class="title">These .NET calls ignore TimeProvider</h2>
+<table class="tt" style="margin-top:64px" data-compact="1"><tbody><tr><th>Ignores sim time</th><th>Replace with</th></tr><tr><td class="m">Thread.Sleep(ms), Task.Delay(ms)</td><td class="m">Task.Delay(ts, provider, ct)</td></tr><tr><td class="m">System.Timers.Timer, new Threading.Timer</td><td class="m">provider.CreateTimer(...) or PeriodicTimer(ts, provider)</td></tr><tr><td class="m">DateTime.UtcNow, Stopwatch, Environment.TickCount64</td><td class="m">provider.GetUtcNow(), GetTimestamp(), GetElapsedTime()</td></tr><tr><td class="m">new CancellationTokenSource(ts), CancelAfter(ts)</td><td class="m">new CancellationTokenSource(ts, provider)</td></tr><tr><td class="m">Socket.ReceiveTimeout, Socket.Poll(µs)</td><td class="m">ReceiveAsync(ct) with a provider-based token</td></tr><tr><td class="m">SemaphoreSlim.Wait(timeout), WaitOne(timeout)</td><td class="m">async waits with a provider-based token</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">One leftover call brings real waiting back. Microsoft's own advice: avoid mixing real and fake time.</p>
+<div class="footer"><span>Source: MS Learn TimeProvider overview and testing guide; research doc, Clock injection</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+`TimeProvider` only works for code that uses it. Many common .NET calls have no overload that takes a provider, so they always use real time. Microsoft does not publish a list; this table is worked out from which overloads exist. Before the FMS runs on sim time, search the code for the left column and replace each with the right column.
+
+## Row by row
+- **Thread.Sleep / Task.Delay(ms)**: the classic. `Task.Delay` has an overload with a `TimeProvider`; `Thread.Sleep` has none, so avoid it entirely.
+- **Timers**: `System.Timers.Timer` and `System.Threading.Timer` run on real time. Use `provider.CreateTimer` or `PeriodicTimer(period, provider)`.
+- **Reading the time**: `DateTime.UtcNow`, `Stopwatch` and `Environment.TickCount64` read the PC. Use the provider's `GetUtcNow()`, `GetTimestamp()` and `GetElapsedTime(start)`.
+- **Cancellation timeouts**: `new CancellationTokenSource(TimeSpan)` and `CancelAfter` use real time. The constructor with a provider does not.
+- **Socket timeouts**: `ReceiveTimeout` and `Poll` with microseconds are handled by Windows in real time. Use `ReceiveAsync` with a cancellation token whose timeout comes from the provider.
+- **Synchronous waits with timeouts**: same idea: use the async version with a provider-based token.
+
+## Key words on this slide
+- **grep**: search the source text. In VS Code: Ctrl+Shift+F for `Thread.Sleep|Task.Delay\(\d|DateTime.UtcNow|Stopwatch`.
+- **ct (CancellationToken)**: the .NET way to say "stop waiting" from outside.
+
+## A practitioner's warning
+A blog post on testing with fake time is titled "the test that slept and the test that never woke up": one stray `Task.Delay(5000)` makes a test wait real seconds; a timer created after time was advanced never fires. Both are the same bug as a stray wall-clock call in our FMS.</aside>
+</section>

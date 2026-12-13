@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">The CLOCK message</p>
+<h2 class="title">One small datagram carries the whole clock</h2>
+<svg style="margin-top:36px;height:430px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, The clock message</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+CLOCK uses the same 16-byte header as every other message in the AgvEmu protocol (magic, version, type, agvId, seq, timeMs, length), with a new type value. After the header come 24 bytes:
+- **simTimeNs** (red, 8 bytes): the sim time in nanoseconds since the run started. This is the one value that matters. 0 means "not started yet".
+- **stepIndex** (4 bytes): the physics step counter. Lockstep DONE replies quote it.
+- **runId** (4 bytes): changes on every reset, so a receiver can throw away messages from an old run (slide 14).
+- **state** (1 byte): running, paused or stopping.
+- **mode** (1 byte): real time, scaled or lockstep.
+- **rateMilli** (2 bytes): the speed factor times 1000, for display only. Receivers never use it to compute time.
+- **stepNs** (4 bytes): the step size, 20,000,000 ns, so receivers know what one step means.
+
+## Why absolute time
+Each CLOCK carries the full time, not "20 ms more than last time". If a datagram is lost, the next one still carries the right time. The receiver's clock is a little coarse for one step, and then correct again. Nothing accumulates.
+
+## Key words on this slide
+- **u64, u32, u16, u8**: unsigned integers of 64, 32, 16 and 8 bits. In C# `ulong`, `uint`, `ushort`, `byte`. In C++ `uint64_t` and friends.
+- **Little-endian**: the lowest byte first, as on x86 PCs. Same as the rest of the protocol. In C# write it with `BinaryPrimitives.WriteUInt64LittleEndian`.
+- **Nanoseconds**: 64 bits of nanoseconds last about 584 years, so there is no wrap problem. The header's 32-bit `timeMs` wraps after about 49.7 days; that is why the u64 in CLOCK is the source of truth.</aside>
+</section>

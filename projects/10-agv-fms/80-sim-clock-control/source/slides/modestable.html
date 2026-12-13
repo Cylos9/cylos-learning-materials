@@ -1,0 +1,21 @@
+<section>
+<p class="eyebrow">Choosing a mode</p>
+<h2 class="title">Each mode is good for different work</h2>
+<table class="tt" style="margin-top:72px" data-compact="1"><tbody><tr><th>Mode</th><th>AgvEmu loop</th><th>Deterministic</th><th>Single step</th><th>Best for</th></tr><tr><td>Real time</td><td class="s">step every 20 ms of wall time</td><td>no</td><td>no</td><td>demos, operator screens, later hardware tests</td></tr><tr><td>Scaled (k)</td><td class="s">step every 20/k ms of wall time</td><td>no</td><td>no</td><td>watching long scenarios faster or slower</td></tr><tr class="hl"><td>Lockstep</td><td class="s">step when every DONE has arrived</td><td>mostly</td><td>yes</td><td>tests, debugging, replay, maximum speed</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">Scaled mode is lockstep without the DONE replies. Build the scaled loop first; lockstep adds one message.</p>
+<div class="footer"><span>Source: research doc, Time models; Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+You will want more than one mode. When you show the system to someone, or click around in the UI, real time or a modest speed-up feels natural. When you hunt a bug or run a regression test, you want lockstep: you can stop at any step, step one at a time, and run as fast as the PC allows without anything falling behind.
+
+## Why "mostly" deterministic
+Lockstep removes the biggest source of randomness (timing), but the unchanged C++ code may still use several threads whose order varies from run to run. Slide 22 lists the remaining sources and the fixes.
+
+## Key words on this slide
+- **Scaled (k)**: k is the speed factor. k = 2 is twice as fast, k = 0.5 half speed.
+- **Maximum speed**: in lockstep there is no sleep between steps. If all three programs finish a step's work in 2 ms, the simulation runs at 10x; if they need 40 ms, it runs at 0.5x. Sim time stays exact either way.
+- **Operator screens**: the FMS display UI. A person watching expects things to move at a believable speed.
+
+## Why scaled first
+The scaled loop is simple: step, send CLOCK, sleep 20/k ms. Lockstep is the same loop plus "wait for all DONE before the next step". So once the CLOCK message and the clock layers exist (stage 1, slide 24), lockstep is a small addition on the AgvEmu side. The harder part of lockstep is on the AGV side: knowing when the control code is done (slide 12).</aside>
+</section>

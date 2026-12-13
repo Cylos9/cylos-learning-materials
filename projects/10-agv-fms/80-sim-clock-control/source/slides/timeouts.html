@@ -1,0 +1,19 @@
+<section>
+<p class="eyebrow">Timeouts</p>
+<h2 class="title">Every timeout moves to sim time but one</h2>
+<table class="tt" style="margin-top:72px" data-compact="1"><tbody><tr><th>Timer</th><th>Program</th><th>Clock</th><th>Why</th></tr><tr><td>Status every 100 ms</td><td>AGV control</td><td>sim</td><td class="s">must speed up and pause with the world</td></tr><tr><td>Watchdog 2 s</td><td>AGV control</td><td>sim</td><td class="s">a pause must not stop the vehicles</td></tr><tr><td>Resend after 200 ms</td><td>FMS and AGV</td><td>sim</td><td class="s">resend timing scales with the run</td></tr><tr><td>Comm-lost 1 s</td><td>FMS</td><td>sim</td><td class="s">a pause must not mark AGVs as lost</td></tr><tr class="hl"><td>No CLOCK for 5 s</td><td>FMS and AGV</td><td>wall</td><td class="s">detects a dead simulator; warning only</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">The wall-clock check may only warn. It must never move a vehicle or change a reservation.</p>
+<div class="footer"><span>Source: research doc, Pause pitfall; Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+The timeouts in the emulator design (status 100 ms, resend 200 ms, comm-lost 1 s, watchdog 2 s) all describe behaviour of the simulated system, so they all run on sim time. At 4x they happen four times faster in real time; while paused they stop.
+
+There is exactly one thing that must use real time: noticing that the simulation itself has stopped working. If AgvEmu crashes, no CLOCK arrives, sim time freezes, and every sim-time timeout waits forever. That looks exactly like a pause. So each program keeps one wall-clock check: "no CLOCK for 5 real seconds and the last state was not paused: show an error". It only warns; it must not act like a real comm loss, because the vehicles are not really lost.
+
+## Key words on this slide
+- **Resend after 200 ms**: the emulator protocol resends a command with the same sequence number if no ack arrives (see the emulator deck, ../70-agv-emulator/deck.html).
+- **Dead simulator**: AgvEmu crashed or hung. Different from a pause because the last CLOCK said "running".
+
+## Try it (later)
+Kill AgvEmu during a run. The FMS should show "simulator not responding" after about 5 s and do nothing else. Then start a new run.</aside>
+</section>

@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">C# FMS</p>
+<h2 class="title">One SimTimeProvider feeds every FMS timer</h2>
+<svg style="margin-top:36px;height:560px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: MS Learn TimeProvider; research doc, Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+.NET 8 and later have a built-in clock abstraction: `System.TimeProvider`. It is an abstract class, the C# version of a C++ base class with virtual functions. Code that takes a `TimeProvider` instead of calling `DateTime.UtcNow` can be given any clock.
+
+In the FMS we write one subclass, `SimTimeProvider`:
+- The **UDP receiver** gets a CLOCK datagram on the clock port and calls `OnClock(t)`.
+- **SimTimeProvider** (red) stores t. Its `GetTimestamp()` and `GetUtcNow()` both come from t, so they always agree. Then it fires every timer whose due time has passed, in order.
+- The **timer queue** holds all timers, sorted by due sim time.
+- `Task.Delay(ts, provider)`, `new PeriodicTimer(ts, provider)` and `new CancellationTokenSource(ts, provider)` all create their timers through the provider's `CreateTimer`, so they all end up in this queue and follow sim time automatically. The comm-lost check is one more timer, or a `GetElapsedTime()` comparison.
+
+Register it once with dependency injection as the app's `TimeProvider`; the real build registers `TimeProvider.System` instead.
+
+## Key words on this slide
+- **TimeProvider**: abstract class with `GetUtcNow()`, `GetTimestamp()`, `GetElapsedTime()`, `TimestampFrequency` and `CreateTimer()`, which returns an `ITimer`.
+- **ITimer**: a timer object you can `Change` or `Dispose`.
+- **Priority queue**: a collection that always gives you the smallest item first; here, the timer due soonest. .NET has `PriorityQueue<TElement, TPriority>`.
+- **FakeTimeProvider**: Microsoft's test clock (package `Microsoft.Extensions.TimeProvider.Testing`) with `Advance()` and `SetUtcNow()`. Good for a first prototype: call `Advance` from the CLOCK handler. It was built for tests, so serialize calls to it and run timer callbacks off the UDP thread.
+
+## Nearest C++ idea
+An abstract `IClock` passed by reference into every class that needs time, plus a timer wheel driven by `OnClock`.</aside>
+</section>

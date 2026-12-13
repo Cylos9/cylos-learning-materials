@@ -37,6 +37,7 @@ Each topic folder has a `README.md`, the built deck (`deck.html`, open it in a b
 | 50 | Parking locations | [50-parking](projects/10-agv-fms/50-parking) | reference.md, research.md |
 | 60 | PC setup | [60-pc-setup](projects/10-agv-fms/60-pc-setup) | runbook.md |
 | 70 | AGV emulator: simulated AGVs as a separate process | [70-agv-emulator](projects/10-agv-fms/70-agv-emulator) | design.md |
+| 80 | Simulation clock control: pause, step, speed, record and replay | [80-sim-clock-control](projects/10-agv-fms/80-sim-clock-control) | design.md |
 
 ## Tools
 

@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">The proposal</p>
+<h2 class="title">AgvEmu owns sim time; the others follow CLOCK</h2>
+<svg style="margin-top:36px;height:600px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+AgvEmu already runs the physics in 20 ms steps, so it is the natural owner of time. After each step it sends one small UDP datagram, the **CLOCK** message, to every other program: the FMS, each AGV control program and the recording relay. Each of them sets its clock to the time in that message. Nobody else moves time forward.
+
+A person controls the simulation through AgvEmu's control API (HTTP on port 5090): pause, resume, step, change speed, run to a given time, reset. Because every other program only follows CLOCK, a pause or speed change in AgvEmu reaches all of them automatically.
+
+## What is on the picture
+- **Sim clock** (red): the current sim time in nanoseconds, the step counter, a run id and the state (running or paused).
+- **Physics loop**: moves every simulated vehicle by one step, then sends CLOCK.
+- **Control API**: the buttons: pause, step, speed and so on.
+- **FMS.exe**: follows CLOCK through a custom `TimeProvider` (slide 17).
+- **AGV control (C++)**: follows CLOCK through a small clock layer called `SimClock` (slide 15).
+- **SimRelay**: forwards all UDP traffic between the FMS and the AGVs and records it, stamped with sim time (slide 20).
+
+## Key words on this slide
+- **Time master**: the one program that decides what time it is.
+- **Fan-out**: one sender, many receivers. AgvEmu sends the same CLOCK to each program.
+- **Datagram**: one UDP packet. One CLOCK message fits in one datagram.
+
+## Nearest C++ idea
+A single global "frame counter" in a game engine, which every subsystem reads instead of calling the OS clock.</aside>
+</section>

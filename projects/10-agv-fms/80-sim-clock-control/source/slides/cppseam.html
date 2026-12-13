@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">C++ control code</p>
+<h2 class="title">One clock interface; the build picks real or sim</h2>
+<svg style="margin-top:36px;height:600px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Clock injection; Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+The AGV control code is reused unchanged, but somewhere it asks the operating system for the time and sleeps until the next cycle. Those few places are the **seam**: a thin layer that the rest of the code calls instead of the OS. In the real vehicle the seam calls the OS as before. In simulation it follows CLOCK.
+
+- **IClock** (red): the interface. Three functions: `now_ns()`, `sleep_until(t)` and `wait_until(lock, cv, t, pred)`.
+- **os_time_real.cpp**: the real implementation: `std::chrono::steady_clock` and the normal sleeps and waits. Used on the vehicle.
+- **os_time_sim.cpp**: the sim implementation, `SimClock`. It keeps `simNow`, updated by a small receiver thread that reads CLOCK datagrams on the clock port. Each update wakes any thread whose deadline has passed.
+
+The build chooses which `.cpp` file to link. The control logic is compiled once and does not change.
+
+## Key words on this slide
+- **Seam**: a place where you can change behaviour without editing the code around it. Here: a link-time seam, chosen by which source file goes into the build.
+- **Clock injection**: code receives its clock from outside instead of calling the OS directly. Same idea as `TimeProvider` in C# (slide 17).
+- **Link time**: the step where the compiled object files are combined into the executable. Two builds, two `.cpp` files, same headers.
+
+## Why not a hook instead?
+On Linux, a tool called libfaketime can trick an unchanged program into seeing a shifted or scaled clock. It does not run on Windows. On Windows, Microsoft Detours can patch functions such as `QueryPerformanceCounter` and `Sleep` in a running program. That can shift or scale time, but making every wait follow a **paused** clock means re-implementing each kind of wait. If you can rebuild the code, the seam is simpler and safer.</aside>
+</section>

@@ -1,0 +1,24 @@
+<section>
+<p class="eyebrow">Message timeline: a normal run</p>
+<h2 class="title">Normal run: one CLOCK per step</h2>
+<svg style="margin-top:36px;height:600px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, The clock message; Recommended architecture</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+This is the message flow during a normal run, real time or scaled. Read it top to bottom.
+- AgvEmu runs physics step 0 and sends **CLOCK t=0**. The FMS (dot on its line) and the AGV control program both receive it.
+- Every 20 ms of sim time, another CLOCK: t=20, 40, 60, 80.
+- At **t=100** (red), the AGV control program's status timer is due. It was set to fire at 100 ms. The CLOCK message is what makes it fire: the clock layer sees that sim time has reached 100 and wakes the waiting thread.
+- The AGV sends **Status** with `timeMs=100` in the header.
+- The FMS receives the status and restarts its comm-lost timer: 1 s of **sim** time from now.
+
+In scaled mode at 4x, the same picture happens four times faster in real time. In real time mode, exactly as drawn: 20 real ms between CLOCK messages.
+
+## Key words on this slide
+- **Lifeline**: the dashed vertical line under each program. Time runs downwards.
+- **Dot on the FMS line**: CLOCK is one datagram per receiver; the arrow passes through the FMS to show both receive the same time.
+- **Due**: a timer is due when sim time is at or past its deadline.
+- **Comm-lost timer**: the FMS's "this AGV has gone quiet" timer. On sim time it counts 1 s of simulated time, which may be 0.25 s real at 4x or forever while paused.
+
+## Why the clock rate matters
+A timer can only fire when a CLOCK arrives, so the CLOCK rate is the resolution of every timer. Gazebo classic publishes its clock at only 10 Hz by default; a 100 Hz timer under it fires in bursts of about ten. We send CLOCK every 20 ms step, which is finer than our fastest timer (100 ms).</aside>
+</section>

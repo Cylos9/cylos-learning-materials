@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Determinism</p>
+<h2 class="title">Remove each source of randomness</h2>
+<table class="tt" style="margin-top:48px" data-compact="1"><tbody><tr><th>Source</th><th>Where</th><th>Fix</th></tr><tr><td>Wall-clock reads and sleeps</td><td class="s">DateTime.UtcNow, Stopwatch, sleep_for, socket timeouts</td><td class="s">TimeProvider in C#, IClock seam in C++</td></tr><tr><td>Thread scheduling</td><td class="s">C# thread pool, C++ worker threads</td><td class="s">lockstep with DONE, so time moves only when all are idle</td></tr><tr><td>UDP timing and order</td><td class="s">interleaving of senders</td><td class="s">relay delivers each step's datagrams in a fixed order</td></tr><tr><td>Randomness</td><td class="s">new Random(), std::random_device</td><td class="s">seed everything, record the seeds</td></tr><tr><td>Collection order</td><td class="s">Dictionary, std::unordered_map</td><td class="s">never depend on iteration order</td></tr><tr><td>Start-up race</td><td class="s">who sends first</td><td class="s">coordinated start at t = 0</td></tr></tbody></table>
+<div class="footer"><span>Source: martinfowler.com, Deterministic simulation testing; CARLA docs; research doc, Determinism</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+A run is deterministic when the same inputs and the same seed always give exactly the same result. An article on deterministic simulation testing names the usual sources of randomness: the system clock, thread scheduling, network timing and disk timing. Its fix is that nothing progresses on its own: time moves only when the test says so, the network delivers only on a tick, and randomness comes from a seed. FoundationDB, a database, runs its whole cluster this way in one thread.
+
+We cannot rewrite the AGV control code to be single-threaded. So full determinism is not realistic. The table lists what we can do, and the goal is practical: re-simulation that reproduces a bug most of the time.
+
+## Row by row
+- **Wall-clock reads and sleeps**: covered by the clock seams.
+- **Thread scheduling**: which thread runs first can vary. Lockstep reduces this to "within one step", because the step only ends when every thread is idle.
+- **UDP order**: two programs sending in the same step may arrive in either order. The relay can buffer a step's datagrams and deliver them sorted (by sender, then sequence number).
+- **Randomness**: seed every random generator from the run's seed and record it.
+- **Collection order**: iterating a `Dictionary` or `std::unordered_map` gives an order that can change between runs or builds. Don't let decisions depend on it.
+- **Start-up race**: start everyone, wait until all are ready, then send the first CLOCK.
+
+## First-divergence detector
+Each program hashes the messages it sends in each step. Compare the hashes of two runs step by step; the first step where they differ is where to look.
+
+## Key words on this slide
+- **Seed**: see slide 13.
+- **Hash**: a short fingerprint of data; equal data gives equal hashes.</aside>
+</section>

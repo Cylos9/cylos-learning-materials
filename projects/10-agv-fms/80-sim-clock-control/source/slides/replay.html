@@ -1,0 +1,20 @@
+<section>
+<p class="eyebrow">Two kinds of replay</p>
+<h2 class="title">Playback redraws; re-simulation runs again</h2>
+<svg style="margin-top:36px;height:560px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Two kinds of replay; Applied Intuition; rosbag2 README</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+"Replay" means two different things, and they need very different machinery.
+- **Playback** (left): read the recording and draw it. No other program runs. Speed, single step and seek are instant, because it's just reading a file. This answers "what happened?". It needs nothing special.
+- **Re-simulation** (right, red): start AgvEmu, the FMS and the AGV programs again, in lockstep from t=0, and feed them only the external inputs from the recording: orders, scheduled faults, the seed. Let them run and compare their new traffic with the recorded traffic. If they match, the run is reproduced; if not, report the **first step that differs**. This answers "can I make the bug happen again?" and gives regression tests. It needs determinism (slide 22).
+
+## Why playback is not enough for testing
+ROS 2's bag player replays recorded messages at a fixed rate and does not wait for anyone. On a slower machine, programs miss messages and results change. People in the ROS community propose a coordinator that advances only when every node is idle; that is lockstep. The autonomous-driving world calls the same split open-loop replay (play recorded inputs, the system cannot change what happens) and closed-loop re-simulation (the system reacts and the world reacts back).
+
+## Seeking in re-simulation
+The unchanged C++ code cannot save and restore its state, so "jump to minute 30" means re-running from 0 at full lockstep speed. Lockstep makes that fast, often many times faster than real time.
+
+## Key words on this slide
+- **Inputs only**: everything that comes from outside the three programs. Everything else is regenerated.
+- **Divergence**: the point where the new run starts to differ from the recording.</aside>
+</section>

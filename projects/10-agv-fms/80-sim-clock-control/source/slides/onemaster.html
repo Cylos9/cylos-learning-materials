@@ -1,0 +1,19 @@
+<section>
+<p class="eyebrow">How others do it</p>
+<h2 class="title">Every framework gives time to exactly one owner</h2>
+<table class="tt" style="margin-top:48px" data-compact="1"><tbody><tr><th>Framework</th><th>Who owns time</th><th>How others follow</th><th>Pause and step</th></tr><tr><td>ROS 2</td><td>one <code>/clock</code> publisher</td><td class="s">nodes with <code>use_sim_time</code> read the last <code>/clock</code></td><td class="s">stop publishing</td></tr><tr><td>Gazebo</td><td>the simulation server</td><td class="s"><code>/clock</code> and <code>/stats</code> topics</td><td class="s">WorldControl: pause, step, multi_step</td></tr><tr><td>CARLA (sync mode)</td><td>the one client that ticks</td><td class="s"><code>world.tick()</code>, <code>wait_for_tick()</code></td><td class="s">stop ticking, tick once</td></tr><tr><td>FMI co-simulation</td><td>the master algorithm</td><td class="s"><code>fmi3DoStep</code> per model</td><td class="s">stop calling, call once</td></tr><tr><td>HLA</td><td>the RTI</td><td class="s">Time Advance Request, then Grant</td><td class="s">withhold grants</td></tr><tr><td>Vector SIL Kit</td><td>shared, step by step</td><td class="s">step handler, <code>Now()</code></td><td class="s">Paused state for all</td></tr></tbody></table>
+<div class="footer"><span>Source: ROS 2 design; gz-msgs; CARLA docs; FMI 3.0.1; Fujimoto HLA slides; Vector SIL Kit docs</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Every serious simulation tool that spans several programs solves the clock problem the same way: exactly one place decides what time it is, and everyone else asks that place. They differ only in details: does the owner push time out (ROS 2 publishes a message), or do the others ask for permission to move forward (HLA)?
+
+## Key words on this slide
+- **ROS 2 `/clock` and `use_sim_time`**: ROS 2 is a robot software framework. When a node (a ROS program) sets the parameter `use_sim_time` to true, its clock stops reading the PC and instead takes the last value published on the `/clock` topic. Only one program may publish `/clock`. Before the first message, time reads 0, meaning "not started". Between messages, time does **not** move forward on its own.
+- **Gazebo**: a robot simulator. Its server owns time and offers a `WorldControl` request with fields like `pause`, `step`, `multi_step` and `run_to_sim_time`. That is a good template for our control commands (slide 13).
+- **CARLA synchronous mode**: a driving simulator. In synchronous mode the simulator waits until one chosen client calls `world.tick()`, then advances by a fixed step (`fixed_delta_seconds`). CARLA warns that only one client should tick.
+- **FMI co-simulation**: a standard for connecting simulation models from different tools. A "master algorithm" calls `fmi3DoStep(currentTime, stepSize)` on each model, so the master owns time.
+- **HLA (IEEE 1516)**: a standard for linking large simulations (often military or aviation). Each program asks "may I advance to time T?" (Time Advance Request), and the central runtime (the RTI) answers with a Time Advance Grant when it is safe.
+- **Vector SIL Kit**: an open-source library for connecting automotive software-in-the-loop parts. Its virtual time only advances when every participant has finished its current step. No single owner; the rule itself keeps everyone in step.
+
+## Why this matters for us
+We have three programs and one of them, AgvEmu, already owns the physics. So the simple central-owner pattern (CARLA, FMI) fits best: AgvEmu owns time.</aside>
+</section>

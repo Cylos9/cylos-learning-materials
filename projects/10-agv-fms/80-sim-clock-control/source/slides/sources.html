@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">Sources</p>
+<h2 class="title">Where to read more</h2>
+<div class="links">
+<a href="design.html" target="_blank">Simulation clock control for a multi-process AGV simulator <span class="s">· research doc</span></a>
+<a href="../70-agv-emulator/deck.html" target="_blank">Simulated AGVs as a separate program <span class="s">· emulator deck</span></a>
+<a href="https://design.ros2.org/articles/clock_and_time.html" target="_blank">ROS 2 design: Clock and Time <span class="s">· design.ros2.org</span></a>
+<a href="https://carla.readthedocs.io/en/latest/adv_synchrony_timestep/" target="_blank">CARLA: synchrony and time-step <span class="s">· CARLA docs</span></a>
+<a href="https://fmi-standard.org/docs/3.0.1/" target="_blank">FMI 3.0.1 specification <span class="s">· fmi-standard.org</span></a>
+<a href="https://vectorgrp.github.io/sil-kit-docs/simulation/simulation.html" target="_blank">Vector SIL Kit: simulation concepts <span class="s">· GitHub Pages</span></a>
+<a href="https://learn.microsoft.com/en-us/dotnet/standard/datetime/timeprovider-overview" target="_blank">What is TimeProvider? <span class="s">· Microsoft Learn</span></a>
+<a href="https://en.cppreference.com/w/cpp/thread/condition_variable/wait_until" target="_blank">condition_variable::wait_until <span class="s">· cppreference</span></a>
+<a href="https://github.com/ros2/rosbag2" target="_blank">rosbag2 (record and play) <span class="s">· GitHub</span></a>
+<a href="https://mcap.dev/spec" target="_blank">MCAP file format specification <span class="s">· mcap.dev</span></a>
+<a href="https://martinfowler.com/articles/deterministic-simulation-testing.html" target="_blank">Deterministic simulation testing <span class="s">· martinfowler.com</span></a>
+<a href="https://opentcs.org/docs/6/user/opentcs-users-guide.html" target="_blank">openTCS user's guide (virtual vehicle) <span class="s">· opentcs.org</span></a>
+</div>
+<div class="footer"><span>Source: ROS 2; Gazebo; CARLA; FMI; Vector; Microsoft Learn; cppreference; MCAP; openTCS</span><span>1 / 26</span></div>
+<aside>## How to use these
+- The research doc has the full comparison tables, every claim with its source, and the complete source list (more than 40 pages). Start there for details.
+- The emulator deck explains the UDP protocol, the header with `timeMs`, resends and timeouts that this deck builds on.
+- The ROS 2 "Clock and Time" design article is the clearest short explanation of a shared sim clock: `/clock`, `use_sim_time`, time 0 meaning uninitialized, and time jumps.
+- The CARLA page explains synchronous mode and why only one client should tick.
+- The FMI specification defines `fmi3DoStep` and the master algorithm idea.
+- The SIL Kit page describes lockstep virtual time and the Paused state.
+- The TimeProvider and wait_until pages are the two key references for the clock seams in C# and C++.
+- rosbag2 and MCAP are the model for recording and playback; the deterministic simulation article explains the ideas behind re-simulation.
+- openTCS shows the simpler case where only fake vehicles scale time.</aside>
+</section>

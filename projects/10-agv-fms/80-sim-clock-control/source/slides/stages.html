@@ -1,0 +1,18 @@
+<section>
+<p class="eyebrow">A staged plan</p>
+<h2 class="title">Four stages, each useful on its own</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: research doc, Staged path</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+You don't need everything at once. Each stage gives something useful and makes the next one possible.
+- **Stage 0, Record**: run at real time only. Put sim time (here equal to real time since start) in `timeMs`, add the SimRelay and record to MCAP. You get playback and evidence when something goes wrong. No clock changes in any program.
+- **Stage 1, Clock** (red): add the CLOCK message, the `IClock` seam in the C++ code and `SimTimeProvider` in the FMS, and move all timeouts to sim time. You get pause and scaled speed from 0.1x to 10x, with consistent timeouts. This is the big step: every wall-clock call in both programs must be found and routed through the seam.
+- **Stage 2, Lockstep**: add DONE replies and the lockstep mode, plus step and run-to-time commands. You get single-step debugging, maximum speed and mostly repeatable runs. The risk is detecting "done" reliably in the multi-threaded C++ code.
+- **Stage 3, Re-sim**: seed everything, deliver datagrams in a fixed order in the relay, hash each step, and write a small runner that re-simulates a recording. You get reproducible bugs and regression tests.
+
+## If stage 2 is too hard
+Scaled mode with sim-time timeouts (stage 1) is already a big improvement over real time only. Lockstep can wait.
+
+## Key words on this slide
+- **Regression test**: re-running a known scenario after every change to check that nothing that used to work is now broken.</aside>
+</section>

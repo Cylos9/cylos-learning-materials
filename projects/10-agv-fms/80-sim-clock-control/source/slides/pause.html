@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">Message timeline: pause</p>
+<h2 class="title">Pause: no CLOCK, so no time passes</h2>
+<svg style="margin-top:36px;height:600px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Pause, step, speed up, slow down, stop</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+Pausing is almost free with this design.
+- AgvEmu sends CLOCK t=200, state running.
+- A person presses pause. AgvEmu sends one more CLOCK, **t=220, state paused** (red), so the receivers can show "paused" on screen, and then sends nothing.
+- For 30 real seconds nothing arrives. Every program's sim time stays at 220 ms. No timer is due, so the FMS does not declare anyone lost and the AGV watchdog does not stop anything.
+- On resume, CLOCK t=240 arrives and everything continues as if no time had passed.
+
+## The pitfall: anything still on wall time
+Pause only pauses code that reads the sim clock. In ROS 2, anything that uses system or steady time keeps running during a pause and can time out. For us that means: the FMS comm-lost timer and the AGV 2 s watchdog **must** be on sim time. If even one of them still reads the PC clock, a pause longer than 1 s marks every vehicle as lost.
+
+## Key words on this slide
+- **State paused**: a field in CLOCK (slide 7), for display. Receivers do not need it to pause; the missing CLOCK messages do that.
+- **Resume**: AgvEmu starts stepping again from where it stopped.
+
+## Try it (later)
+Start a run, pause for a minute, resume, and check the FMS log: there must be no comm-lost event during the pause. Then deliberately leave one timer on `Task.Delay(1000)` without a provider and watch it fire during the pause. That is the bug class to grep for (slide 18).</aside>
+</section>

@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Message timeline: lockstep</p>
+<h2 class="title">Lockstep: the next step waits for every DONE</h2>
+<svg style="margin-top:36px;height:600px;width:auto;align-self:flex-start"></svg>
+<div class="footer"><span>Source: research doc, Modes; FMI 3.0.1; Vector SIL Kit docs</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+In lockstep each program answers every CLOCK with a **DONE** message once it has finished all work due by that time.
+- AgvEmu sends **CLOCK step 7, t=140**.
+- The FMS runs everything due by 140 ms (timers, message handling) and sends **DONE 7**.
+- The AGV control code needs longer (the tall box), then sends **DONE 7**. Meanwhile AgvEmu just waits.
+- Only when both DONE 7 messages are in does AgvEmu run the physics step and send **CLOCK step 8, t=160** (red).
+
+Nothing can fall behind, because time doesn't advance until everyone has caught up. Pause, single step and speed become trivial:
+- **Pause**: don't send step 8.
+- **Single step**: send exactly one step, then stop.
+- **Faster**: no sleep between steps; run as fast as the slowest program allows.
+
+## Key words on this slide
+- **DONE(stepIndex)**: a tiny message: "I have finished everything up to step 7". Quoting the step index lets AgvEmu ignore a stale or duplicate DONE.
+- **Conservative synchronization**: the textbook name for "never move ahead until it is safe". FMI masters, HLA time grants and SIL Kit all work this way.
+- **Lost DONE**: UDP can lose it. AgvEmu can resend CLOCK step 7 after a short wall-clock wait, and receivers answer again with DONE 7. Same idea as the command resend in the emulator deck.
+
+## The hard part
+How does the unchanged AGV control code know it is "done"? Proposal: the clock layer counts the control threads that are sleeping until a later sim time. When all of them are, the step's work is finished, and the layer sends DONE. A thread blocked forever in a socket receive would hide from this count, so receives need a timeout through the clock layer too. This is the main risk of stage 2 (slide 24).</aside>
+</section>

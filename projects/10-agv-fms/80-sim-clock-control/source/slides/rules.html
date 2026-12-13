@@ -1,0 +1,19 @@
+<section>
+<p class="eyebrow">Rules for receivers</p>
+<h2 class="title">Six rules for every program that follows CLOCK</h2>
+<div class="grid3x2"><div class="item"><span class="num">1</span><h3>Jump, don't guess</h3><p class="desc">Set the clock to simTimeNs. Never move it forward between CLOCK messages.</p></div><div class="item"><span class="num">2</span><h3>0 means not started</h3><p class="desc">Block until the first CLOCK arrives. No timer runs before it.</p></div><div class="item"><span class="num">3</span><h3>Check the runId</h3><p class="desc">A new runId means reset: clear timers, drop old-run messages.</p></div><div class="item"><span class="num">4</span><h3>Stamp with sim time</h3><p class="desc">Put sim time in the header timeMs of every message you send.</p></div><div class="item"><span class="num">5</span><h3>Use a clock port</h3><p class="desc">Receive CLOCK on its own port, so the AGV protocol parser stays untouched.</p></div><div class="item"><span class="num">6</span><h3>Wall time only for health</h3><p class="desc">One wall-clock check: no CLOCK for 5 s means the simulator died.</p></div></div>
+<div class="footer"><span>Source: ROS 2 design; research doc, The clock message</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+The CLOCK message is only useful if every program treats it the same way. These rules copy what ROS 2 does with `/clock`, plus two details for our UDP setup.
+
+## Rule by rule
+- **1. Jump, don't guess**: when CLOCK says 140 ms, the program's time is 140 ms, until the next CLOCK. It does not add the real time that has passed since. This is called **no extrapolation**, and it is what makes pause free: if no CLOCK arrives, time simply does not move. ROS 2 works the same way.
+- **2. 0 means not started**: at start-up nobody knows the time yet. ROS 2 treats time 0 as "uninitialized". Our programs should wait for the first CLOCK before they start any timer, otherwise a 100 ms timer could fire immediately or never.
+- **3. Check the runId**: after a reset, time goes back to 0. A datagram from the old run that arrives late would look like it came from the future. The run id lets the receiver drop it.
+- **4. Stamp with sim time**: the header has a `timeMs` field. In simulation it must carry sim time, so logs and recordings from all programs line up on one time axis.
+- **5. Use a clock port**: the AGV control code already parses the AGV protocol on its own port. Sending CLOCK to a separate port means that parser never sees a message type it doesn't know. Only the new clock layer listens there.
+- **6. Wall time only for health**: one thing still needs real time: noticing that AgvEmu has crashed. If no CLOCK arrives for, say, 5 real seconds, show an error. This check must never trigger a vehicle action, only a warning.
+
+## Nearest C++ idea
+A shared `std::atomic<int64_t> sim_now` that a receiver thread writes and every other thread reads, plus a condition variable to wake sleepers (slide 15).</aside>
+</section>

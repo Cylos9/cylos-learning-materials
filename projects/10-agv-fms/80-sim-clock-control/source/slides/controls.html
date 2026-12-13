@@ -1,0 +1,25 @@
+<section>
+<p class="eyebrow">Control commands</p>
+<h2 class="title">Gazebo-style buttons on AgvEmu's control API</h2>
+<table class="tt" style="margin-top:64px" data-compact="1"><tbody><tr><th>Command</th><th>What AgvEmu does</th><th>What receivers see</th></tr><tr><td class="m">POST /pause</td><td class="s">send one CLOCK with state paused, then stop stepping</td><td class="s">time stops</td></tr><tr><td class="m">POST /resume</td><td class="s">start stepping again</td><td class="s">CLOCK continues</td></tr><tr><td class="m">POST /step?n=5</td><td class="s">run exactly 5 steps, then pause</td><td class="s">5 CLOCK messages</td></tr><tr><td class="m">POST /runTo?t=60s</td><td class="s">run until sim time 60 s, then pause</td><td class="s">CLOCK up to 60 s</td></tr><tr><td class="m">POST /rate?k=4</td><td class="s">sleep 20/k ms between steps</td><td class="s">CLOCK arrives 4x as often</td></tr><tr><td class="m">POST /mode?m=lockstep</td><td class="s">wait for DONE before each step</td><td class="s">must send DONE</td></tr><tr><td class="m">POST /reset?seed=7</td><td class="s">new runId, time back to 0, new random seed</td><td class="s">reset rules (slide 14)</td></tr></tbody></table>
+<div class="spacer"></div>
+<p class="callout">Every command is something the time master does. No client ever moves time itself.</p>
+<div class="footer"><span>Source: gz-msgs world_control.proto; research doc, Time master</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+AgvEmu already has a small HTTP control API on port 5090 (for faults and ground truth, in the emulator design). The clock controls go there too. Their names copy Gazebo's `WorldControl` message, which has fields `pause`, `step`, `multi_step`, `run_to_sim_time`, `reset` and `seed`.
+
+## Command by command
+- **pause / resume**: stop and restart the stepping loop.
+- **step?n=5**: step a fixed number of times, then pause. With n=1 this is single-step debugging: one 20 ms step at a time while you look at the FMS state.
+- **runTo?t=60s**: run until a given sim time and pause there. Useful to jump straight to the moment just before a known problem.
+- **rate?k=4**: set the speed factor for scaled mode, or the speed cap for lockstep.
+- **mode?m=lockstep**: switch between real time, scaled and lockstep.
+- **reset?seed=7**: start a new run from time 0 with a given random seed, so the scenario (order times, random faults) can be repeated exactly.
+
+## Key words on this slide
+- **HTTP POST**: a request that changes something on the server. A simple web page or `curl` can send it.
+- **Seed**: the starting number of a random number generator. The same seed gives the same "random" sequence, which is what makes runs repeatable.
+
+## Try it (later)
+`curl -X POST http://127.0.0.1:5090/pause` from a terminal, then `curl -X POST "http://127.0.0.1:5090/step?n=1"` a few times while watching the FMS log.</aside>
+</section>

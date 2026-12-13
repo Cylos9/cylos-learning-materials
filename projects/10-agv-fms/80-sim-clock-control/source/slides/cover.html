@@ -1,0 +1,22 @@
+<section class="cover">
+<div class="cover-bar"></div>
+<p class="eyebrow">Learning · AGV fleet management</p>
+<h1 class="display">One clock for a simulation split into programs</h1>
+<p class="lead">How to pause, step, speed up, record and replay a simulation where the FMS, the real AGV control software and the emulator are separate programs talking UDP.</p>
+<div class="spacer"></div>
+<p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
+<aside>## What this deck is for
+The AGV emulator design splits the system into separate programs: the FMS (C#), the AGV control software (C++, the real code, reused unchanged) and AgvEmu, which simulates only how the vehicle's state changes when the control software drives it. They talk UDP like real vehicles. That keeps each piece independent, but it raises one question: **whose clock is the simulation running on?** If you want to pause, slow down, speed up, step one tick at a time, record a run and play it back, all three programs must agree on the time.
+
+This deck is the illustrated version of the research doc "Simulation clock control for a multi-process AGV simulator" (design.html). The doc has the full tables and every source. The deck explains the ideas with pictures, including the messages that keep the clock in step, and the notes explain each keyword in plain words.
+
+## How the deck is organized
+- **Slides 2 to 6**: the problem and how practitioners solve it: one owner of time, three ways to move time forward.
+- **Slides 7 to 14**: the CLOCK message and the message timelines: a normal run, pause, speed, lockstep, the control commands, start and reset.
+- **Slides 15 to 19**: how each program follows the clock: a clock seam in the C++ code and a custom TimeProvider in the C# FMS.
+- **Slides 20 to 22**: recording, playback, re-simulation and determinism.
+- **Slides 23 to 26**: how others test fleets, a staged plan, open questions and sources.
+
+## A word on status
+Everything here that is specific to our system (message fields, ports, stages) is a proposal for discussion, not a decision. The parts about other tools (ROS 2, Gazebo, CARLA, FMI, SIL Kit, .NET, C++) come from their documentation, listed on the last slide.</aside>
+</section>

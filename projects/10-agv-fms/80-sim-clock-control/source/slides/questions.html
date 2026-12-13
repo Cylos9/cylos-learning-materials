@@ -1,0 +1,19 @@
+<section>
+<p class="eyebrow">Open questions</p>
+<h2 class="title">Choices to make before building it</h2>
+<div class="rows" style="margin-top:56px"><div class="row"><span class="k">Time calls</span><span class="v">How many places in the C++ control code read the clock, sleep or wait with a timeout?</span></div><div class="row"><span class="k">Rebuild</span><span class="v">Can the C++ code be rebuilt with a sim clock file, or must it stay a binary we cannot relink?</span></div><div class="row"><span class="k">Threads</span><span class="v">How many threads does the control code run, and can we tell when all are idle (for lockstep)?</span></div><div class="row"><span class="k">Clock port</span><span class="v">One clock port per host, or a CLOCK copy sent to each AGV program's own clock port?</span></div><div class="row"><span class="k">Relay language</span><span class="v">C++ with the official MCAP library, or C# with a hand-written MCAP writer?</span></div><div class="row"><span class="k">Viewer</span><span class="v">Foxglove for playback, or our own web GUI reading the recording?</span></div></div>
+<div class="footer"><span>Source: research doc, Recommended architecture; Open gaps</span><span>1 / 26</span></div>
+<aside>## The idea in plain words
+The design depends mostly on facts about the existing C++ control code. These questions decide how hard stage 1 and stage 2 will be.
+
+## Question by question
+- **Time calls**: count them. A handful of places (one control loop, one watchdog, one status timer) makes the seam a small job. Calls scattered everywhere make it bigger, and a helper that wraps them is the first step.
+- **Rebuild**: the seam needs the code to be rebuilt with `os_time_sim.cpp`. If that is impossible, a Detours hook is the fallback, with only offset and scale, not pause or lockstep.
+- **Threads**: lockstep needs "everyone is idle". A single control thread is easy; many threads with blocking receives are harder.
+- **Clock port**: on one PC with several AGV programs, each program can listen on its own clock port (simplest), or they can share one port with a broadcast. Real vehicles never see this port.
+- **Relay language**: C++ gets the official MCAP library; C# keeps everything in one language but needs a small hand-written writer.
+- **Viewer**: Foxglove plays MCAP out of the box if we also record a decoded JSON channel of vehicle poses. Our web GUI could instead read the file and reuse the map drawing.
+
+## What happens next
+After these answers, the first milestone would be stage 0 (relay and recording), then the CLOCK message with the FMS `SimTimeProvider`, then the C++ seam.</aside>
+</section>
