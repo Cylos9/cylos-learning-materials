@@ -1,0 +1,29 @@
+<section>
+<p class="eyebrow">06 WCF service proxy · layers and messages</p>
+<h2 class="title">A method call sent as a SOAP message on TCP</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, WCF bindings and CoreWCF</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+With a WCF **service proxy**, your code calls `proxy.CreateOrder(order)` as if it were a local method. Underneath, the proxy turns the call into a **SOAP message**, the **binding** wraps it for the wire, and TCP carries it. The service host does the reverse and calls the real method.
+
+## The left half: the stack
+- **Application, SOAP message**: the method name and arguments, as XML (or compact binary XML for net.tcp).
+- **Application, lower part: binding framing**: how messages are wrapped. The HTTP binding puts each SOAP message in an HTTP request. The **net.tcp** binding uses its own small framing protocol: records with lengths, on a kept connection.
+- **Transport, TCP**: port 808 for net.tcp by default, or 80/443 for HTTP.
+- **Network, IP** and **Link, Ethernet**.
+
+## The right half: the messages
+- **TCP connect, session opens** (grey).
+- **CreateOrder(order)**: one SOAP request.
+- **return 17**: one SOAP reply carrying the return value.
+- **GetState(17)**: another call.
+- **fault: timeout** (red): the service did not answer in time, and the client gets an exception instead of a return value.
+
+## Key words
+- **RPC (remote procedure call)**: a request and response dressed up as a function call.
+- **Binding**: WCF's choice of message encoding and transport.
+- **Fault**: WCF's error reply; in C# it arrives as an exception.
+
+## Nearest C++ idea
+A gRPC or CORBA stub: an object whose methods are really network calls.</aside>
+</section>

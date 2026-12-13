@@ -1,36 +1,23 @@
 <section>
-<p class="eyebrow">05 I/O via Modbus · in practice</p>
-<h2 class="title">Simple and universal for hardware, but you poll and you map every number</h2>
-<div class="cols2 code-left">
-<pre class="code sm">// FluentModbus (NuGet), Modbus TCP
-var plc = new ModbusTcpClient();
-plc.Connect(IPAddress.Parse(&quot;192.168.20.5&quot;));
-
-// open door 3: coil 10 on unit 1
-plc.WriteSingleCoil(1, 10, true);
-
-// read 16 door sensors (discrete inputs)
-var doors = plc.ReadDiscreteInputs(1, 0, 16);
-// charger current (holding register 100)
-short amps = plc.ReadHoldingRegisters&lt;short&gt;(1, 100, 1)[0];</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Talking to doors, chargers, lifts, conveyors and sensors from almost any vendor. Tiny, fast and predictable.</p></div><div class="item"><h3>Watch out</h3><p class="desc">No security, no events, no meaning in the data. Polling adds delay; byte order and address offsets cause bugs.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Doors, signal lamps, sensors and other simple I/O. Keep it on a separate, closed network.</p></div></div>
-</div>
-<div class="footer"><span>Source: FluentModbus on NuGet; Modbus Organization specification</span><span>1 / 19</span></div>
+<p class="eyebrow">02 Modbus TCP · how it talks</p>
+<h2 class="title">Request and response over one kept connection, and the FMS always asks</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">One TCP connection, opened by the FMS and kept open.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The device never starts, so the FMS polls.</div></div><div class="row"><div class="k">Framing</div><div class="v">The MBAP header carries a length field, so the stream can be cut into messages.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP delivers in order. Modbus adds a transaction ID, timeouts and exception codes.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 502 on the device. The FMS connects to it.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: TCP is a stream, so mark message ends (slide 15); ports you will meet (slide 12).</p>
+<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-Modbus is how a software system pushes buttons and reads switches on factory equipment. It is easy to start with, but you carry all the meaning yourself: which number is which door, what units a register uses, and how often to check.
+Modbus is "ask, then wait for the answer", over one TCP connection that stays open. The device can never tell the FMS something on its own, so the FMS asks again on a fixed cycle (polling).
 
-## The code, line by line
-- `ModbusTcpClient` and `Connect(...)`: from the open-source **FluentModbus** library (NuGet). It connects to port 502 by default. **NModbus** is another common library.
-- `WriteSingleCoil(1, 10, true)`: unit 1, coil 10, on.
-- `ReadDiscreteInputs(1, 0, 16)`: 16 on/off inputs starting at 0, returned packed into bytes (8 bits per byte).
-- `ReadHoldingRegisters<short>(1, 100, 1)`: one 16-bit register at address 100, read as a signed number.
+## The five answers explained
+- **Connection: one TCP connection, kept open.** Opening a new connection for every request works, but costs a handshake each time. Keep one per device and reconnect if it breaks.
+- **Pattern: request and response, with polling.** To notice that a door has opened, the FMS reads its input every, say, 100 ms. The **poll rate** sets how late the FMS can be: up to one cycle.
+- **Framing: a length field.** TCP is a byte stream (networking basics slide 15), so the receiver could get half a message or one and a half. The MBAP header's **length** says how many bytes follow, so the receiver reads exactly that many.
+- **Reliability: TCP plus Modbus.** TCP resends lost bytes. Modbus adds:
+  - **transaction ID**: matches replies to requests,
+  - **timeout**: our code gives up if no reply comes (device off, cable pulled),
+  - **exception code**: a reply with the function code + 0x80 means "error", such as 2 = illegal address.
+- **Port, who opens: TCP 502, FMS connects.** The device is the server and listens on 502. Many small devices allow only a few connections at once, so do not open one per thread.
 
-## Keywords in the three points
-- **No security**: anyone on the network can write a coil. That is why Modbus networks are kept separate from office networks.
-- **Byte order**: 32-bit values span two registers, and vendors disagree on which comes first. FluentModbus lets you choose the endianness.
-- **Address offsets**: documents may say "40101" for holding register 100 (the 4xxxx prefix and a 1-based count). Off-by-one errors are common.
-- **Handover station**: a conveyor or stand where an AGV drops or picks a load. The FMS and the station exchange "ready" and "done" signals, often over Modbus.
-
-## For our FMS
-Wrap each device in a small C# class (`Door`, `Charger`) with a polling task that keeps its latest state. The scheduler asks the class, never the PLC directly. A simulated `Door` can then stand in during tests.</aside>
+## Common mistakes
+- Off-by-one addresses: manuals often write "40101" for register 100.
+- Several threads sharing one connection without a lock: replies get mixed up.</aside>
 </section>

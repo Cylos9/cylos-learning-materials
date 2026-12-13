@@ -1,39 +1,26 @@
 <section>
-<p class="eyebrow">06 MC Protocol · in practice</p>
-<h2 class="title">Direct PLC access, but only for Mitsubishi</h2>
-<div class="cols2 code-left">
-<pre class="code sm">// 3E frame, binary: read D100..D109
-byte[] req = {
-  0x50, 0x00,             // subheader: request
-  0x00, 0xFF, 0xFF, 0x03, 0x00, // route
-  0x0C, 0x00,             // length: 12 bytes follow
-  0x10, 0x00,             // timer: 16 x 250 ms
-  0x01, 0x04, 0x00, 0x00, // command 0401, words
-  0x64, 0x00, 0x00, 0xA8, // device 100, code D
-  0x0A, 0x00 };           // 10 points
-await stream.WriteAsync(req, ct);
-// reply: D0 00 ... end code, then 10 words</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Reading and writing PLC devices directly, by the names the PLC program uses. Many words in one request.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Mitsubishi only. No security by default. PLC settings must match (port, binary or ASCII, frame). The FMS polls.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Lifts, conveyors and stations run by MELSEC PLCs: handshake bits and state words such as 'AGV may enter'.</p></div></div>
-</div>
-<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 23</span></div>
+<p class="eyebrow">03 MC Protocol · how it talks</p>
+<h2 class="title">Like Modbus in shape, with Mitsubishi frames and a choice of TCP or UDP</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">TCP connection kept open, or UDP datagrams. The PLC setting decides.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The PLC does not start, so the FMS polls.</div></div><div class="row"><div class="k">Framing</div><div class="v">On TCP, the 3E header carries a data length. On UDP, one datagram is one frame.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP, or none on UDP. MC adds an end code and a monitoring timer.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">Port chosen in the PLC's Ethernet settings. The FMS connects or sends.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: TCP vs UDP (slide 14), framing (slide 15), PLC on the equipment network (slide 19).</p>
+<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-MC Protocol gives the FMS a direct line into a Mitsubishi PLC's memory. That is very convenient when the plant uses Mitsubishi PLCs, and useless with any other brand. The C# side is just bytes on a TCP socket; the hard part is agreeing with the PLC programmer on which device means what.
+MC Protocol talks like Modbus: the FMS asks, the PLC answers, and the FMS polls to notice changes. Its special points are the choice of TCP or UDP and the settings that both sides must match.
 
-## The request, byte by byte (3E frame, binary)
-- `50 00` **subheader**: "this is a 3E request". The reply starts with `D0 00`.
-- `00 FF FF 03 00` **route**: network 0, PC 255, module I/O 03FF, station 0. This means "the PLC I am connected to". Different values reach PLCs behind it.
-- `0C 00` **request data length**: 12 bytes follow (numbers are little endian: low byte first).
-- `10 00` **monitoring timer**: how long the PLC may take, in 250 ms units. 16 = 4 seconds.
-- `01 04` **command 0401** (batch read) and `00 00` **subcommand** (word units).
-- `64 00 00` **head device number** 100, and `A8` **device code** for D.
-- `0A 00` **number of points**: 10 words.
-- **Reply**: subheader `D0 00`, the same route, a length, a 2-byte **end code** (0 = OK), then 10 words of data.
+## The five answers explained
+- **Connection: your choice in the PLC.** With **TCP**, open one connection and keep it. With **UDP**, there is no connection; each request is one datagram, like the AGV link.
+- **Pattern: request and response, with polling.** Read a block of D and M devices every cycle and keep the latest values.
+- **Framing**:
+  - On TCP, the 3E header's **request data length** says how many bytes follow, the same trick as Modbus's MBAP length.
+  - On UDP, one datagram is one frame.
+- **Reliability**:
+  - On TCP, bytes are resent by TCP. On UDP, a lost request just gets no reply: our code must time out and retry.
+  - The **end code** reports PLC-side errors (wrong device, wrong command).
+  - The **monitoring timer** (in 250 ms units) tells the PLC how long it may take before giving up.
+- **Port, who opens: set in the PLC.** Unlike Modbus (always 502), the port is configured in the PLC's Ethernet settings, as are **binary or ASCII** and the frame type. If any of these differ between FMS and PLC, nothing works, and the error can look like a network fault.
 
-## Keywords in the three points
-- **Handshake bits**: a typical AGV-to-station exchange. The AGV arrives; the FMS sets "AGV at station" (an M bit); the PLC sets "OK to transfer"; the FMS sets "transfer done"; the PLC clears its bit. Each step is a read or write.
-- **No security**: anyone on the network can write PLC devices. Keep PLCs on a separate network. Newer PLCs can restrict which IP addresses may connect.
-- **Libraries**: you can write the frames yourself, as here, or use a .NET library (several on NuGet support MC Protocol or SLMP).
-
-## In the FMS
-Wrap each PLC in one C# class with a polling task that reads a block of D and M devices every cycle and keeps the latest values. The scheduler asks that class; it never builds frames.</aside>
+## Common mistakes
+- PLC set to ASCII, FMS sending binary (or the reverse): the PLC ignores or rejects every frame.
+- Forgetting that UDP mode has no delivery guarantee.
+- No agreed **device map**: the FMS and the PLC program must agree which D and M devices mean what.</aside>
 </section>

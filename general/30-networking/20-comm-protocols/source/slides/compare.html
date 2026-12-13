@@ -1,33 +1,28 @@
 <section>
-<p class="eyebrow">Comparison · behaviour</p>
-<h2 class="title">Side by side: delivery, order, speed and who starts</h2>
-<table class="tt" style="margin-top:28px;font-size:24px" data-compact="1"><tbody>
-<tr><th></th><th>Delivered?</th><th>In order?</th><th>Typical time</th><th>Who starts</th><th>Ties you to</th></tr>
-<tr><td style="white-space:nowrap">UDP</td><td class="s">Maybe</td><td class="s">No</td><td class="s">0.1 ms wired</td><td class="s">Either side</td><td class="s">Nothing</td></tr>
-<tr><td style="white-space:nowrap">HTTPS</td><td class="s">Yes, or an error</td><td class="s">Per request</td><td class="s">1 to 10 ms</td><td class="s">Client asks</td><td class="s">Nothing</td></tr>
-<tr><td style="white-space:nowrap">WebSocket</td><td class="s">Yes, while open</td><td class="s">Yes</td><td class="s">Under 1 ms</td><td class="s">Either side</td><td class="s">Nothing</td></tr>
-<tr><td style="white-space:nowrap">MSMQ</td><td class="s">Yes, can be on disk</td><td class="s">Yes, per queue</td><td class="s">1 to 10 ms</td><td class="s">Sender</td><td class="s">Windows</td></tr>
-<tr><td style="white-space:nowrap">Modbus</td><td class="s">Yes, or a timeout</td><td class="s">One at a time</td><td class="s">Poll cycle</td><td class="s">FMS polls</td><td class="s">Nothing</td></tr>
-<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">Yes, or a timeout</td><td class="s">Per request</td><td class="s">Poll cycle</td><td class="s">FMS polls</td><td class="s">Mitsubishi</td></tr>
-<tr><td style="white-space:nowrap">Service proxy</td><td class="s">Yes, or an error</td><td class="s">Per call</td><td class="s">About 1 ms</td><td class="s">Client calls</td><td class="s">.NET mostly</td></tr>
-<tr class="hl"><td style="white-space:nowrap">In-process</td><td>Yes, while running</td><td>Yes, per channel</td><td>Microseconds</td><td>Either thread</td><td>One process</td></tr>
+<p class="eyebrow">Comparison · how they talk</p>
+<h2 class="title">The five answers for all eight protocols</h2>
+<table class="tt" style="margin-top:28px;font-size:23px" data-compact="1"><tbody>
+<tr><th></th><th>Connection</th><th>Pattern</th><th>Framing</th><th>Reliability</th><th>Port</th></tr>
+<tr class="hl"><td style="white-space:nowrap">UDP to AGVs</td><td>None</td><td>Both send</td><td>1 datagram</td><td>Our code</td><td>5000</td></tr>
+<tr><td style="white-space:nowrap">Modbus TCP</td><td class="s">TCP, kept</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP + ID</td><td class="s">502</td></tr>
+<tr><td style="white-space:nowrap">MC Protocol</td><td class="s">TCP or none</td><td class="s">Request, poll</td><td class="s">Length field</td><td class="s">TCP or ours</td><td class="s">Set in PLC</td></tr>
+<tr><td style="white-space:nowrap">HTTPS</td><td class="s">TCP + TLS</td><td class="s">Request</td><td class="s">Content-Length</td><td class="s">TCP + status</td><td class="s">443</td></tr>
+<tr><td style="white-space:nowrap">WebSocket</td><td class="s">TCP + TLS, kept</td><td class="s">Push both ways</td><td class="s">Frame length</td><td class="s">TCP, reconnect</td><td class="s">443</td></tr>
+<tr><td style="white-space:nowrap">WCF proxy</td><td class="s">TCP</td><td class="s">Method call</td><td class="s">HTTP or net.tcp</td><td class="s">TCP + faults</td><td class="s">808 or 443</td></tr>
+<tr><td style="white-space:nowrap">MSMQ</td><td class="s">None (TCP between PCs)</td><td class="s">Queue</td><td class="s">Whole messages</td><td class="s">Store, forward</td><td class="s">1801</td></tr>
+<tr><td style="white-space:nowrap">In-process</td><td class="s">None</td><td class="s">Hand-off</td><td class="s">None</td><td class="s">Until a crash</td><td class="s">None</td></tr>
 </tbody></table>
-<div class="footer"><span>Source: summary of slides 3 to 18</span><span>1 / 23</span></div>
+<div class="footer"><span>Source: summary of slides 5 to 20</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-This table puts the behaviour of all eight options next to each other. Read a column to compare one property; read a row to recall one option.
+This table answers the five questions from slide 3 for every protocol, in one place. The highlighted row is the AGV link, the only one where our own code must provide all the reliability.
 
-## Column by column
-- **Delivered?**
-  - UDP: maybe. Nothing tells you if a packet was lost.
-  - HTTPS, Modbus, MC Protocol, service proxy: the sender always learns the result: success, an error, or a timeout. After a timeout you do not know whether the other side acted, so retries must be safe.
-  - WebSocket: TCP delivers everything while the connection is open; messages sent just before it breaks can be lost.
-  - MSMQ: yes; recoverable messages survive restarts.
-  - In-process: yes, as long as the process runs.
-- **In order?** UDP can reorder. TCP-based options keep order on one connection. MSMQ keeps order per queue. A channel keeps order for one producer.
-- **Typical time**: from the speed slide; orders of magnitude only. For Modbus and MC Protocol the polling cycle usually matters more than one request.
-- **Who starts**: important for design. With polling protocols (Modbus, MC Protocol) the PLC or I/O module never starts a message, so the FMS only learns of a change at its next poll. With WebSocket and UDP either side can send at any time.
-- **Ties you to**: MSMQ needs Windows. MC Protocol needs Mitsubishi PLCs. WCF proxies are mainly a .NET thing.
+## Patterns to notice
+- **Connection**: most links keep one TCP connection open. Only the AGV link (and MC Protocol in UDP mode) has none; MSMQ and in-process have no connection between the two programs at all.
+- **Pattern**: Modbus and MC Protocol are the only ones where the FMS must poll, because the device cannot start a message. WebSocket and UDP let either side speak first.
+- **Framing**: every TCP protocol carries a length (or an end marker), because TCP is a byte stream (networking basics slide 15). UDP, MSMQ and in-process keep messages whole by themselves.
+- **Reliability**: TCP does most of the work for most links. Each protocol then adds its own way to report failure: a transaction ID and exception code (Modbus), an end code (MC), a status code (HTTP), a fault (WCF).
+- **Port**: well-known defaults (502, 443, 808, 1801) except where we or the PLC choose (AGV port, MC port).
 
-## The highlighted row
-In-process is the fastest and simplest, but only inside one service. Everything else is for links that leave the process.</aside>
+## How to use it
+When you add a new link to the FMS, fill in a new row first. The empty or difficult cells show what your code must handle.</aside>
 </section>

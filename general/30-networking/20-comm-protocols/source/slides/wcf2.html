@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">06 WCF service proxy · how it talks</p>
+<h2 class="title">Looks like a local call, behaves like a network request</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">TCP. net.tcp keeps a session open; the HTTP binding works per request.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response, shaped as a method call (RPC). The client starts.</div></div><div class="row"><div class="k">Framing</div><div class="v">HTTP lengths, or net.tcp's own framing records around each message.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP plus faults and timeouts (1 minute by default). A faulted channel must be rebuilt.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 808 for net.tcp, or 80/443 for HTTP. The client connects.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: ports (slide 11), TCP (slide 14), framing (slide 15).</p>
+<div class="footer"><span>Source: Microsoft Learn, WCF bindings and CoreWCF</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+A service proxy is pleasant to code against, but every call is still a network request with all the usual failure modes. It is not on the FMS map; it is here as the RPC alternative to MSMQ between services.
+
+## The five answers explained
+- **Connection**: always TCP underneath. With **net.tcp**, a session can stay open across many calls. With the HTTP binding, each call is an HTTP request (connections are still reused).
+- **Pattern: request and response as RPC.** The caller waits for the return value. Compare MSMQ (next), where the sender never waits.
+- **Framing**: the HTTP binding uses HTTP's lengths. net.tcp has its own **framing protocol**: small records (preamble, sized envelopes, end) around each SOAP message.
+- **Reliability**:
+  - TCP delivers bytes.
+  - If the service is slow or down, the call fails with a **timeout** (SendTimeout, 1 minute by default) or a **fault**.
+  - After some errors the channel enters the **Faulted** state: every later call fails until you `Abort()` it and create a new proxy.
+- **Port, who opens**: the service host listens (808 for net.tcp by default); the client connects.
+
+## When it fits
+When one service needs an immediate answer from another ("is this AGV free?"). For hand-offs where nobody needs to wait, a queue is simpler and survives restarts.</aside>
+</section>

@@ -1,0 +1,21 @@
+<section>
+<p class="eyebrow">Comparison · layers</p>
+<h2 class="title">Only the top layer really differs between protocols</h2>
+<svg style="margin-top:40px"></svg>
+<div class="footer"><span>Source: summary of slides 5 to 20</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Put all eight stacks side by side and a pattern jumps out: the bottom three rows are nearly identical. Seven of the eight protocols use IP on Ethernet or Wi-Fi, and all of those use TCP except the AGV link (UDP) and MC Protocol (either). The real differences are in the top row: what the messages look like and how the conversation goes.
+
+## Reading the chart
+- **Application row**: the protocol's own format. HTTPS and WebSocket add TLS here (drawn as "+TLS").
+- **Transport row**: TCP almost everywhere. UDP only where the link needs speed and tolerates loss (AGVs), or where the PLC is set that way (MC Protocol).
+- **Network row**: always IP when there is a network.
+- **Link row**: Ethernet for wired equipment; Wi-Fi for the AGVs.
+- **MSMQ** (starred): uses TCP/IP/Ethernet only between PCs.
+- **In-process**: has only the top row.
+
+## Why this is useful
+- Problems in the bottom three rows (cable, Wi-Fi, IP address, firewall, port) look the same for every protocol, and the same tools find them (slide 23).
+- Problems in the top row are protocol-specific: an HTTP status code, a Modbus exception code, an MC end code.
+- Learning a new protocol means learning mostly its top row. The rest you already know from the networking basics deck.</aside>
+</section>

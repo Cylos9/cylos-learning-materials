@@ -1,39 +1,23 @@
 <section>
-<p class="eyebrow">01 UDP socket · in practice</p>
-<h2 class="title">Fast and simple on the wire, but reliability is your job</h2>
-<div class="cols2 code-left">
-<pre class="code sm">using var udp = new UdpClient(5000); // local port
-var agv7 = new IPEndPoint(
-    IPAddress.Parse(&quot;192.168.10.7&quot;), 5000);
-
-// send one command with a sequence number
-byte[] msg = Encode(seq++, &quot;GOTO N42&quot;);
-await udp.SendAsync(msg, agv7, ct);
-
-// receive loop: status from every AGV
-while (!ct.IsCancellationRequested) {
-    var r = await udp.ReceiveAsync(ct);
-    OnStatus(r.RemoteEndPoint, r.Buffer);
-}</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Small, frequent messages to many vehicles with little delay. A lost status is replaced by the next one.</p></div><div class="item"><h3>Watch out</h3><p class="desc">No delivery, order or duplicate guarantees, and no sign that a vehicle has gone. You build acks, retries and timeouts.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">The AGV link, when the vehicle protocol is UDP. Keep it in one class so the scheduler never sees packets.</p></div></div>
-</div>
-<div class="footer"><span>Source: Microsoft Learn, UdpClient; Socket</span><span>1 / 19</span></div>
+<p class="eyebrow">01 UDP to AGVs · how it talks</p>
+<h2 class="title">No connection, no framing work, and no safety net</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None. The first packet already carries a command.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Both sides send when they like: commands out, a status stream back.</div></div><div class="row"><div class="k">Framing</div><div class="v">Free: one datagram is one message, delivered whole or not at all.</div></div><div class="row"><div class="k">Reliability</div><div class="v">None from UDP. Our code adds sequence numbers, acks, resends and a heartbeat.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">UDP 5000 on both sides in our examples. Nobody opens; the FMS knows each AGV's IP.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: one socket for 20 AGVs (slide 13), TCP vs UDP (slide 14), Wi-Fi gaps (slide 20).</p>
+<div class="footer"><span>Source: RFC 768 (UDP); networking basics, slides 13, 14, 20</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-UDP gives you speed and simplicity, and nothing else. Everything that makes communication dependable (knowing a command arrived, ignoring a duplicate, noticing a vehicle went silent) must be built on top, in our own C# code.
+UDP is the protocol that does the least. That makes it fast and simple on the wire, and it moves all the responsibility for reliability into our code.
 
-## The code, line by line
-- `new UdpClient(5000)`: opens a UDP socket on local port 5000. One socket can talk to all AGVs.
-- `IPEndPoint`: an IP address plus a port, here AGV 7.
-- `Encode(seq++, ...)`: our own message format. A **sequence number** lets the receiver spot lost, repeated or late packets.
-- `SendAsync(msg, agv7, ct)`: sends one datagram. It returns as soon as the packet is handed to the network card; it does not mean the AGV got it.
-- `ReceiveAsync(ct)`: waits for the next datagram from anyone. `RemoteEndPoint` says which AGV sent it. `ct` (a cancellation token) stops the loop at shutdown.
+## The five answers explained
+- **Connection: none.** There is no handshake, so there is nothing to lose when Wi-Fi drops for a second: the next packet simply gets through. A TCP connection would have to notice the break and reconnect.
+- **Pattern: both sides send when they like.** The FMS sends commands when it decides; the AGV streams status on its own clock. Neither waits for the other.
+- **Framing: free.** UDP keeps message boundaries: one `SendAsync` = one datagram = one `ReceiveAsync` on the other side. Keep each message small (well under about 1400 bytes, networking basics slide 3, MTU) so it is never split.
+- **Reliability: ours.**
+  - **Sequence numbers** spot lost, repeated and out-of-order packets.
+  - **Acks and resends**: if no ack for command 101 within, say, 200 ms, send it again. The AGV must ignore a repeat of 101 (**idempotent** handling).
+  - **Heartbeat**: no status from AGV 7 for 1 second means "lost": stop routing other AGVs through its reserved nodes.
+- **Port, who opens: nobody opens.** One UDP socket on the FMS can talk to all AGVs; the **IP address** picks the AGV (networking basics slide 13). The FMS needs a fixed list of AGV IP addresses (slide 17 there: fixed addresses).
 
-## Keywords in the three points
-- **Ack (acknowledgement)**: the AGV replies "got command 1234". If no ack comes within a **timeout**, the FMS resends. Because a resend can arrive twice, the AGV must ignore a sequence number it has already seen (**idempotent** handling).
-- **Heartbeat**: if no status arrives from an AGV for, say, 1 second, treat it as lost and stop routing others through its reserved nodes until it is back.
-- **Packet size**: keep each message small (well under about 1400 bytes) so it fits in one network frame and is not split.
-- **One receive loop**: only one task should read from the socket. It hands each status to the rest of the FMS through a channel (slides 15 and 16).
-
-## For our FMS
-Put the UDP code behind an interface such as `IAgvLink` (`SendRoute`, `StatusReceived`). The simulator can then use a fake link with no network, and a later switch to another protocol (for example VDA 5050 over MQTT) changes only that one class.</aside>
+## Common mistakes
+- Treating a successful `SendAsync` as "delivered". It only means "handed to the network card".
+- Two threads reading the same socket. Use one receive loop that hands messages to the rest of the FMS through a channel (slides 19 and 20 here).</aside>
 </section>

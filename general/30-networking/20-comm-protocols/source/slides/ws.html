@@ -1,22 +1,28 @@
 <section>
-<p class="eyebrow">03 WebSocket · how it works</p>
-<h2 class="title">One request opens a connection that stays open both ways</h2>
-<svg style="margin-top:48px"></svg>
-<div class="footer"><span>Source: IETF RFC 6455; Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 23</span></div>
+<p class="eyebrow">05 WebSocket · layers and messages</p>
+<h2 class="title">Starts as HTTPS, then becomes a two-way pipe</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: IETF RFC 6455 (WebSocket); Microsoft Learn, WebSockets in ASP.NET Core</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-Plain HTTP is "ask, then answer", so a browser would have to keep asking "anything new?" to show moving AGVs. A **WebSocket** fixes that. The browser sends one special HTTP request asking to **upgrade** the connection. The server agrees, and from then on the same TCP connection stays open. Either side can send a message whenever it wants. The FMS can push each AGV position the moment it changes.
+A WebSocket begins as a normal HTTPS request: "please upgrade this connection to WebSocket". The server answers **101 Switching Protocols**, and from then on the same TCP connection carries **WebSocket frames** in both directions. HTTP is only used for that first exchange.
 
-## The three steps
-- **1 GET with `Upgrade: websocket`**: a normal HTTP request with extra headers that ask to switch protocols. In the browser this is just `new WebSocket("wss://fms:5001/live")`.
-- **2 101 Switching Protocols**: the server's answer. After this, the connection no longer carries HTTP.
-- **3 Messages both ways**: small text (usually JSON) or binary messages, called **frames**, in both directions, until one side closes it.
+## The left half: the stack
+- **Application, WebSocket**: small frames (text or binary), each with a short header and a length.
+- **Between application and transport, TLS**: the same encryption as HTTPS (`wss://`).
+- **Transport, TCP**: port 443, kept open as long as the page is open.
+- **Network, IP** and **Link, Ethernet** (or the operator's Wi-Fi).
+
+## The right half: the messages
+- **GET /live, Upgrade: websocket**: the browser's opening request.
+- **101 Switching Protocols**: the server agrees. The connection is now a WebSocket.
+- **Push: AGV 3 at N12**, **push: AGV 7 at N40**: the FMS sends updates whenever something changes. No request needed.
+- **Command: pause AGV 7**: the browser can send on the same connection too.
 
 ## Key words
-- **wss://**: WebSocket over TLS, like https. `ws://` is unencrypted.
-- **Full duplex**: both sides can send at the same time.
-- **ASP.NET Core**: the .NET web framework. It can accept WebSockets directly (`app.UseWebSockets()`), or through **SignalR**, a library on top that adds reconnecting, groups and a typed API, and falls back to other methods when WebSockets are blocked.
-- **In the dispatcher**: the web server can run inside the dispatcher service (ASP.NET Core can be hosted in a Windows service), or in a separate service that gets data from it.
+- **Upgrade**: an HTTP header asking to switch protocols on this connection.
+- **Frame**: one WebSocket unit of data. A message can be split over several frames, but the API gives you whole messages.
+- **Ping / pong**: small control frames that check the connection is still alive.
 
 ## Nearest C++ idea
-A TCP socket that both sides keep open and read in a loop, but started through HTTP so browsers and firewalls accept it. C++ libraries: Boost.Beast, websocketpp.</aside>
+A TCP socket that both sides read in a loop, but opened through HTTP so browsers and firewalls accept it.</aside>
 </section>

@@ -1,25 +1,28 @@
 <section>
-<p class="eyebrow">06 MC Protocol · how it works</p>
-<h2 class="title">The FMS reads and writes PLC memory by device name</h2>
-<svg style="margin-top:40px"></svg>
-<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual; SLMP reference manual</span><span>1 / 23</span></div>
+<p class="eyebrow">03 MC Protocol · layers and messages</p>
+<h2 class="title">Mitsubishi's request format, on TCP or UDP, straight into PLC memory</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: Mitsubishi Electric, MELSEC Communication Protocol reference manual</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-**MC Protocol** (MELSEC Communication Protocol) is how a PC talks to a Mitsubishi MELSEC PLC over Ethernet (or serial). The PC sends a request such as "read 10 words starting at D100"; the PLC answers with the values. It is the same idea as Modbus: the PC asks, the PLC answers. The difference is that MC Protocol uses Mitsubishi's own **device names** (D, M, X, Y and others) and its own message layout, so you address PLC memory exactly as the PLC programmer sees it.
+MC Protocol (MELSEC Communication Protocol) is how a PC reads and writes the memory of a Mitsubishi PLC. In shape it is like Modbus: a small request, a small reply. The differences: it uses Mitsubishi's own frame layout and device names (D, M, X, Y), and it can run on **TCP or UDP**.
 
-## Key words on this slide
-- **MC client**: the FMS. It opens a TCP connection (or sends UDP) to the PLC's Ethernet port.
-- **Port set in the PLC**: unlike Modbus (always 502), the port number is chosen in the PLC's Ethernet settings (GX Works). Both sides must agree.
-- **Batch read, command 0401**: read many consecutive devices in one request. **1401** is batch write. Others read random devices, or many blocks at once.
-- **End code + data**: the answer starts with an end code: 0 means success; anything else is an error number from the PLC.
-- **D (data register)**: a 16-bit word, used for numbers such as states, counts and positions.
-- **M (internal relay)**: a bit inside the PLC program, used for flags such as "lift ready".
-- **X, Y**: physical inputs and outputs (bits).
+## The left half: the stack
+- **Application, MC Protocol**: a **3E frame**: subheader (50 00 for a request), route, data length, monitoring timer, command (0401 = batch read, 1401 = batch write), device and count.
+- **Transport, TCP or UDP**: chosen in the PLC's Ethernet settings, together with the port number and binary or ASCII coding.
+- **Network, IP** and **Link, Ethernet**: PLCs are wired, on the equipment network.
 
-## Frames and SLMP
-- **3E frame**: the most common message format for Q, L and iQ-R series PLCs. Older A-series use 1E; **4E** adds a serial number so replies can be matched when several requests are in flight.
-- **Binary or ASCII**: the same frame can be sent as raw bytes (smaller, faster) or as ASCII text (easier to read in a network trace). The PLC setting decides.
-- **SLMP (Seamless Message Protocol)**: the open, published version of MC Protocol, managed by the CC-Link Partner Association. A 3E-frame MC request is also a valid SLMP request.
+## The right half: the messages
+- **TCP connect, once** (only when TCP is chosen).
+- **0401 batch read D100, 10 words**: read data registers D100 to D109 in one request.
+- **End code 0 + 10 words**: 0 means success; then the 10 values.
+- **1401 batch write M100 = 1**: set an internal relay, for example "AGV at station".
+- **End code 0**: done.
+
+## Key words
+- **D (data register)**: a 16-bit word. **M (internal relay)**: a bit. **X / Y**: physical inputs / outputs.
+- **End code**: the first field of the reply data; anything other than 0 is an error number from the PLC.
+- **SLMP**: the open, published version of the same protocol; a 3E request is also a valid SLMP request.
 
 ## Nearest C++ idea
-Reading and writing a remote process's memory by address, through a fixed binary message layout, like a hand-written `struct` sent over a socket.</aside>
+A hand-built binary struct sent to a socket, exactly like a custom AGV protocol, but defined by the PLC maker.</aside>
 </section>

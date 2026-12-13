@@ -1,37 +1,20 @@
 <section>
-<p class="eyebrow">02 HTTPS · in practice</p>
-<h2 class="title">The standard way to connect to systems you do not own</h2>
-<div class="cols2 code-left">
-<pre class="code sm">// client side (e.g. FMS calling the WMS)
-var http = new HttpClient {
-    BaseAddress = new(&quot;https://fms:5001&quot;) };
-var res = await http.PostAsJsonAsync(&quot;/orders&quot;, o);
-res.EnsureSuccessStatusCode();
-
-// server side (FMS, ASP.NET Core)
-app.MapPost(&quot;/orders&quot;, (Order o, OrderBook b) =&gt; {
-    b.Add(o);
-    return Results.Created($&quot;/orders/{o.Id}&quot;, o);
-});</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Open, well-known interface with security, tooling and clear success or error for every call.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Each request costs milliseconds. The server cannot push to the client without polling or WebSockets.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Orders from the WMS. Too slow and chatty for AGV control loops or a live display.</p></div></div>
-</div>
-<div class="footer"><span>Source: Microsoft Learn, HttpClient; ASP.NET Core minimal APIs</span><span>1 / 19</span></div>
+<p class="eyebrow">04 HTTPS · how it talks</p>
+<h2 class="title">Request and response with a status code, over a reused encrypted connection</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">TCP, then a TLS handshake. Kept alive and reused for later requests.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response. The client always starts; the server only answers.</div></div><div class="row"><div class="k">Framing</div><div class="v">Headers end with a blank line; Content-Length says how long the body is.</div></div><div class="row"><div class="k">Reliability</div><div class="v">TCP delivers. Every request gets a status code or a timeout; retries must be safe.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 443 by default. The WMS connects to the FMS.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: ports (slides 11 and 12), firewall rules for incoming connections (slide 18).</p>
+<div class="footer"><span>Source: IETF RFC 9110 (HTTP), RFC 8446 (TLS 1.3)</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-HTTPS is the default choice whenever two different systems, often from different companies, must agree on an interface. It is not the fastest option, but it is the one everybody understands.
+HTTPS is a polite conversation: the client asks, the server always answers with a status code, and everything is encrypted. It is ideal when another team's system (the WMS) must call the FMS.
 
-## The code, line by line
-- `new HttpClient { BaseAddress = ... }`: one client for one server, reused for all requests.
-- `PostAsJsonAsync("/orders", o)`: turns `o` into JSON and sends it. `await` frees the thread while waiting.
-- `EnsureSuccessStatusCode()`: throws if the status is not 2xx, so errors are never silently ignored.
-- `app.MapPost(...)`: on the server, runs this function for every POST to `/orders`. ASP.NET Core reads the JSON into an `Order` and gets the `OrderBook` from dependency injection.
-- `Results.Created(...)`: answers 201 with the new order's address.
+## The five answers explained
+- **Connection: TCP + TLS, reused.** The first request pays for two handshakes (TCP and TLS, a few round trips). After that the connection is kept alive. In C#, reuse one `HttpClient` so it can reuse connections.
+- **Pattern: request and response.** The server cannot speak first. For live updates to a browser, that is why we need WebSocket (next protocol).
+- **Framing**: HTTP/1.1 headers are lines of text ending with an empty line. The body length is in **Content-Length**, or the body is sent in **chunks**, each with its own length. HTTP/2 and HTTP/3 use binary frames instead, but the idea is the same.
+- **Reliability**: TCP delivers bytes. HTTP adds a clear result for every request: a status code, or a timeout on the client. After a timeout, the client does not know if the order was created, so creating orders must be **idempotent**: the WMS sends its own order ID, and the FMS ignores a repeat.
+- **Port, who opens: TCP 443, the WMS connects.** The FMS listens, so its firewall must allow incoming TCP on that port (networking basics slide 18).
 
-## Keywords in the three points
-- **Polling**: the client asks again and again ("any news?"). Simple but wasteful.
-- **WebSockets / Server-Sent Events / SignalR**: ways for the server to push updates to a client over a long-lived connection. The web GUI deck uses SignalR to push AGV positions to the browser.
-- **Idempotency**: if the WMS retries an order after a timeout, the FMS must not create it twice. Common fix: the WMS sends its own order ID, and the FMS ignores an ID it already has.
-- **HTTP/2 and HTTP/3**: newer versions that reuse one connection for many requests and cut delay. .NET supports both.
-
-## For our FMS
-Use HTTPS (REST + JSON) for the WMS interface and for the GUI's commands. For pushing live AGV positions to the GUI, use SignalR on top of the same server.</aside>
+## Common mistakes
+- A new `HttpClient` per request: wastes connections and handshakes.
+- Self-signed certificates on test PCs: clients reject them until the certificate is trusted.</aside>
 </section>

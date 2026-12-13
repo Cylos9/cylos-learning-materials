@@ -1,13 +1,71 @@
-"""Diagrams for the FMS communication options deck (Swiss profile, slide scale)."""
+"""Diagrams for the comm protocols deck, layer by layer (Swiss profile, slide scale).
+Follow-on to the networking basics deck: each protocol = a layer stack + how its messages flow."""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from dd import *
 OUT = pathlib.Path(__file__).parent.parent / "comms" / "dia"
 OUT.mkdir(exist_ok=True)
+for f in OUT.glob("*.svg"):
+    f.unlink()
 
-# 1. Big picture: the FMS as described
-d = Diagram("bigpic", 1664, 640, "What talks to what in the FMS",
-            "The WMS sends orders over HTTPS to the order gateway service. Services pass work and log records over MSMQ; a logger service writes logs to SQL. The dispatcher pushes live data to the display UI over WebSocket, talks to AGVs over UDP, to I/O over Modbus and to PLCs over MC Protocol. Inside the dispatcher, threads share memory.")
+
+def stack_seq(slug, title, desc, layers, heads, msgs, h=None):
+    """layers: [(LAYER, name, sub, kind)] top to bottom; heads: [(name, sub)];
+    msgs: [(from_idx, to_idx, label, style)] style in default|accent|soft|lost."""
+    n = len(layers)
+    h = h or (540 if n <= 4 else 600)
+    d = Diagram(slug, 1664, h, title, desc)
+    bh = 125 if n <= 4 else 112
+    gap = 10
+    for i, (tag, name, sub, kind) in enumerate(layers):
+        y = i * (bh + gap)
+        d.node(0, y, 540, bh, name, sub, kind=kind, tag=tag, name_size=28 if n <= 4 else 26)
+    k = len(heads)
+    xs = {2: [890, 1480], 3: [760, 1150, 1540]}[k]
+    hw = 300 if k == 2 else 248
+    for (nm, sb), cx in zip(heads, xs):
+        d.node(cx - hw // 2, 0, hw, 90, nm, sb, align="center")
+        d.line([(cx, 90), (cx, h - 6)], color=RULE, sw=3)
+    step = (h - 150) / max(len(msgs), 1)
+    for j, (a, b, lab, st) in enumerate(msgs):
+        y = int(140 + j * step)
+        xa, xb = xs[a], xs[b]
+        pad = 4
+        pts = [(xa + (pad if xb > xa else -pad), y), (xb - (pad if xb > xa else -pad), y)]
+        kind = {"default": "default", "accent": "accent", "soft": "soft", "lost": "soft"}[st]
+        d.arrow(pts, kind=kind, dashed=(st == "lost"))
+        col = {"accent": ACC, "soft": SOFT, "lost": SOFT}.get(st, MUTED)
+        d.on(pts, lab, color=col)
+    d.save(OUT / f"{slug}.svg")
+
+
+IPL = ("NETWORK", "IP", "192.168.x.x addresses", "backend")
+ETH = ("LINK", "Ethernet", "MAC addresses, cable", "backend")
+
+# ---------- 1. Recap: the four layers, filled with this FMS's protocols ----------
+d = Diagram("layers", 1664, 520, "The four layers, filled with the FMS's protocols",
+            "Application layer: AGV message format, Modbus, MC Protocol, HTTP, WebSocket, SOAP, MSMQ. Transport: TCP or UDP. Network: IP. Link: Ethernet or Wi-Fi. In-process communication uses none of these layers.")
+rows = [("Application", "what the bytes mean", ["AGV format", "Modbus", "MC", "HTTP", "WebSocket", "SOAP", "MSMQ"]),
+        ("Transport", "which program: ports", ["UDP", "TCP"]),
+        ("Network", "which machine: IP", ["IP"]),
+        ("Link", "which card: MAC", ["Ethernet", "Wi-Fi"])]
+for r, (name, sub, items) in enumerate(rows):
+    y = r * 122
+    d.zone(0, y, 1664, 110)
+    d.text(24, y + 48, name, 30, INK, 600)
+    d.text(24, y + 84, sub, 22, SOFT)
+    x = 330
+    w = 176 if r == 0 else 300
+    for t in items:
+        kind = "focal" if t == "UDP" else "backend"
+        d.node(x, y + 14, w, 82, t, kind=kind, align="center", name_size=26)
+        x += w + 14
+d.text(0, 512, "In-process (threads sharing memory) uses none of these layers: no packets at all.", 24, MUTED)
+d.save(OUT / "layers.svg")
+
+# ---------- 2. The map: which links are TCP, which UDP ----------
+d = Diagram("map", 1664, 640, "What talks to what in the FMS, and over which transport",
+            "Solid arrows are TCP connections: HTTPS from the WMS, WebSocket to the display, Modbus TCP to I/O, MC Protocol to PLCs and SQL from the logger. The dashed arrow is UDP to the AGVs. MSMQ links the services on one PC. Inside the dispatcher, threads share memory.")
 d.zone(290, 0, 1074, 640, "FMS PC · C# Windows services")
 w1 = [(220, 140), (360, 140)]
 d.arrow(w1); d.on(w1, "HTTPS")
@@ -18,187 +76,122 @@ d.arrow(u1, start=True); d.on(u1, "WebSocket")
 l1 = [(960, 460), (960, 555), (680, 555)]
 d.arrow(l1); d.on(l1, "MSMQ, logs", seg=1)
 s1 = [(360, 555), (220, 555)]
-d.arrow(s1); d.on(s1, "writes")
+d.arrow(s1); d.on(s1, "SQL")
 r1 = [(1120, 135), (1424, 135)]; r2 = [(1120, 270), (1424, 270)]; r3 = [(1120, 405), (1424, 405)]
-d.arrow(r1, start=True); d.arrow(r2, start=True); d.arrow(r3, start=True)
-d.on(r1, "UDP"); d.on(r2, "Modbus TCP"); d.on(r3, "MC Protocol")
+d.arrow(r1, kind="accent", start=True, dashed=True); d.arrow(r2, start=True); d.arrow(r3, start=True)
+d.on(r1, "UDP", color=ACC); d.on(r2, "Modbus TCP"); d.on(r3, "MC Protocol")
 d.node(0, 80, 220, 120, "WMS", "sends orders", kind="external")
 d.node(0, 300, 220, 120, "Display UI", "a browser", kind="external")
 d.node(0, 500, 220, 110, "SQL DB", "log tables", kind="store")
 d.node(360, 80, 320, 120, "Order gateway", "Windows service")
-d.node(800, 80, 320, 380, "Dispatcher", "Windows service", kind="focal",
-       subs=["Windows service", "", "threads inside:", "scheduler, traffic,", "AGV link, I/O"])
+d.node(800, 80, 320, 380, "Dispatcher", kind="focal",
+       subs=["Windows service", "", "threads inside,", "in-process:", "scheduler, traffic,", "AGV link, I/O"])
 d.node(360, 500, 320, 110, "Logger", "Windows service")
 d.node(1424, 80, 240, 110, "AGVs", "on Wi-Fi", kind="external")
 d.node(1424, 215, 240, 110, "I/O devices", "doors, lamps", kind="external")
 d.node(1424, 350, 240, 110, "PLCs", "Mitsubishi", kind="external")
-d.save(OUT / "bigpic.svg")
+d.text(1424, 560, "solid = TCP", 24, MUTED)
+d.text(1424, 600, "dashed = UDP", 24, ACC, 600)
+d.save(OUT / "map.svg")
 
-# 2. UDP socket
-d = Diagram("udp", 1664, 440, "UDP socket to the AGVs",
-            "The scheduler hands a command to the AGV link class, which sends it through one UdpClient socket as a UDP datagram to the AGV over Wi-Fi. Status packets come back the same way and may be lost.")
-d.zone(0, 0, 1208, 340, "FMS process · C#")
-a1 = [(304, 175), (464, 175)]; a2 = [(744, 175), (904, 175)]
-d.arrow(a1); d.arrow(a2)
-d.on(a1, "command")
-d.on(a2, "bytes")
-c1 = [(1184, 145), (1384, 145)]; c2 = [(1384, 215), (1184, 215)]
-d.arrow(c1, kind="accent"); d.arrow(c2, kind="soft", dashed=True)
-d.on(c1, "datagram", color=ACC)
-d.on(c2, "status", side="below", color=SOFT)
-d.node(24, 110, 280, 130, "Scheduler", "decides routes")
-d.node(464, 110, 280, 130, "AGV link class", "seq numbers,", sub2="acks, timeouts")
-d.node(904, 110, 280, 130, "UdpClient", "one socket", sub2="port 5000")
-d.node(1384, 110, 280, 130, "AGV", "its own UDP port", kind="external")
-d.text(0, 390, "A datagram is one packet: no connection, no retry, no guaranteed order.", 24, INK, 600)
-d.text(0, 428, "So the AGV link class adds its own sequence numbers, acks and timeouts.", 24, SOFT)
-d.save(OUT / "udp.svg")
+# ---------- 3. One stack + sequence per protocol ----------
+stack_seq("udp", "UDP to the AGVs: layers and messages",
+          "Layers: our AGV message format on UDP port 5000, on IP, on Wi-Fi. Messages: the FMS sends a command with a sequence number, the AGV acks it, then streams status every 100 ms; one status is lost.",
+          [("APPLICATION", "AGV message", "our format: seq, type, data", "focal"),
+           ("TRANSPORT", "UDP", "port 5000, no connection", "focal"),
+           IPL, ("LINK", "Wi-Fi", "AGV side; Ethernet at the FMS", "backend")],
+          [("FMS", "UDP port 5000"), ("AGV 7", "UDP port 5000")],
+          [(0, 1, "GOTO N42, seq 101", "default"), (1, 0, "ack 101", "default"),
+           (1, 0, "status: at N40", "default"), (1, 0, "status: at N41", "default"),
+           (1, 0, "status: lost on Wi-Fi", "lost")])
 
-# 3. HTTPS
-d = Diagram("https", 1664, 420, "HTTPS request and response",
-            "A client sends an HTTP request, encrypted with TLS over TCP, to a web API. The API stores the order and answers with a status code.")
-r1 = [(380, 150), (640, 150)]; r2 = [(640, 230), (380, 230)]
-d.arrow(r1, kind="accent"); d.arrow(r2)
-d.on(r1, "POST /orders", color=ACC)
-d.on(r2, "201 Created", side="below")
-s1 = [(1020, 190), (1284, 190)]
-d.arrow(s1)
-d.on(s1, "adds order")
-d.node(0, 110, 380, 160, "Client", "e.g. the WMS", sub2="HttpClient")
-d.node(640, 110, 380, 160, "FMS web API", "ASP.NET Core", sub2="Kestrel server")
-d.node(1284, 110, 380, 160, "Order book", "inside the FMS", kind="store")
-d.text(0, 340, "Each request gets an answer: success, an error code, or a timeout you can see.", 24, INK, 600)
-d.text(0, 380, "Layers: HTTP (what) on TLS (encryption) on TCP (delivery in order) on IP.", 24, SOFT)
-d.save(OUT / "https.svg")
+stack_seq("modbus", "Modbus TCP: layers and messages",
+          "Layers: Modbus requests with an MBAP header on TCP port 502, on IP, on Ethernet. Messages: the FMS opens a TCP connection once, then sends read and write requests; each gets a reply with the same transaction ID.",
+          [("APPLICATION", "Modbus", "MBAP header + function code", "focal"),
+           ("TRANSPORT", "TCP", "port 502, one connection", "backend"), IPL, ETH],
+          [("FMS", "Modbus client"), ("I/O module", "server, port 502")],
+          [(0, 1, "TCP connect, once", "soft"),
+           (0, 1, "read inputs 0-15, id 7", "default"), (1, 0, "reply id 7: 16 bits", "default"),
+           (0, 1, "write coil 10 = on, id 8", "accent"), (1, 0, "reply id 8: done", "default")])
 
-# 4. Service proxy (WCF)
-d = Diagram("proxy", 1664, 460, "A WCF service proxy",
-            "Both sides share a service contract, an interface. The client calls a method on a proxy object; the proxy turns the call into a SOAP message, and the service host turns it back into a call on the service class.")
-a1 = [(280, 305), (461, 305)]; a2 = [(741, 305), (922, 305)]; a3 = [(1202, 305), (1384, 305)]
-d.arrow(a1); d.arrow(a2, kind="accent"); d.arrow(a3)
-d.on(a1, "call")
-d.on(a2, "SOAP", color=ACC)
-d.on(a3, "invokes")
-v1 = [(601, 140), (601, 240)]; v2 = [(1062, 140), (1062, 240)]
-d.arrow(v1, kind="soft", dashed=True); d.arrow(v2, kind="soft", dashed=True)
-d.on(v1, "generated from", color=SOFT)
-d.on(v2, "implements", color=SOFT)
-d.node(561, 20, 541, 120, "IOrderService", "[ServiceContract] interface", kind="store", mono_sub=True)
-d.node(0, 240, 280, 130, "Your code", "calls a method")
-d.node(461, 240, 280, 130, "Proxy", "client object", kind="focal")
-d.node(922, 240, 280, 130, "Service host", "WCF or CoreWCF")
-d.node(1384, 240, 280, 130, "Service class", "your code")
-d.text(0, 440, "The call looks local, but it crosses a process or a network, so it can be slow or fail.", 24, INK, 600)
-d.save(OUT / "proxy.svg")
+stack_seq("mc", "MC Protocol: layers and messages",
+          "Layers: MC Protocol 3E frames on TCP or UDP at a port set in the PLC, on IP, on Ethernet. Messages: the FMS connects, sends a batch read of D100 to D109 and gets end code 0 and the words, then a batch write of M100.",
+          [("APPLICATION", "MC Protocol", "3E frame: command, devices", "focal"),
+           ("TRANSPORT", "TCP or UDP", "port set in the PLC", "backend"), IPL, ETH],
+          [("FMS", "MC client"), ("MELSEC PLC", "port set in PLC")],
+          [(0, 1, "TCP connect, once", "soft"),
+           (0, 1, "0401 batch read D100, 10 words", "default"), (1, 0, "end code 0 + 10 words", "default"),
+           (0, 1, "1401 batch write M100 = 1", "accent"), (1, 0, "end code 0", "default")])
 
-# 5. MSMQ between services and for logging
-d = Diagram("msmq", 1664, 500, "MSMQ for work and for logs",
-            "The order gateway passes orders to the dispatcher through an MSMQ queue. Both services send log records to a log queue; a logger service takes them and writes them to SQL in batches.")
-a1 = [(300, 115), (400, 115), (400, 190), (480, 190)]
-a2 = [(300, 335), (400, 335), (400, 250), (480, 250)]
-d.arrow(a1); d.arrow(a2)
-o1 = [(150, 170), (150, 280)]
-d.arrow(o1); d.on(o1, "orders queue")
-q1 = [(820, 220), (1000, 220)]
-d.arrow(q1, kind="accent"); d.on(q1, "Receive()", color=ACC)
-q2 = [(1280, 220), (1424, 220)]
-d.arrow(q2); d.on(q2, "writes")
-d.node(0, 60, 300, 110, "Order gateway", "service")
-d.node(0, 280, 300, 110, "Dispatcher", "service")
-d.node(480, 150, 340, 140, "Log queue", ".\\private$\\fms.log", kind="focal", mono_sub=True)
-d.node(1000, 150, 280, 140, "Logger", "service", sub2="batches rows")
-d.node(1424, 150, 240, 140, "SQL DB", "log tables", kind="store")
-d.text(0, 440, "Services never wait for the database. If SQL is slow or down, log records wait in the queue.", 24, INK, 600)
-d.text(0, 480, "The same kind of queue carries orders from the gateway to the dispatcher.", 24, SOFT)
-d.save(OUT / "msmq.svg")
+stack_seq("https", "HTTPS: layers and messages",
+          "Layers: HTTP requests, inside TLS encryption, on TCP port 443, on IP, on Ethernet. Messages: TCP handshake, TLS handshake, then POST /orders and a 201 Created answer; the next request reuses the connection.",
+          [("APPLICATION", "HTTP", "POST /orders, JSON body", "focal"),
+           ("BETWEEN APP AND TRANSPORT", "TLS", "encryption, certificate", "backend"),
+           ("TRANSPORT", "TCP", "port 443", "backend"), IPL, ETH],
+          [("WMS", "HTTPS client"), ("FMS", "server, port 443")],
+          [(0, 1, "TCP connect: SYN, SYN-ACK, ACK", "soft"), (0, 1, "TLS handshake: keys, certificate", "soft"),
+           (0, 1, "POST /orders  {json}", "accent"), (1, 0, "201 Created", "default"),
+           (0, 1, "next POST, same connection", "default")])
 
-# 6. Modbus
-d = Diagram("modbus", 1664, 470, "Modbus between the FMS and an I/O module",
-            "The FMS is the Modbus client. It writes coils and reads inputs and registers on a PLC over TCP port 502. The module is wired to doors, lamps and sensors.")
-a1 = [(380, 165), (600, 165)]; a2 = [(600, 245), (380, 245)]
-d.arrow(a1, kind="accent"); d.arrow(a2)
-d.on(a1, "write coil", color=ACC)
-d.on(a2, "read inputs", side="below")
-for yc in (135, 255, 375):
-    d.line([(940, 205), (1022, 205), (1022, yc), (1104, yc)] if yc != 205 else [(940, 205), (1104, 205)], color=SOFT, sw=3)
-d.node(0, 120, 380, 170, "FMS", "Modbus client", sub2="polls every 100 ms")
-d.node(600, 120, 340, 170, "I/O module", "Modbus server", sub2="TCP port 502", kind="focal")
-d.node(1104, 85, 560, 100, "Door 3", "coil 10 = open, input 0 = is open")
-d.node(1104, 205, 560, 100, "Signal lamp", "coil 12 = red on")
-d.node(1104, 325, 560, 100, "Light curtain", "input 4 = beam broken")
-d.text(0, 400, "The module never calls the FMS. The FMS asks, again and again (polling).", 24, INK, 600)
-d.text(0, 440, "Same protocol over a serial line is Modbus RTU (RS-485 through a COM port).", 24, SOFT)
-d.save(OUT / "modbus.svg")
+stack_seq("ws", "WebSocket: layers and messages",
+          "Layers: WebSocket frames, opened by an HTTP upgrade, inside TLS, on TCP port 443, on IP, on Ethernet. Messages: GET with Upgrade, 101 Switching Protocols, then the FMS pushes poses and the browser sends a command on the same connection.",
+          [("APPLICATION", "WebSocket", "frames, after an HTTP upgrade", "focal"),
+           ("BETWEEN APP AND TRANSPORT", "TLS", "encryption, certificate", "backend"),
+           ("TRANSPORT", "TCP", "port 443, kept open", "backend"), IPL, ETH],
+          [("Browser", "display UI"), ("FMS", "server, port 443")],
+          [(0, 1, "GET /live, Upgrade: websocket", "default"), (1, 0, "101 Switching Protocols", "default"),
+           (1, 0, "push: AGV 3 at N12", "accent"), (1, 0, "push: AGV 7 at N40", "default"),
+           (0, 1, "command: pause AGV 7", "default")])
 
-# 6b. WebSocket
-d = Diagram("ws", 1664, 470, "WebSocket between the FMS and the display UI",
-            "The browser opens a normal HTTP request asking to upgrade. The server answers 101 Switching Protocols. From then on one connection stays open and either side can send messages at any time.")
-h1 = [(360, 110), (1304, 110)]; h2 = [(1304, 190), (360, 190)]
-d.arrow(h1); d.arrow(h2)
-d.on(h1, "1  GET /live, Upgrade: websocket")
-d.on(h2, "2  101 Switching Protocols", side="below")
-m1 = [(360, 330), (1304, 330)]
-d.arrow(m1, kind="accent", start=True)
-d.on(m1, "3  one open connection: messages both ways, any time", color=ACC)
-d.node(0, 60, 360, 320, "Display UI", "browser", sub2="new WebSocket(url)", kind="external")
-d.node(1304, 60, 360, 320, "FMS web server", "ASP.NET Core", sub2="in the dispatcher", kind="focal")
-d.text(0, 430, "After the handshake, the server can push each AGV position as it changes. No polling.", 24, INK, 600)
-d.save(OUT / "ws.svg")
+stack_seq("wcf", "WCF service proxy: layers and messages",
+          "Layers: a SOAP message carrying the method call, framed by the binding (HTTP or net.tcp), on TCP, on IP, on Ethernet. Messages: connect, CreateOrder as a SOAP request, return value as a SOAP reply, then another call that ends in a fault.",
+          [("APPLICATION", "SOAP message", "the method call as XML or binary", "focal"),
+           ("APPLICATION, LOWER PART", "Binding framing", "HTTP, or net.tcp records", "backend"),
+           ("TRANSPORT", "TCP", "port 808 (net.tcp) or 443", "backend"), IPL, ETH],
+          [("Client", "proxy object"), ("Service host", "WCF or CoreWCF")],
+          [(0, 1, "TCP connect, session opens", "soft"),
+           (0, 1, "CreateOrder(order)", "default"), (1, 0, "return 17", "default"),
+           (0, 1, "GetState(17)", "default"), (1, 0, "fault: timeout", "accent")])
 
-# 6c. MC Protocol
-d = Diagram("mc", 1664, 470, "MC Protocol between the FMS and a Mitsubishi PLC",
-            "The FMS sends an MC Protocol 3E frame over TCP to the PLC's Ethernet port, for example a batch read of data registers D100 to D109. The PLC answers with an end code and the data.")
-a1 = [(340, 165), (680, 165)]; a2 = [(680, 245), (340, 245)]
-d.arrow(a1, kind="accent"); d.arrow(a2)
-d.on(a1, "batch read, 0401", color=ACC)
-d.on(a2, "end code + data", side="below")
-for yc in (135, 255, 375):
-    d.line([(1020, 205), (1102, 205), (1102, yc), (1184, yc)], color=SOFT, sw=3)
-d.node(0, 120, 340, 170, "FMS", "MC client", sub2="TCP or UDP")
-d.node(680, 120, 340, 170, "MELSEC PLC", "Ethernet port", sub2="port set in the PLC", kind="focal")
-d.node(1184, 85, 480, 100, "D100 to D109", "data registers, 16-bit words")
-d.node(1184, 205, 480, 100, "M0 to M15", "internal relays, bits")
-d.node(1184, 325, 480, 100, "X, Y", "inputs and outputs, bits")
-d.text(0, 400, "Like Modbus: the FMS asks, the PLC answers.", 24, INK, 600)
-d.text(0, 440, "Mitsubishi frames; the PLC program sets what D100 means.", 24, SOFT)
-d.save(OUT / "mc.svg")
+stack_seq("msmq", "MSMQ: layers and messages",
+          "Layers: an MSMQ message with label, body and properties, moved by the queue managers over TCP port 1801 between PCs, or with no network on one PC. Messages: the sender sends two orders and moves on; later the receiver takes them one by one.",
+          [("APPLICATION", "MSMQ message", "label, body, properties", "focal"),
+           ("TRANSPORT", "TCP", "port 1801, only between PCs", "backend"), IPL, ETH],
+          [("Sender", "order gateway"), ("Queue", "kept by MSMQ"), ("Receiver", "dispatcher")],
+          [(0, 1, "Send(order 17)", "default"), (0, 1, "Send(order 18)", "default"),
+           (2, 1, "Receive()", "default"), (1, 2, "order 17", "accent"), (1, 2, "order 18", "default")])
 
-# 7. Intra-process
-d = Diagram("intra", 1664, 470, "Communication inside one process",
-            "Inside one FMS process, an order intake task writes orders into a Channel and the scheduler task reads them. A traffic task writes AGV poses into a ConcurrentDictionary that a GUI task reads.")
-d.zone(0, 0, 1664, 470, "One FMS process · one memory")
-a1 = [(340, 140), (570, 140)]; a2 = [(1094, 140), (1324, 140)]
-d.arrow(a1); d.arrow(a2, kind="accent")
-d.on(a1, "WriteAsync")
-d.on(a2, "ReadAllAsync", color=ACC)
-b1 = [(340, 340), (570, 340)]; b2 = [(1094, 340), (1324, 340)]
-d.arrow(b1); d.arrow(b2)
-d.on(b1, "writes pose")
-d.on(b2, "reads")
-d.node(40, 80, 300, 120, "Order intake", "task, producer")
-d.node(570, 80, 524, 120, "Channel<Order>", "a thread-safe queue", kind="focal")
-d.node(1324, 80, 300, 120, "Scheduler", "task, consumer")
-d.node(40, 280, 300, 120, "Traffic task", "updates poses")
-d.node(570, 280, 524, 120, "ConcurrentDictionary", "latest pose per AGV", kind="store")
-d.node(1324, 280, 300, 120, "GUI snapshot", "task, reader")
-d.text(40, 445, "No copying to the network, no serializing: only a hand-off of a reference, in microseconds.", 24, MUTED)
-d.save(OUT / "intra.svg")
+stack_seq("intra", "In-process: no layers",
+          "Only the application layer exists: objects handed over through Channel<T> or a ConcurrentDictionary in shared memory. Transport, network and link are not used. Messages: the intake thread writes orders 17 and 18; the scheduler reads them.",
+          [("APPLICATION", "Channel<T>", "objects in shared memory", "focal"),
+           ("TRANSPORT", "not used", "no ports", "optional"),
+           ("NETWORK", "not used", "no IP addresses", "optional"),
+           ("LINK", "not used", "no network card", "optional")],
+          [("Intake thread", "producer"), ("Scheduler thread", "consumer")],
+          [(0, 1, "WriteAsync(order 17)", "default"), (0, 1, "WriteAsync(order 18)", "default"),
+           (0, 1, "poses[7] = new pose", "accent")])
 
-# 8. Latency ladder (orders of magnitude)
-d = Diagram("ladder", 1664, 540, "Rough time for one message",
-            "Orders of magnitude on a local network: in-process microseconds; UDP, MSMQ express, WCF and WebSocket messages around a millisecond or less; HTTPS, Modbus, MC Protocol and recoverable MSMQ a few milliseconds; Wi-Fi to an AGV and polling cycles tens of milliseconds.")
-cols = [("Microseconds", ["In-process"]),
-        ("0.1 to 1 ms", ["UDP (wired)", "WebSocket message", "MSMQ express", "WCF net.tcp"]),
-        ("1 to 10 ms", ["HTTPS request", "Modbus TCP read", "MC Protocol read", "MSMQ recoverable"]),
-        ("10 to 100 ms", ["Wi-Fi to an AGV", "Polling cycle", "Batched SQL log write"])]
-for i, (h, items) in enumerate(cols):
-    x = i * 422
-    d.zone(x, 0, 398, 480, h)
-    for j, t in enumerate(items):
-        d.node(x + 24, 60 + j * 102, 350, 84, t, kind="focal" if t == "In-process" else ("external" if i == 3 else "backend"), name_size=28)
-ax = [(0, 506), (1664, 506)]
-d.arrow(ax, kind="soft")
-d.text(0, 536, "faster", 22, SOFT)
-d.text(1600, 536, "slower", 22, SOFT, anchor="end")
-d.save(OUT / "ladder.svg")
+# ---------- 4. All stacks side by side ----------
+d = Diagram("stacks", 1664, 540, "All eight stacks side by side",
+            "Columns: UDP to AGVs, Modbus, MC Protocol, HTTPS, WebSocket, WCF, MSMQ, in-process. Rows: application, transport, network, link. Only the top differs; below it, almost everything is TCP or UDP on IP on Ethernet or Wi-Fi. In-process has only the top.")
+cols = [("AGVs", [("AGV format", None), ("UDP", "f"), ("IP", None), ("Wi-Fi", None)]),
+        ("Modbus", [("Modbus", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("MC", [("MC frame", None), ("TCP/UDP", None), ("IP", None), ("Ethernet", None)]),
+        ("HTTPS", [("HTTP+TLS", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("WebSocket", [("WS+TLS", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("WCF", [("SOAP", None), ("TCP", None), ("IP", None), ("Ethernet", None)]),
+        ("MSMQ", [("MSMQ", None), ("TCP*", None), ("IP*", None), ("Ethernet*", None)]),
+        ("In-process", [("Channel<T>", "f"), ("none", "o"), ("none", "o"), ("none", "o")])]
+labels = ["Application", "Transport", "Network", "Link"]
+ys = [60, 172, 284, 396]
+for r, (lab, y) in enumerate(zip(labels, ys)):
+    d.text(0, y + 54, lab, 24, INK, 600)
+for i, (head, cells) in enumerate(cols):
+    x = 170 + i * 187
+    d.text(x + 87, 34, head, 24, INK, 600, anchor="middle")
+    for r, (t, k) in enumerate(cells):
+        kind = {"f": "focal", "o": "optional", None: ("store" if r == 0 else "backend")}[k]
+        d.node(x, ys[r], 175, 96, t, kind=kind, align="center", name_size=24)
+d.text(0, 530, "* MSMQ uses the network only between PCs; on one PC the queue manager stores the message locally.", 22, SOFT)
+d.save(OUT / "stacks.svg")
 print("ok")

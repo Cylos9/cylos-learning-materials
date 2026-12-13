@@ -1,41 +1,22 @@
 <section>
-<p class="eyebrow">04 MSMQ · in practice</p>
-<h2 class="title">Reliable hand-off between services, on a legacy base</h2>
-<div class="cols2 code-left">
-<pre class="code sm">// any service: send a log record, don&#x27;t wait
-var log = new MessageQueue(
-    @&quot;.\private$\fms.log&quot;);
-log.Send(new Message(new LogRecord(
-    DateTime.UtcNow, &quot;Dispatcher&quot;, &quot;AGV 7 at N42&quot;)));
-
-// logger service: insert in batches
-var batch = new List&lt;LogRecord&gt;();
-while (!ct.IsCancellationRequested) {
-    var m = log.Receive(TimeSpan.FromSeconds(1));
-    batch.Add((LogRecord)m.Body);
-    if (batch.Count &lt; 500) continue;
-    BulkInsert(batch);   // e.g. SqlBulkCopy
-    batch.Clear();
-}</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Decoupled services, messages that survive crashes and restarts, and fast fire-and-forget logging.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Windows only; no Microsoft API on modern .NET. Express messages vanish on reboot. A stopped logger fills the disk.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Orders from gateway to dispatcher, and log records from every service to the logger and then SQL.</p></div></div>
-</div>
-<div class="footer"><span>Source: Microsoft Learn, System.Messaging; MSMQ.Messaging on NuGet</span><span>1 / 23</span></div>
+<p class="eyebrow">07 MSMQ · how it talks</p>
+<h2 class="title">One-way hand-off: the sender never waits, the receiver takes it later</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None between the services. Between PCs, the queue managers keep TCP 1801 links.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Queue: one way. Each message goes to exactly one receiver, whenever it is ready.</div></div><div class="row"><div class="k">Framing</div><div class="v">Whole messages. MSMQ stores and delivers each one as a unit.</div></div><div class="row"><div class="k">Reliability</div><div class="v">Store and forward; recoverable messages survive reboots; transactions for exactly once.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">TCP 1801 between PCs, opened by the sending queue manager. None on one PC.</div></div></div>
+<div class="spacer"></div><p class="callout">Seen in <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>: same machine, the packet never leaves the PC (slide 7). More: <a href="../../40-windows/10-msmq-windows-services/deck.html" target="_blank">MSMQ deck</a>.</p>
+<div class="footer"><span>Source: Microsoft Learn, Message Queuing (MSMQ)</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-MSMQ's strength is that work and logs are not lost and nobody waits. Its weaknesses are its age and that a queue nobody empties keeps growing.
+MSMQ turns communication into a hand-off: the sender leaves a message and moves on; the receiver collects it when it can. That is why it suits work and logs between Windows services that start and stop independently.
 
-## The code, line by line
-- `new MessageQueue(@".\private$\fms.log")`: opens the log queue on this PC.
-- `log.Send(new Message(...))`: puts one record in the queue and returns at once. The record is converted to bytes by a **formatter** (XML by default).
-- `Receive(TimeSpan.FromSeconds(1))`: waits up to 1 second for a record. In real code a timeout throws `MessageQueueException`; catch it and flush the batch, so a quiet system still writes its last records.
-- `BulkInsert(batch)`: writes many rows in one database call, for example with `SqlBulkCopy`.
-- Simplified: the example skips error handling and the timeout flush.
+## The five answers explained
+- **Connection: none between the services.** They never connect to each other. Between PCs, the queue managers open and keep their own TCP connections on port 1801; your code does not see them.
+- **Pattern: queue, one way.** The sender does not wait for the receiver. Each message goes to exactly one receiver, even if several read the same queue. If the sender needs an answer, the receiver must send one back on another queue.
+- **Framing: whole messages.** You send an object; the receiver gets the same whole message. MSMQ handles any framing on the wire.
+- **Reliability**:
+  - **Store and forward**: messages wait while the receiver, or the other PC, is down.
+  - **Recoverable** messages are on disk and survive reboots; the default **express** messages are in memory only.
+  - **Transactional** queues give exactly-once hand-off.
+- **Port, who opens**: TCP 1801 (plus some RPC ports for remote reads) between PCs, opened by the sending queue manager. On one PC, nothing goes through the network stack at all (networking basics slide 7 showed that even loopback traffic stays inside the PC; MSMQ on one PC skips sockets entirely).
 
-## Keywords in the three points
-- **No Microsoft API on modern .NET**: `System.Messaging` exists only on .NET Framework (4.8). On .NET 10 the options are the community port `MSMQ.Messaging`, or frameworks such as NServiceBus (see the MSMQ deck, slide 21).
-- **Express vs recoverable**: by default messages are kept only in memory (express). Set `Recoverable = true`, or use a transactional queue, for orders.
-- **Queue quota**: MSMQ has storage limits. If the logger stops, the log queue grows until it hits the limit, and then sends fail. Monitor queue length.
-- **Poison message**: a message that always fails to process. Move it to a separate error queue so it does not block the rest.
-
-## In the FMS
-Two good uses. For orders, use recoverable or transactional messages. For logs, express may be acceptable if losing the last few seconds of logs on a crash is fine.</aside>
+## More detail
+The MSMQ and Windows services deck covers queues, messages, transactions and store and forward step by step.</aside>
 </section>

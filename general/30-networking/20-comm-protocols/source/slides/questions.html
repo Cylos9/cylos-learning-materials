@@ -1,0 +1,23 @@
+<section>
+<p class="eyebrow">How to compare</p>
+<h2 class="title">Five questions describe how any protocol talks</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">Is a connection opened first and kept, or does each message travel alone? (Basics, slide 14)</div></div><div class="row"><div class="k">Pattern</div><div class="v">Request and response, push, stream, queue, or polling? Who starts a conversation?</div></div><div class="row"><div class="k">Framing</div><div class="v">How does the receiver know where one message ends? (Basics, slide 15)</div></div><div class="row"><div class="k">Reliability</div><div class="v">If a message is lost, who notices and who resends: TCP, the protocol, or our code?</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">Which transport port, and which side connects to which? (Basics, slides 11 and 21)</div></div></div>
+<div class="footer"><span>Source: networking basics, slides 11, 14, 15 and 21</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+To compare protocols fairly, ask each one the same five questions. The answers tell you how the protocol behaves on the wire, what your code must handle, and what to check when it breaks. The rest of the deck answers these five for every protocol.
+
+## The five questions
+- **Connection?** TCP-based protocols open a connection first (the three-way handshake: SYN, SYN-ACK, ACK) and keep it while they talk. UDP-based ones just send; the first packet already carries data. Networking basics slide 14 compares the two.
+- **Pattern**: the shape of the conversation.
+  - **Request and response**: one side asks, the other answers. HTTP, Modbus, MC Protocol, WCF.
+  - **Push**: the server sends without being asked. WebSocket after its upgrade.
+  - **Stream**: a steady flow of messages, such as AGV status every 100 ms.
+  - **Queue**: the sender leaves a message for a receiver who takes it later. MSMQ.
+  - **Polling**: the client asks again and again because the other side cannot start a message. Modbus and MC Protocol.
+- **Framing**: TCP delivers a stream of bytes with no message boundaries (networking basics slide 15). So every TCP protocol must mark where each message ends: a length field, or an end marker. UDP keeps each datagram whole, so one datagram = one message.
+- **Reliability**: TCP resends lost bytes for you. UDP does not, so the application must (sequence numbers, acks, timeouts). Even with TCP, an application can time out waiting for a reply.
+- **Port, who opens**: the server **listens** on a known port; the client **connects** to it from a random port (networking basics slides 11 and 21). This matters for firewalls (slide 18 there): the firewall must allow incoming connections on the listening side.
+
+## Try it
+For any link, write the five answers on one line. If you cannot answer one, that is the thing to read up on before you write code for it.</aside>
+</section>

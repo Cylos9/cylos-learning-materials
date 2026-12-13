@@ -1,20 +1,28 @@
 <section>
-<p class="eyebrow">05 I/O via Modbus · how it works</p>
-<h2 class="title">The FMS reads and writes numbered I/O signals</h2>
-<svg style="margin-top:48px"></svg>
-<div class="footer"><span>Source: Modbus Organization, Modbus Application Protocol v1.1b3</span><span>1 / 19</span></div>
+<p class="eyebrow">02 Modbus TCP · layers and messages</p>
+<h2 class="title">A tiny request format on top of a TCP connection</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: Modbus Organization, Modbus Messaging on TCP/IP Implementation Guide</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-Modbus is a very simple industrial protocol from 1979 that nearly every PLC, drive and sensor box understands. A device exposes numbered **signals**: on/off bits and 16-bit numbers. The FMS reads or writes them by number. "Set coil 10 to on" might open door 3; "read input 0" tells whether it is open. What each number means is written in the device's documentation (a **register map**), not in the protocol.
+Modbus TCP is a very small application protocol. Each request says "read these inputs" or "write this coil". It travels inside a **TCP connection** to port **502** on the device. Compared with UDP, one extra layer of help is underneath: TCP makes sure every byte arrives, in order.
 
-## Key words on this slide
-- **Modbus client / server**: the client (the FMS) asks; the server (the PLC) answers. Older documents say **master / slave**. The PLC never starts a conversation.
-- **Coil**: a single on/off output the client can write (open door, start charging).
-- **Discrete input**: a single on/off input the client can only read (door is open, beam broken).
-- **Holding register**: a 16-bit number the client can read and write (a setpoint, a current value). **Input registers** are read-only numbers.
-- **TCP port 502**: Modbus TCP runs over Ethernet. Each request carries a **unit identifier** to pick a device behind a gateway.
-- **Modbus RTU**: the same requests over a serial line (RS-485 or RS-232), on a Windows **COM port**. Only one request at a time on the wire.
-- **Polling**: because the PLC cannot notify, the FMS asks again on a fixed cycle, such as every 100 ms.
+## The left half: the stack
+- **Application, Modbus**: a 7-byte **MBAP header** (transaction ID, protocol ID, length, unit ID), then a **function code** (such as 2 = read discrete inputs, 5 = write single coil) and its data.
+- **Transport, TCP**: one connection to port 502, kept open.
+- **Network, IP** and **Link, Ethernet**: I/O devices are usually wired, on the equipment network (networking basics, slide 19).
+
+## The right half: the messages
+- **TCP connect, once** (grey): the three-way handshake. After that the connection stays open for hours.
+- **Read inputs 0-15, id 7**: the FMS asks for 16 input bits. **id 7** is the transaction ID.
+- **Reply id 7**: the device answers with the bits, quoting the same ID, so the FMS knows which request it answers.
+- **Write coil 10 = on, id 8**: switch an output, such as "open door 3".
+- **Reply id 8**: the device confirms by echoing the request.
+
+## Key words
+- **Coil / discrete input**: an output bit / an input bit on the device.
+- **Unit ID**: picks a device behind a gateway; usually 1 or 255 for a single device.
+- **Function code**: a number that says which operation the request is.
 
 ## Nearest C++ idea
-Reading and writing memory-mapped hardware registers, except each read is a network round trip.</aside>
+A packed struct with a length field, written to a TCP socket, then a blocking read of the reply.</aside>
 </section>

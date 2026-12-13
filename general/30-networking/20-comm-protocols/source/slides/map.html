@@ -1,0 +1,26 @@
+<section>
+<p class="eyebrow">The map</p>
+<h2 class="title">Solid links are TCP; the dashed one is UDP</h2>
+<svg style="margin-top:28px"></svg>
+<div class="footer"><span>Source: FMS layout as described for this deck; networking basics, slide 21</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+This is the same FMS map as before, now drawn by **transport**. Solid arrows are **TCP connections**; the dashed arrow is **UDP**. The services on one PC talk through **MSMQ**, which needs no network when sender and receiver are on the same PC. Inside the dispatcher, threads share memory (**in-process**).
+
+## Link by link
+- **WMS to order gateway, HTTPS**: TCP, port 443 (or another port the FMS chooses). The WMS connects.
+- **Display UI to dispatcher, WebSocket**: TCP, usually the same port as HTTPS. The browser connects.
+- **Gateway to dispatcher, MSMQ**: on one PC, no network at all; between PCs, TCP port 1801.
+- **Services to logger, MSMQ**: the same.
+- **Logger to SQL DB**: TCP port 1433 (the SQL Server protocol, called TDS). Not covered in detail here.
+- **Dispatcher to AGVs, UDP**: port 5000 in our examples. Either side can send at any time.
+- **Dispatcher to I/O devices, Modbus TCP**: TCP port 502. The FMS connects.
+- **Dispatcher to PLCs, MC Protocol**: TCP or UDP, port chosen in the PLC. The FMS connects.
+
+## Why this matters
+- The **firewall** on the FMS PC must allow incoming TCP on the ports it listens on (HTTPS, WebSocket) and UDP on the AGV port. Outgoing connections to I/O devices and PLCs are usually allowed by default (networking basics, slide 18).
+- When a link fails, the transport tells you which tools work: TCP links can be tested with "is the port open?"; UDP links cannot, because there is no connection to test (slide 23 here).
+
+## Key words
+- **Listens**: a server program waits for connections on a fixed port. **Connects**: a client opens a connection to that port.
+- **TDS (Tabular Data Stream)**: the application protocol SQL Server uses on TCP 1433.</aside>
+</section>

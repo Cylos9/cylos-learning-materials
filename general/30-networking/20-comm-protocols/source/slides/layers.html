@@ -1,0 +1,22 @@
+<section>
+<p class="eyebrow">Recap · the four layers</p>
+<h2 class="title">Every protocol in the FMS fits somewhere in the same four layers</h2>
+<svg style="margin-top:40px"></svg>
+<div class="footer"><span>Source: RFC 1122; networking basics, slide 3</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+In the networking basics deck (slide 3), a packet was a letter inside several envelopes. Each envelope is one **layer**, and each layer answers one question:
+- **Application**: what do the bytes mean? ("GOTO N42", "read coil 10", "POST /orders").
+- **Transport**: which **program** on the machine gets it? That is the **port**. Also: is delivery checked (TCP) or not (UDP)?
+- **Network**: which **machine**? That is the **IP address**.
+- **Link**: which **network card** on this cable or radio? That is the **MAC address**.
+
+This slide fills those four rows with the protocols of our FMS. Notice the shape: the top row is crowded, the rows below have only one or two choices. Almost every protocol in this deck is "something" on TCP or UDP, on IP, on Ethernet or Wi-Fi. What makes them different is mostly the top layer.
+
+## Key words
+- **Application layer protocol**: an agreed message format and a set of rules about who sends what, when. Modbus, MC Protocol, HTTP, WebSocket, SOAP and MSMQ's own format all live here. So does the AGV message format, which the AGV vendor or we define.
+- **TCP / UDP**: the two transport choices (networking basics, slide 14). TCP gives a checked, ordered byte stream over a connection. UDP sends single packets with no checks.
+- **In-process**: two threads in one program pass objects through memory. No packet is ever built, so none of these layers is involved.
+
+## Nearest C++ idea
+Like a library stack: your code calls a protocol library, which calls the socket API, which calls the OS network stack, which calls the network card driver. Each layer only talks to the layers directly above and below.</aside>
+</section>

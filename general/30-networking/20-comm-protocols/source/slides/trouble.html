@@ -1,0 +1,31 @@
+<section>
+<p class="eyebrow">When a link fails</p>
+<h2 class="title">Check from the bottom up: the lower layers fail the same way for every protocol</h2>
+<table class="tt" style="margin-top:28px;font-size:25px" data-compact="1"><tbody>
+<tr><th>Layer</th><th>Question</th><th>Windows tool</th></tr>
+<tr><td style="white-space:nowrap">Link</td><td class="s">Is the cable or Wi-Fi up, on the right network?</td><td class="m">ipconfig</td></tr>
+<tr><td style="white-space:nowrap">Network</td><td class="s">Does the other machine answer at its IP?</td><td class="m">ping, tracert</td></tr>
+<tr><td style="white-space:nowrap">Transport</td><td class="s">Is the TCP port open and listening? (Not testable for UDP)</td><td class="m">Test-NetConnection -Port</td></tr>
+<tr class="hl"><td style="white-space:nowrap">Application</td><td>What did the protocol say? Status, exception or end code</td><td class="m">logs, Wireshark</td></tr>
+</tbody></table>
+<div class="spacer"></div><p class="callout">Same checklist as <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a> slide 24, applied to each protocol. UDP links need Wireshark or our own logs.</p>
+<div class="footer"><span>Source: networking basics, slides 23 and 24</span><span>1 / 24</span></div>
+<aside>## The idea in plain words
+Because the bottom three layers are shared (slide 21), the first checks are the same for every link. Start at the bottom: if the cable is unplugged, no amount of Modbus debugging will help. Only when the lower layers are fine, look at the protocol's own error.
+
+## Layer by layer
+- **Link**: `ipconfig` shows whether the network card has an address on the expected network. For AGVs, check the Wi-Fi signal and access point.
+- **Network**: `ping 192.168.20.10` checks that the machine answers. `tracert` shows the route through routers. Some devices block ping; then try the next step.
+- **Transport**: `Test-NetConnection 192.168.20.10 -Port 502` (PowerShell) tells you whether a TCP connection to that port works. `netstat -ano` on the server shows which ports it is listening on. This does **not** work for UDP, because there is no connection to test: for the AGV link and MC Protocol in UDP mode, use **Wireshark** to see whether packets go out and come back, or our own logs.
+- **Application**: each protocol reports its own failure:
+  - HTTPS: a **status code** (401 unauthorized, 500 server error) or a TLS certificate error.
+  - WebSocket: a **close code**, or the upgrade refused.
+  - Modbus: an **exception code** in the reply, or no reply (timeout).
+  - MC Protocol: a non-zero **end code**, or no reply if binary/ASCII or the port do not match.
+  - WCF: a **fault**, or a Faulted channel.
+  - MSMQ: messages stuck in an **outgoing queue** (other PC unreachable) or in the **dead-letter queue**.
+  - UDP to AGVs: missing **acks** or a heartbeat timeout in our logs.
+
+## Try it
+Pick one device on your network and run the four checks in order. Note which step first fails when you unplug its cable or stop its service.</aside>
+</section>

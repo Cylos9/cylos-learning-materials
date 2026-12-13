@@ -1,36 +1,24 @@
 <section>
-<p class="eyebrow">07 Intra-process · in practice</p>
-<h2 class="title">The fastest option, but it ends where the process ends</h2>
-<div class="cols2 code-left">
-<pre class="code sm">var ch = Channel.CreateBounded&lt;Order&gt;(1000);
-
-// producer: order intake task
-await ch.Writer.WriteAsync(order, ct);
-
-// consumer: scheduler task
-await foreach (var o in ch.Reader.ReadAllAsync(ct))
-    scheduler.Assign(o);
-
-// latest pose per AGV, many readers
-var poses = new ConcurrentDictionary&lt;int, Pose&gt;();
-poses[agvId] = pose;</pre>
-<div class="stack"><div class="item"><h3>Good at</h3><p class="desc">Microsecond hand-offs, no serializing, full type safety. Simple to test: no network, no setup.</p></div><div class="item"><h3>Watch out</h3><p class="desc">Gone when the process stops. Shared objects need care: change them only on one task, or copy them.</p></div><div class="item"><h3>In the FMS</h3><p class="desc">Between threads in one service: order intake, scheduler, traffic control, AGV links, GUI updates.</p></div></div>
-</div>
-<div class="footer"><span>Source: Microsoft Learn, Channels; ConcurrentDictionary</span><span>1 / 19</span></div>
+<p class="eyebrow">08 In-process · how it talks</p>
+<h2 class="title">No connection, no framing, no ports: just a hand-off of a reference</h2>
+<div class="rows" style="margin-top:44px"><div class="row"><div class="k">Connection?</div><div class="v">None. Both threads already share the same memory.</div></div><div class="row"><div class="k">Pattern</div><div class="v">Hand-off through a queue (Channel), or a shared latest value (ConcurrentDictionary).</div></div><div class="row"><div class="k">Framing</div><div class="v">None needed: whole objects are passed by reference, nothing is turned into bytes.</div></div><div class="row"><div class="k">Reliability</div><div class="v">Complete while the process runs; everything in memory is lost if it crashes.</div></div><div class="row"><div class="k">Port, who opens</div><div class="v">None. Nothing listens, nothing connects.</div></div></div>
+<div class="spacer"></div><p class="callout">Compare <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a> slide 7: even a packet to the same machine goes through the network stack. In-process does not.</p>
+<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-Inside one process is the best place for parts that must talk often and fast, like the scheduler and traffic control. The price: if the process crashes, whatever is in memory is lost, so anything that must survive (accepted orders) should also be saved somewhere durable.
+In-process communication is the fastest and simplest kind, because there is no communication protocol at all, only shared memory. Its limits are the process itself: it ends where the process ends.
 
-## The code, line by line
-- `Channel.CreateBounded<Order>(1000)`: a queue that holds up to 1000 orders. When full, `WriteAsync` waits instead of using unlimited memory.
-- `WriteAsync(order, ct)`: adds one order; `ct` is a cancellation token so shutdown can stop the wait.
-- `await foreach (... ReadAllAsync(ct))`: loops forever, waking up only when an order arrives. No busy waiting, no sleep loops.
-- `poses[agvId] = pose`: replaces the latest pose for that AGV. Readers on other threads always see a whole value, never half of one.
+## The five answers explained
+- **Connection: none.** Threads in one process share an address space, so there is nothing to connect.
+- **Pattern**:
+  - **Queue (Channel)** for hand-offs: each order is read once, in order.
+  - **Shared latest value (ConcurrentDictionary)** for state that many threads read, such as the current pose of each AGV.
+- **Framing: none.** Every network option in this deck must turn objects into bytes (**serialize**) and mark message ends. Here a reference to the object is handed over: microseconds, no copying.
+- **Reliability: complete, then nothing.** While the process runs, nothing is lost. If it crashes, everything in memory is gone, so anything that must survive (accepted orders) should also be stored durably (MSMQ recoverable, or a database).
+- **Port, who opens: none.** No firewall rules, no addresses.
 
-## Keywords in the three points
-- **Serializing**: turning an object into bytes (JSON, binary) to send it. Every other option in this deck needs it; in-process does not.
-- **Shared objects**: the channel is thread-safe, but the `Order` inside it is not. If two tasks change the same object, you get data races. Use **immutable** objects (C# `record` types) or give each object one owner.
-- **Single writer**: a simple rule that removes most locking: only one task ever changes a given piece of state; others read copies.
+## The catch: shared objects
+The channel is thread-safe; the objects inside it are not. If two threads change the same `Order`, you get data races. Use immutable objects (C# `record`s) or give each piece of state one owner thread.
 
-## For our FMS
-This matches the simulator design: one process, a tick loop, modules exchanging data through channels and snapshots. Use one of the other options only where a link leaves the process.</aside>
+## Where it sits in the FMS
+Inside the dispatcher: order intake, scheduler, traffic control, the AGV link's receive loop and the I/O polling loops all exchange data this way.</aside>
 </section>

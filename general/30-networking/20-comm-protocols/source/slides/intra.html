@@ -1,18 +1,26 @@
 <section>
-<p class="eyebrow">07 Intra-process · how it works</p>
-<h2 class="title">Inside one program, tasks hand each other data through shared memory</h2>
-<svg style="margin-top:48px"></svg>
-<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels; concurrent collections</span><span>1 / 19</span></div>
+<p class="eyebrow">08 In-process · layers and messages</p>
+<h2 class="title">Threads in one program pass objects through memory: only the top layer exists</h2>
+<svg style="margin-top:36px"></svg>
+<div class="footer"><span>Source: Microsoft Learn, System.Threading.Channels</span><span>1 / 24</span></div>
 <aside>## The idea in plain words
-When two parts of the FMS live in the same process, they do not need a network or a protocol at all. They share memory. One **task** puts an object into a thread-safe container; another task takes it out. Nothing is copied or converted: only a reference to the object is handed over. That makes it thousands of times faster than any other option in this deck.
+When two parts of the FMS are threads in the same process, they do not need any network layer. One thread puts an object into a thread-safe container; another thread takes it out. No packet is built, no header is added, no port is used. Only the "application" idea is left: what the object means.
 
-## Key words on this slide
-- **Task / thread**: a piece of code running at the same time as others. In .NET you usually start a `Task`, and the thread pool runs it on some thread.
-- **Producer / consumer**: one side makes items, the other uses them. The queue in the middle lets them run at different speeds.
-- **Channel<T>** (`System.Threading.Channels`): an async producer/consumer queue. `WriteAsync` adds; `ReadAllAsync` gives each item to the consumer as it arrives. A **bounded** channel makes the producer wait when it is full (back pressure).
-- **ConcurrentDictionary<K,V>**: a thread-safe dictionary. Good for "latest value per key", such as the newest pose of each AGV.
-- **ConcurrentQueue<T>**: a simple thread-safe queue with `Enqueue` and `TryDequeue`, but no waiting. Channels add the waiting.
+## The left half: the stack
+- **Application, Channel<T>**: the objects themselves, such as an `Order` or a `Pose`, handed over through `Channel<T>` or stored in a `ConcurrentDictionary`.
+- **Transport, network, link: not used** (dashed). There is nothing to address: both threads see the same memory.
+
+## The right half: the messages
+- **WriteAsync(order 17)**, **WriteAsync(order 18)**: the intake thread adds orders to the channel.
+- The scheduler thread reads them in order with `ReadAllAsync`.
+- **poses[7] = new pose**: the traffic thread replaces the latest pose of AGV 7 in a shared dictionary; any thread can read it.
+
+## Key words
+- **Thread**: a path of execution inside a process. All threads of a process share its memory.
+- **Channel<T>**: an async, thread-safe queue in .NET.
+- **ConcurrentDictionary**: a thread-safe dictionary, good for "latest value per key".
+- **Reference**: passing the object's address, not a copy of its bytes.
 
 ## Nearest C++ idea
-`std::queue` guarded by a `std::mutex` and a `std::condition_variable`, or a lock-free queue. `Channel<T>` is that, already written and tested, with async waiting.</aside>
+A `std::queue` guarded by a `std::mutex` and a `std::condition_variable`, or a lock-free queue between `std::thread`s.</aside>
 </section>

@@ -1,26 +1,27 @@
 <section class="cover">
 <div class="cover-bar"></div>
-<p class="eyebrow">Learning · AGV fleet management</p>
-<h1 class="display">How the parts of an FMS talk</h1>
-<p class="lead">UDP, HTTPS, WebSocket, MSMQ, Modbus, MC Protocol, in-process threads and service proxies: what each one is, how it behaves, and why each link in the FMS uses the one it does.</p>
+<p class="eyebrow">Learning · networking, part 2</p>
+<h1 class="display">FMS protocols, layer by layer</h1>
+<p class="lead">UDP to AGVs, Modbus TCP, MC Protocol, HTTPS, WebSocket, WCF, MSMQ and in-process threads: how each one talks, and where it sits in the four-layer model from <a href="../10-networking-basics/deck.html" target="_blank">Networking basics</a>.</p>
 <div class="spacer"></div>
 <p class="meta">Cylos · December 2026 · Press N for detailed notes on every slide</p>
 <aside>## What this deck is for
-A fleet management system (FMS) talks to many things: the warehouse system above it, the AGVs on the floor, PLCs and I/O devices, a display, a database, and its own parts. Each of those links has different needs, so each uses a different way of communicating. This deck explains the ones used in a C# FMS made of several Windows services:
-- **UDP**: small packets to and from each AGV.
-- **HTTPS**: orders from the WMS.
-- **WebSocket**: live data pushed to the display UI.
-- **MSMQ**: work and log records passed between the Windows services; a logger service writes the logs to SQL.
-- **Modbus**: other I/O, such as doors and signal lamps.
-- **MC Protocol**: Mitsubishi MELSEC PLCs.
-- **In-process**: C# threads inside one service sharing memory.
-- **Service proxy**: a WCF-style RPC option, kept for comparison.
+The networking basics deck explained the general machinery: layers, IP addresses, ports, TCP and UDP, framing. This deck uses that machinery on real examples: every link in a C# fleet management system (FMS).
 
-## How the deck is organized
-- **Slide 2**: the map of what talks to what.
-- **Slides 3 to 18**: two slides per option. The first is a drawing of how it works. The second has a short C# example and three points: what it is good at, what to watch out for, and its job in the FMS.
-- **Slides 19 to 22**: rough speeds, a behaviour table, a table of why each link uses its option, and observations.
+For each protocol you get two slides:
+- **A drawing** with two halves. On the left, its **layer stack**: which of the four layers (application, transport, network, link) it uses, and what it puts in each. On the right, a short **message sequence**: who sends what, in which order.
+- **Five answers**, always the same five questions (slide 3): is there a connection, what is the pattern, how are messages framed, who makes it reliable, and which port and who opens it.
+
+## The protocols, in the order of the deck
+They go from the simplest stack to the most layered, and end with the one that has no network at all:
+- **UDP** to the AGVs: our own message on bare UDP.
+- **Modbus TCP** and **MC Protocol**: small industrial requests on TCP.
+- **HTTPS**: HTTP inside TLS on TCP.
+- **WebSocket**: starts as HTTPS, then becomes a two-way pipe.
+- **WCF service proxy**: a method call wrapped as a SOAP message.
+- **MSMQ**: a queue between services.
+- **In-process**: threads sharing memory, no layers at all.
 
 ## How to use the notes
-Each note starts with the idea in plain words, then explains the keywords on the slide, with the nearest C++ idea where there is one.</aside>
+Each note gives the idea in plain words, then explains the words on the slide, and points to the slide in the networking basics deck where the general idea was first explained.</aside>
 </section>
