@@ -1,0 +1,46 @@
+<section id="rt-codeb2">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Approach B in pseudocode: the three runtime rules</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:36px"><pre class="code" style="font-size:23px;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;">function OnIdle(agv):
+    n = idle AGVs, agv included
+    gaps = free spots in table[0..n-1]
+           (in rank order)
+    if gaps is empty:
+        spot = nearest free spot
+    else:
+        spot = nearest of gaps[0..2]
+    Reserve(spot, agv)
+    SendToSpot(agv, spot)
+
+function OnOrder(order, now):
+    agv = idle AGV nearest the station
+    if none: queue order; return
+    Release(agv.spot); Dispatch(agv, order)
+    Refill(now)</pre><pre class="code" style="font-size:23px;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;">function Refill(now):     <span class="c">// at most one move</span>
+    n = idle AGVs
+    gap = first free spot in table[0..n-1]
+    if none: return
+    donors = parked idle AGVs with
+        now - lastMove &gt;= 60 s  and
+        (spot not in table[0..n-1]  or
+         rank(spot) &gt;= rank(gap) + 8)
+    d = donor nearest to gap
+    if d and travel(d, gap) &lt;= 40 s:
+        Release(d.spot)
+        Reserve(gap, d)
+        SendToSpot(d, gap)
+        d.lastMove = now</pre></div>
+<div class="footer"><span>Source: doc section Approach B in pseudocode</span><span>1 / 1</span></div>
+<aside>## How to read it
+Three handlers. OnIdle runs when an AGV finishes an order, OnOrder when a new order arrives, Refill right after each dispatch.
+## Line by line, in plain words
+- **table[0..n-1]**: the targets for the current number of idle AGVs.
+- **gaps**: targets with nobody on them or on the way to them.
+- **nearest of gaps[0..2]**: among the three most valuable gaps, take the nearest one; this keeps empty driving down.
+- **Reserve / Release**: reserve the spot the moment it is chosen, so two AGVs never head for the same spot (slide 05 Priority).
+- **OnOrder**: the nearest idle AGV wins even if it is still driving to its spot. If no AGV is idle, the order waits and the next AGV that finishes takes it directly.
+- **Refill**: at most one move per order. The donor must be spare or hold a target at least 8 ranks lower (the margin), must have rested 60 s, and the trip must be 40 s or less.
+## Tuning knobs
+- Margin 8 gives the shortest waits; no margin (spares only) gives the fewest moves.
+- A 20 s trip limit allowed almost no refills in the example; 60 s was slightly faster with 10 to 50% more moves.</aside>
+</section>

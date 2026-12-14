@@ -1,0 +1,16 @@
+<section id="rt-rules">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">At runtime, B needs three small rules and no solver</h2>
+<div class="cols3 tight"><div class="item"><h3>1  AGV becomes idle</h3><p class="desc">It takes the nearest of the three most valuable free targets in the first n rows of the table.</p><p class="kw">only this AGV moves</p></div><div class="item"><h3>2  Order arrives</h3><p class="desc">The nearest idle AGV takes it, parked or still driving to a spot.</p><p class="kw">nearest available</p></div><div class="item"><h3>3  Refill, at most one</h3><p class="desc">After each order, one parked AGV may fill the most valuable gap: spare or 8+ ranks lower, rested 60 s, within 40 s.</p><p class="kw">rank margin · hysteresis</p></div></div><p class="kw" style="margin-top:40px">Rebuild the table from measured station rates every 15 to 60 minutes.</p>
+<div class="footer"><span>Source: simulation of the example; Jagtenberg et al. (2015)</span><span>1 / 1</span></div>
+<aside>## The idea in plain words
+The table is computed in advance. At runtime the fleet manager only looks up the table and applies three short rules, so there is no optimisation to run while AGVs wait.
+## Rule by rule
+- **1. AGV becomes idle**: n = number of idle AGVs. The targets are the first n spots of the table. The new idle AGV picks, among the three most valuable free ones, the one nearest to it. (Always taking the single most valuable gap is slightly faster but drives about 25% more.)
+- **2. Order arrives**: the nearest idle AGV takes the order, even if it is still on its way to a spot. Its spot is released.
+- **3. Refill**: after an order took an AGV, there may be an empty target. At most one parked AGV moves to fill the most valuable empty target, and only if: it is spare (its spot is not a target any more) or its own target ranks at least 8 places lower; it has rested at least 60 s since its last move; and the trip takes at most 40 s.
+## Keywords
+- **Rank margin**: the 8 places in rule 3. It is hysteresis: an AGV leaves its target only for a clearly more valuable one, so AGVs do not swap back and forth. Bike-sharing systems use target ranges for the same reason.
+- **Spare AGV**: an idle AGV whose spot is outside the first n targets.
+- **Rest time**: the minimum time between two moves of the same AGV.</aside>
+</section>

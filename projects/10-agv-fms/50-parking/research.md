@@ -1,6 +1,6 @@
 # AGV Parking Locations: A Reference
 
-Dec 7, 2026 · Cylos.
+Dec 7, 2026 · Cylos. Runtime distribution of idle AGVs added Dec 14, 2026.
 
 A park location is where an AGV waits when it has no task. Where you put these spots sets how fast the fleet answers a new order, and whether a waiting vehicle blocks others. This doc covers the general idea, independent of any one system.
 
@@ -90,6 +90,236 @@ Two more priority rules matter when spots compete:
 
 - **Reserve the spot at decision time.** Mark the target spot as taken the moment you assign it, not when the vehicle arrives. Open-RMF users saw two robots head for the same parking or charger waypoint and deadlock; the maintainers' fix was a unique spot per robot ([Open-RMF discussion #515](https://discourse.openrobotics.org/t/problems-with-parking-after-finishing-tasks-515/44674)).
 - **Deep lanes are last in, first out.** In a dead-end lane holding several vehicles, only the front one can leave. Fill from the back, and when a task arrives prefer the vehicle that can exit without moving others. If a blocked vehicle must leave, the manager has to weigh moving the blocker against routing around it; a Yokogawa patent describes exactly this cost comparison for staging areas ([US 12,282,312](https://patents.justia.com/patent/12282312)).
+
+## Distributing idle AGVs at runtime
+
+A target table built from burst chances, plus at most one short refill move per order, worked best in a simulation of the example below. It cut the mean response time from 21.5 s (nearest free spot) to 11.5 s with 0.85 extra moves per order. Re-solving k-means at every change reached 12.2 s but needed 2.1 extra moves per order.
+
+When an AGV finishes an order, the fleet manager picks a free park spot for it, and may also move AGVs that are already parked. The aim is a short response time: from order creation until an AGV reaches the pick station. The AGV that takes an order usually starts from a park spot, so the parking plan sets this time.
+
+**The example used below**
+
+| Item | Value |
+| --- | --- |
+| AGVs | 50 |
+| Pick stations | 20; every order starts at one of them |
+| Park spots | 50, predefined, off the driving routes |
+| Average busy share | 40%, so about 32 AGVs are idle (between 25 and 39 for 90% of the time) |
+| Order mix (assumed) | 4 hot stations with 72 orders/h each, 6 medium with 36/h, 10 cold with 14/h; 648 orders/h in total |
+
+**Three concerns about k-means in this case.** All three hold, as the next sections show.
+
+1. With more idle AGVs than stations, the extra AGVs get no useful place.
+2. A busy station keeps only one AGV, so a second order there at almost the same time waits for an AGV from farther away.
+3. Re-solving every time an AGV becomes idle moves parked AGVs again and again.
+
+### Approach A: clustering with k-means
+
+k-means groups the demand into k clusters and parks one AGV at the centre of each. Here the demand points are the 20 stations, weighted by order rate, and k is the number of idle AGVs. The loop is Lloyd's algorithm ([Lloyd 1982](https://doi.org/10.1109/TIT.1982.1056489)); robot teams use the same loop for coverage control ([Cortés et al. 2004](https://arxiv.org/abs/math/0212212)).
+
+1. Seed k centres at stations, picked at random with a chance proportional to weight × squared distance from the centres chosen so far (k-means++).
+2. Assign each station to its nearest centre.
+3. Move each centre to the weighted mean position of its stations.
+4. Repeat steps 2 and 3 until no centre moves.
+5. Snap each centre to the nearest park spot, heaviest cluster first, one centre per spot.
+6. Match idle AGVs to these target spots so total travel is smallest (Hungarian method), then send every AGV whose spot changed.
+
+k-median is the same idea with path distances and centres restricted to spots. [Bruno, Ghiani & Improta (2000)](https://hdl.handle.net/11588/131651) used it for idle AGVs. In a battery-plant study it cut waiting by 17% against nearest-spot parking, but the extra idle driving raised the time spent charging from 17.2% to 20.9% ([Lee, Park & Jang 2024](https://informs-sim.org/wsc24papers/cea122.pdf)).
+
+**What it does in the example**
+
+- Idle AGVs outnumber stations 99.7% of the time, so every station becomes its own cluster. Each station gets exactly one target, whatever its order rate (concern 2).
+- Weights change where centres sit, not how many sit at one station. A single point never attracts two centres, so a hot station never holds two AGVs.
+- The 21st to 32nd idle AGVs get no target (concern 1). They wait wherever they happen to park and help only as spares.
+- Re-solving at every change refills each emptied station spot through chains of short moves: 2.1 extra moves per order at 40% busy. At 60% busy, idle counts fall below 20 for 27% of the time, the clusters change shape, and it reaches 6.1 moves per order (concern 3).
+- Spreading AGVs evenly over the floor (k-means on all aisle cells, no demand weights) is worse: each change of k replaces about a quarter of the target spots, which cost 23 extra moves per order.
+
+### Approach A in pseudocode
+
+The usual version re-solves at every change. A milder version moves only the newly idle AGV: it goes to the nearest free target, or to the nearest free spot when every target is taken.
+
+```text
+// inputs: stations (pos, rate), spots (pos), travel(a, b) = driving time on the map
+
+function KMeansTargets(k):                     // k = number of idle AGVs
+    k = min(k, stations.count)                 // more centres than stations add nothing
+    centres = SeedKMeansPlusPlus(stations, weight = rate, k)
+    repeat
+        for each station s: s.cluster = centre nearest to s.pos (straight line)
+        for each centre c:
+            c.pos = sum(s.rate * s.pos) / sum(s.rate)   over the stations in c
+    until no centre moved
+    targets = []
+    for each centre c, largest cluster rate first:
+        targets.add(spot nearest to c.pos that is not in targets)
+    return targets
+
+function OnChange(now):                        // an AGV became idle, or left for an order
+    idle = all idle AGVs (parked or driving to a spot)
+    targets = KMeansTargets(idle.count)
+    cost[i][t] = travel(idle[i].positionAt(now), targets[t])
+    match = Hungarian(cost)                    // one AGV per target, least total travel
+    for each (agv, spot) in match where agv.spot != spot:
+        SendToSpot(agv, spot)
+    for each idle AGV with no match:
+        if agv has no spot, or its spot is now another AGV's target:
+            SendToSpot(agv, nearest free spot that is not a target)
+```
+
+### Approach B: a target table from burst chances
+
+Approach B decides, for every possible number of idle AGVs n, how many should wait at each station. It adds AGVs one at a time, each where the next one is worth most. Ambulance services call such a precomputed plan a compliance table; B uses a worth that suits AGVs.
+
+**Worth of the k-th AGV.** The k-th AGV waiting at a station is used only if k or more orders arrive there before a replacement can come. T is that replacement time, about one empty trip (60 s here); λ is the station's order rate.
+
+```latex
+\mathrm{worth}(s,k) = P(N_s \ge k), \qquad N_s \sim \mathrm{Poisson}(\lambda_s T)
+```
+
+| Station class | Orders per hour | Expected orders in 60 s | 1st AGV | 2nd AGV | 3rd AGV |
+| --- | --- | --- | --- | --- | --- |
+| Hot (4 stations) | 72 | 1.20 | 0.70 | 0.34 | 0.12 |
+| Medium (6) | 36 | 0.60 | 0.45 | 0.12 | 0.02 |
+| Cold (10) | 14 | 0.24 | 0.21 | 0.02 | 0.00 |
+
+**The table.** Sorting these worths gives the order in which stations receive AGVs. Each added AGV takes the free spot nearest its station, and that spot's position in the order is its rank.
+
+| Idle AGVs n | What the step adds | Per hot station | Per medium | Per cold |
+| --- | --- | --- | --- | --- |
+| 1–4 | 1st AGV at each hot station | 1 | 0 | 0 |
+| 5–10 | 1st at each medium | 1 | 1 | 0 |
+| 11–14 | 2nd at each hot | 2 | 1 | 0 |
+| 15–24 | 1st at each cold | 2 | 1 | 1 |
+| 25–30 | 2nd at each medium | 2 | 2 | 1 |
+| 31–34 | 3rd at each hot | 3 | 2 | 1 |
+
+With 30 idle AGVs, all 20 stations hold one AGV and the 10 extras wait at hot and medium stations, where bursts happen. Row n + 1 is row n plus one AGV (the table is nested), so a change of one idle AGV changes one target only. For many close stations, group them into zones and use each zone's total rate; the method stays the same.
+
+**Runtime rules**
+
+1. An AGV becomes idle: it takes the nearest of the three most valuable free targets among the first n ranks.
+2. An order arrives: the nearest idle AGV takes it, parked or still driving to a spot.
+3. Refill: after each order, at most one parked AGV moves into the most valuable empty target. It must be spare or hold a target ranked at least 8 places lower, have rested 60 s, and be at most 40 s away.
+
+The exact worth formula matters little. P(N ≥ k), an Erlang loss model and Daskin's demand × (1 − q) × q^(k−1) with q = 0.4 gave mean response times within 0.3 s of each other, and T between 30 and 120 s changed the mean by less than 0.2 s.
+
+### Approach B in pseudocode
+
+The table is built offline and rebuilt when station rates change. Three short handlers run at runtime; they need no solver.
+
+```text
+// ---- offline: rebuild when station rates change (for example every 15 to 60 min) ----
+T = 60 s                                       // about one empty trip
+
+function Worth(s, k):                          // chance that a k-th AGV at station s is needed
+    mu = s.rate * T                            // expected orders at s within T
+    return 1 - sum(exp(-mu) * mu^i / i!  for i = 0 .. k-1)
+
+function BuildTable():
+    count[s] = 0 for every station;  taken = {}
+    table = []                                 // table[r] = spot of rank r, 0 = most valuable
+    repeat spots.count times:
+        s = station with the largest Worth(s, count[s] + 1)
+        spot = spot nearest to s (driving time) that is not in taken
+        table.add(spot);  taken.add(spot);  count[s] += 1
+    return table                               // targets for n idle AGVs = table[0 .. n-1]
+
+// ---- runtime ----
+function OnIdle(agv, now):                     // agv just finished an order
+    n = number of idle AGVs, agv included
+    gaps = spots in table[0 .. n-1] that are free, in rank order
+    if gaps is empty:  spot = free spot nearest to agv
+    else:              spot = the one nearest to agv among gaps[0 .. 2]
+    Reserve(spot, agv);  SendToSpot(agv, spot)
+
+function OnOrder(order, now):
+    agv = idle AGV with the least driving time to order.station (parked or driving)
+    if agv is none:  queue the order;  return  // the next AGV that finishes takes it
+    Release(agv.spot);  Dispatch(agv, order)
+    Refill(now)
+
+function Refill(now):                          // at most one move per order
+    n = number of idle AGVs
+    gap = first spot in table[0 .. n-1] that is free;  if none: return
+    donors = parked idle AGVs where now - agv.lastMove >= 60 s
+             and (agv.spot not in table[0 .. n-1]  or  rank(agv.spot) >= rank(gap) + 8)
+    donor = the donor with the least driving time to gap
+    if donor exists and travel(donor.spot, gap) <= 40 s:
+        Release(donor.spot);  Reserve(gap, donor);  SendToSpot(donor, gap)
+        donor.lastMove = now
+```
+
+AGVs that need charge go to a charger instead and leave the count n. Spots near stations must still stay off the through-routes, as in the sections above.
+
+### Test in a simulation of the example
+
+How AGVs move toward their targets mattered more than which targets they get. With one refill move per order, both approaches came within 0.5 s of full re-solving, and B needed the fewest moves.
+
+**Setup**
+
+- Floor 96 m × 50 m on a 2 m grid. AGVs drive 1 m/s plus 3 s per trip for starting, stopping and turning; traffic delays are not modelled.
+- 10 pick stations on each long wall. Park spots: 18 bays between stations, 16 wall pockets, 16 pockets beside a middle cross aisle.
+- Orders arrive at random (Poisson), 648 per hour. Each order: drive to the station, 15 s load, drive to a random storage point, 15 s unload, then idle there.
+- The nearest idle AGV takes each order. Each policy ran 10 times for 4 hours after 30 minutes of warm-up, on the same orders; run-to-run noise on the mean is 0.1 to 0.4 s.
+
+**Results at 40% busy** (response = order created until the AGV reaches the station)
+
+| Policy | Mean response (s) | 95% of orders within (s) | Hot stations, 95% within (s) | Extra moves per order | Empty driving to park (km/h) |
+| --- | --- | --- | --- | --- | --- |
+| Nearest free spot | 21.5 | 37.0 | 37.0 | 0 | 8.8 |
+| A, re-solve at every change | 12.2 | 21.0 | 21.0 | 2.06 | 21.5 |
+| A, only the new idle AGV moves | 15.7 | 32.8 | 33.6 | 0 | 16.2 |
+| A + one refill move per order | 12.5 | 21.0 | 22.4 | 0.66 | 26.9 |
+| B, only the new idle AGV moves | 14.4 | 29.0 | 30.4 | 0 | 27.7 |
+| B + refill from spare AGVs only | 12.6 | 21.5 | 23.6 | 0.24 | 27.8 |
+| B + refill, rank margin 8 | 11.5 | 19.6 | 20.2 | 0.85 | 35.2 |
+| k-means spread evenly over the floor, re-solved | 14.4 | 28.8 | 30.0 | 23.3 | 27.1 |
+
+- Every plan beat nearest-spot parking, whose nearest spots are mostly mid-floor pockets far from the stations.
+- With no relocation at all, B beat A: 14.4 s against 15.7 s mean, and 30.4 s against 33.6 s at hot stations. B's extra AGVs already wait where bursts happen.
+- A's refill needed 2.7 times as many moves as B's for the same response, because every order empties one of A's 20 station targets.
+- B drove more empty kilometres, because new idle AGVs go to the most valuable gaps rather than the nearest ones.
+- At 20% busy, B with rank margin 8 had 11.0 s mean and 1.0 move per order; A re-solved had 11.4 s and 1.2. At 60% busy: 13.5 s and 0.42 against 14.4 s and 6.1. B with rank margin 8 stayed the fastest at both loads, with far fewer moves than re-solving.
+
+### Proven solutions from other fleets
+
+Ambulance services face the same question, idle vehicles waiting for random calls, and have the most tested answers. Their lessons match the simulation: precompute nested targets, move mainly the vehicle that just became free, and cap the other moves.
+
+| Field | Method | How it decides | Result or lesson |
+| --- | --- | --- | --- |
+| Ambulances | Maximum expected covering location ([Daskin 1983](https://ideas.repec.org/a/inm/ortrsc/v17y1983i1p48-70.html)) | The k-th vehicle that covers a point is worth demand × (1 − q) × q^(k−1), q = busy share | The worth-of-the-k-th-vehicle idea behind Approach B |
+| Ambulances | Compliance tables ([Gendreau, Laporte & Semet 2006](https://ideas.repec.org/a/pal/jorsoc/v57y2006i1d10.1057_palgrave.jors.2601991.html); [van Barneveld 2016](https://ir.cwi.nl/pub/24609)) | A precomputed table lists the target bases for each number of free vehicles | Used in practice; van Barneveld's tables beat static plans and let you cap relocations |
+| Ambulances | Nested compliance tables ([Sudtachat, Mayorga & McLay 2016](https://ideas.repec.org/a/eee/jomega/v58y2016icp154-168.html)) | Each row adds to the previous one, which limits simultaneous relocations | Beat a static plan in a simulation with real data |
+| Ambulances | Dynamic MEXCLP ([Jagtenberg, Bhulai & van der Mei 2015](https://research.vu.nl/en/publications/an-efficient-heuristic-for-real-time-ambulance-redeployment/)) | Only the vehicle that just became free moves, to the base with the largest marginal coverage; vehicles on the way count at their destination | Late arrivals fell from 9.5% to 7.9% in an urban case, with no extra trips |
+| Ambulances | Limiting relocations ([van Barneveld, Bhulai & van der Mei 2016](https://research.vu.nl/en/publications/the-effect-of-ambulance-relocations-on-the-performance-of-ambulan/)) | Varies how many relocations are allowed | A small number of relocations already gives near-optimal performance |
+| Ambulances | Approximate dynamic programming ([Maxwell et al. 2010](https://portal.mardi4nfdi.de/wiki/Publication:2899060)) | Learns a value for each fleet state from simulation | Powerful but needs tuning; see the review by [Bélanger, Ruiz & Soriano 2019](https://ideas.repec.org/a/eee/ejores/v272y2019i1p1-23.html) |
+| Robotaxis | Rebalancing by linear program ([Pavone et al. 2012](https://dspace.mit.edu/handle/1721.1/81451); [Zhang & Pavone 2016](https://arxiv.org/abs/1404.4391)) | Computes how many empty vehicles to send between stations | Fewest rebalancing trips that keep every station supplied; re-solved every 15 min in the case study |
+| Robotaxis | Model predictive control with a demand forecast ([Iglesias et al. 2018](https://arxiv.org/abs/1709.07032)) | Forecasts demand per area and re-plans every 5 min | Mean wait 29 s against 283 s for purely reactive rebalancing |
+| Ride-hailing | Deep reinforcement learning ([Jiao et al. 2021](https://arxiv.org/abs/2103.04555)) | A learned value per place and time guides where idle cars go | Tested with real drivers on a large platform |
+| Bike sharing | Service-level ranges ([Schuijbroek, Hampshire & van Hoeve 2017](https://www.andrew.cmu.edu/user/vanhoeve/papers/bike_sharing_final_draft_EJOR.pdf)) | Each station gets a minimum–maximum range instead of one target; only stations outside it are fixed | Ranges cut rebalancing work, the same role as B's rank margin |
+| Chip fabs | Zone-based rebalancing of overhead hoist vehicles by multi-agent learning ([Ahn & Park 2021](https://econpapers.repec.org/RePEc:taf:uiiexx:v:53:y:2021:i:10:p:1140-1156)) | Learns moves of idle vehicles between zones | Shorter retrieval times; needs training |
+| Warehouse shuttles | Dwell-point queueing models ([Roy et al. 2015](https://ideas.repec.org/a/eee/ejores/v242y2015i1p72-87.html)) | Compares where idle vehicles should wait | A good dwell point cut storage cycle time by about 8% and retrieval by 4% |
+| Factory AGVs | k-median ([Bruno, Ghiani & Improta 2000](https://hdl.handle.net/11588/131651)), tested by [Lee, Park & Jang 2024](https://informs-sim.org/wsc24papers/cea122.pdf) | Equal-weight k-median against nearest spot | Waiting 17% shorter, but more idle driving and charging time |
+
+### Recommendation and starting parameters
+
+For fixed pick stations with known rates, use Approach B and add its parts in steps, measuring after each one. Use k-means or k-median only when orders start at scattered places instead of fixed stations, and even then move only the newly idle AGV plus at most one refill per order.
+
+1. Build the target table and use only the on-idle rule. In the example this cut the mean response by 33% against nearest-spot parking, with no extra moves.
+2. Add the refill rule with spare AGVs only (0.24 extra moves per order in the example).
+3. Lower the rank margin, for example from 15 to 8, only if response times still need it. Each step buys shorter waits with more moves.
+4. Rebuild the table from measured station rates every 15 to 60 minutes. Keep using the old table until the new one is ready.
+5. Log every order's response time and every relocation, then tune T, the margin and the move limits from the log.
+
+| Parameter | Starting value | Effect seen in the example |
+| --- | --- | --- |
+| T, replacement time | about one empty trip (60 s) | 30 to 120 s changed the mean by less than 0.2 s |
+| Choice for a new idle AGV | nearest of the 3 most valuable gaps | the most valuable gap only: slightly faster, more driving |
+| Refill moves | at most 1 per order | full re-matching: 2 to 6 moves per order |
+| Rank margin | 8 (spares only = no margin) | lower margin: shorter waits, more moves |
+| Longest refill trip | 40 s | 20 s allowed almost no refills; 60 s: 0.1 to 0.4 s faster, 10 to 50% more moves |
+| Rest before an AGV moves again | 60 s | 0 to 120 s changed little |
+| Table rebuild | every 15 to 60 min | follows shifts in demand |
 
 ## How many locations
 
@@ -221,8 +451,28 @@ Pushing (added 7 Dec 2026)
 22. Luna, R. & Bekris, K. E. (2011). [Push and Swap: fast cooperative path-finding with completeness guarantees](https://ijcai.org/proceedings/2011/59). IJCAI 2011.
 23. de Wilde, B., ter Mors, A. W. & Witteveen, C. (2014). [Push and Rotate: a complete multi-agent pathfinding algorithm](https://jair.org/index.php/jair/article/download/10913/26020). Journal of Artificial Intelligence Research 51, 443–492.
 24. Hirayama, T., Yoshida, K., Sakaji, H. & Noda, I. (2026). [Fixed-haven reservation for online multi-agent pickup and delivery in dense warehouses](https://arxiv.org/pdf/2608.26759). arXiv preprint.
-25. [Open-RMF: introducing the ResponsiveWait task phase](https://github.com/osrf/rmf_core/pull/308) (pull request, rmf_core #308).
+25. [Open-RMF: introducing the ResponsiveWait task phase](https://github.com/osrf/rmf_core/pull/308) (pull request, rmf\_core #308).
 26. [Open-RMF reservation node](https://index.ros.org/p/rmf_reservation_node/) (package README).
 27. D'Andrea, R. et al. [System and method for coordinating movement of mobile drive units](https://patents.google.com/patent/US7920962), US patent 7,920,962 (Kiva Systems, 2011).
+
+Runtime distribution (added 14 Dec 2026)
+
+28. Lloyd, S. (1982). [Least squares quantization in PCM](https://doi.org/10.1109/TIT.1982.1056489). IEEE Transactions on Information Theory 28(2), 129–137. The k-means loop.
+29. Cortés, J., Martínez, S., Karatas, T. & Bullo, F. [Coverage control for mobile sensing networks](https://arxiv.org/abs/math/0212212). IEEE Transactions on Robotics and Automation 20(2), 2004.
+30. Daskin, M. S. (1983). [A maximum expected covering location model: formulation, properties and heuristic solution](https://ideas.repec.org/a/inm/ortrsc/v17y1983i1p48-70.html). Transportation Science 17(1), 48–70.
+31. Gendreau, M., Laporte, G. & Semet, F. (2006). [The maximal expected coverage relocation problem for emergency vehicles](https://ideas.repec.org/a/pal/jorsoc/v57y2006i1d10.1057_palgrave.jors.2601991.html). Journal of the Operational Research Society 57(1), 22–28.
+32. van Barneveld, T. C. (2016). [The minimum expected penalty relocation problem for the computation of compliance tables for ambulance vehicles](https://ir.cwi.nl/pub/24609). INFORMS Journal on Computing 28(2), 370–384.
+33. Sudtachat, K., Mayorga, M. E. & McLay, L. A. (2016). [A nested-compliance table policy for emergency medical service systems under relocation](https://ideas.repec.org/a/eee/jomega/v58y2016icp154-168.html). Omega 58, 154–168.
+34. Jagtenberg, C. J., Bhulai, S. & van der Mei, R. D. (2015). [An efficient heuristic for real-time ambulance redeployment](https://research.vu.nl/en/publications/an-efficient-heuristic-for-real-time-ambulance-redeployment/). Operations Research for Health Care 4, 27–35. [Preprint](https://ir.cwi.nl/pub/23338/23338B.pdf).
+35. van Barneveld, T. C., Bhulai, S. & van der Mei, R. D. (2016). [The effect of ambulance relocations on the performance of ambulance service providers](https://research.vu.nl/en/publications/the-effect-of-ambulance-relocations-on-the-performance-of-ambulan/). European Journal of Operational Research 252(1), 257–269.
+36. Maxwell, M. S., Restrepo, M., Henderson, S. G. & Topaloglu, H. (2010). [Approximate dynamic programming for ambulance redeployment](https://portal.mardi4nfdi.de/wiki/Publication:2899060). INFORMS Journal on Computing 22(2).
+37. Bélanger, V., Ruiz, A. & Soriano, P. (2019). [Recent optimization models and trends in location, relocation, and dispatching of emergency medical vehicles](https://ideas.repec.org/a/eee/ejores/v272y2019i1p1-23.html). European Journal of Operational Research 272(1), 1–23.
+38. Pavone, M., Smith, S. L., Frazzoli, E. & Rus, D. (2012). [Robotic load balancing for mobility-on-demand systems](https://dspace.mit.edu/handle/1721.1/81451). International Journal of Robotics Research 31(7), 839–854.
+39. Zhang, R. & Pavone, M. (2016). [Control of robotic mobility-on-demand systems: a queueing-theoretical perspective](https://arxiv.org/abs/1404.4391). International Journal of Robotics Research 35(1–3).
+40. Iglesias, R., Rossi, F., Wang, K., Hallac, D., Leskovec, J. & Pavone, M. (2018). [Data-driven model predictive control of autonomous mobility-on-demand systems](https://arxiv.org/abs/1709.07032). ICRA 2018.
+41. Jiao, Y. et al. (2021). [Real-world ride-hailing vehicle repositioning using deep reinforcement learning](https://arxiv.org/abs/2103.04555). Transportation Research Part C.
+42. Schuijbroek, J., Hampshire, R. C. & van Hoeve, W.-J. (2017). [Inventory rebalancing and vehicle routing in bike sharing systems](https://www.andrew.cmu.edu/user/vanhoeve/papers/bike_sharing_final_draft_EJOR.pdf). European Journal of Operational Research 257(3), 992–1004.
+43. Ahn, K. & Park, J. (2021). [Cooperative zone-based rebalancing of idle overhead hoist transportations using multi-agent reinforcement learning with graph representation learning](https://econpapers.repec.org/RePEc:taf:uiiexx:v:53:y:2021:i:10:p:1140-1156). IISE Transactions 53(10), 1140–1156.
+44. Roy, D., Krishnamurthy, A., Heragu, S. & Malmborg, C. (2015). [Queuing models to analyze dwell-point and cross-aisle location in autonomous vehicle-based warehouse systems](https://ideas.repec.org/a/eee/ejores/v242y2015i1p72-87.html). European Journal of Operational Research 242(1), 72–87.
 
 Papers cited only through the review (Chang & Egbelu 1996, Kim 1995, McHaney 1995, Ebben 2001) were not opened directly.

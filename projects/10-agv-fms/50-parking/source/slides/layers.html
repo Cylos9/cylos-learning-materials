@@ -1,5 +1,5 @@
 <section id="layers">
-<p class="eyebrow">08 Traffic control</p>
+<p class="eyebrow">09 Traffic control</p>
 <h2 class="title">Parking touches every layer of the fleet manager</h2>
 <table class="tt" style="margin-top:56px"><thead><tr><th style="width:380px">Layer</th><th style="width:620px">How parking affects it</th><th>What follows for spots</th></tr></thead><tbody><tr><td>Task assignment</td><td>The park spot is where the next trip starts.</td><td class="s">Place spots by demand; let a new order interrupt a parking trip.</td></tr><tr><td>Path planner</td><td>A parked AGV is an obstacle, or an agent the planner may move.</td><td class="s">Obstacle: keep spots off-route. Movable: the planner must plan it.</td></tr><tr><td>Reservation executor</td><td>A parked AGV holds its node with no end time.</td><td class="s">Never rest on a through-route node; push it if one is needed.</td></tr><tr><td>Deadlock handling</td><td>Two AGVs heading for one spot; full dead-end lanes.</td><td class="s">Reserve spots at assignment; include parked AGVs in the wait-for graph.</td></tr></tbody></table>
 <div class="footer"><span>Source: Le-Anh thesis (2005); Ma et al. (2017); Okumura et al. (2019)</span><span>1 / 1</span></div>

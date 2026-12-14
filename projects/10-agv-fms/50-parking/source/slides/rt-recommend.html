@@ -1,0 +1,18 @@
+<section id="rt-recommend">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Start with the table, then add refill moves</h2>
+<div class="rows" style="margin-top:44px"><div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:28px">1  Table</span><span class="v">Build the target table from station rates; use only the on-idle rule. Example: 33% faster than nearest spot, no extra moves.</span></div><div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:28px">2  Refill</span><span class="v">Add one refill move per order from spare AGVs (0.24 extra moves per order).</span></div><div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:28px">3  Margin</span><span class="v">Lower the rank margin toward 8 only if waits still need it; each step buys speed with moves.</span></div><div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:28px">4  Rebuild</span><span class="v">Rebuild the table from measured rates every 15 to 60 minutes.</span></div><div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:'Inter Tight',Arial,sans-serif;font-weight:600;font-size:28px">5  Measure</span><span class="v">Log response times and every relocation; tune T, the margin and the move limits from the log.</span></div></div><p class="kw" style="margin-top:28px">Use k-means only when orders start at scattered places; even then, move the new idle AGV plus at most one refill.</p>
+<div class="footer"><span>Source: doc section Recommendation and starting parameters</span><span>1 / 1</span></div>
+<aside>## The idea in plain words
+Build Approach B in steps and measure after each one, so every added move is paid for by a measured gain.
+## Step by step
+- **1. Table**: the offline table plus rule 1 and rule 2. No relocations at all. In the example this already cut the mean response from 21.5 s to 14.4 s.
+- **2. Refill**: allow one refill move per order, from spare AGVs only. Mean 12.6 s with 0.24 extra moves per order.
+- **3. Margin**: also allow AGVs whose target ranks at least 8 places lower to refill. Mean 11.5 s with 0.85 extra moves per order. A margin of 15 sat in between.
+- **4. Rebuild**: order rates drift during a shift; rebuild the table from the last 15 to 60 minutes. Keep the old table until the new one is ready.
+- **5. Measure**: log per order the response time and which rank served it, and log every relocation with its distance.
+## When k-means still fits
+If orders start at scattered places rather than fixed stations, k-median over recent order positions is a fair start. Even then, avoid re-solving and re-matching everything at every change.
+## Starting values
+T = 60 s, nearest of the 3 most valuable gaps, 1 refill per order, margin 8, longest refill trip 40 s, rest 60 s, rebuild every 15 to 60 min.</aside>
+</section>

@@ -1,0 +1,17 @@
+<section id="rt-prior">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Ambulances, robotaxis and bike sharing use the same ideas</h2>
+<table class="tt" style="margin-top:44px"><thead><tr><th style="width:270px">Field</th><th style="width:700px">Method</th><th>Lesson for AGVs</th></tr></thead><tbody><tr><td>Ambulances</td><td>Compliance tables, nested (Gendreau 2006; Sudtachat 2016; van Barneveld 2016)</td><td class="s">Precompute targets per number of free vehicles; cap relocations.</td></tr><tr><td>Ambulances</td><td>Dynamic MEXCLP (Jagtenberg 2015)</td><td class="s">Move only the vehicle that just became free: late arrivals 9.5% → 7.9%, no extra trips.</td></tr><tr><td>Robotaxis</td><td>Rebalancing by linear program; forecast + MPC (Pavone 2012; Iglesias 2018)</td><td class="s">Re-plan empty moves every 5 to 15 min from forecast demand.</td></tr><tr><td>Bike sharing</td><td>Min–max target ranges (Schuijbroek 2017)</td><td class="s">Fix only stations outside their range: fewer moves.</td></tr><tr><td>Factory AGVs</td><td>k-median spreading (Bruno 2000; Lee 2024)</td><td class="s">17% shorter waits, but more idle driving and charging.</td></tr></tbody></table>
+<div class="footer"><span>Source: see Sources: runtime distribution</span><span>1 / 1</span></div>
+<aside>## The idea in plain words
+Waiting vehicles that must answer random calls fast is an old problem. Ambulance services have the most tested answers, and they match the simulation: plan targets in advance, move mainly the vehicle that just became free, and limit the other moves.
+## Row by row
+- **Compliance tables**: a table that lists where the free ambulances should wait for each number of free ambulances. Used in practice. Nested tables (each row adds to the previous) limit how many vehicles move at once. van Barneveld (2016) adds a cap on relocations.
+- **Dynamic MEXCLP** (Jagtenberg, Bhulai and van der Mei 2015): only the ambulance that just became free is sent, to the base where it adds the most expected coverage; vehicles on the way count at their destination. Late arrivals fell from 9.5% to 7.9% in an urban case, with no extra trips. Approach B's rule 1 is the same idea.
+- **Limiting relocations** (van Barneveld, Bhulai and van der Mei 2016): a small number of relocations already gives near-optimal performance.
+- **Robotaxis**: empty cars are rebalanced between stations by a linear program (Pavone et al. 2012; Zhang and Pavone 2016, re-solved every 15 minutes) or by model predictive control with a demand forecast, re-planned every 5 minutes (Iglesias et al. 2018: mean wait 29 s instead of 283 s for purely reactive rebalancing).
+- **Bike sharing**: each station gets a minimum-maximum range, not one target, and trucks only fix stations outside it (Schuijbroek, Hampshire and van Hoeve 2017). B's rank margin plays the same role.
+- **Factory AGVs**: k-median spreading cut waiting by 17% in a battery plant, but more idle driving raised charging time from 17.2% to 20.9% (Lee, Park and Jang 2024).
+## Also in the doc
+Approximate dynamic programming for ambulances (Maxwell et al. 2010), deep reinforcement learning for ride-hailing (Jiao et al. 2021) and for overhead hoist vehicles in chip fabs (Ahn and Park 2021). They can do better but need much more data and tuning.</aside>
+</section>

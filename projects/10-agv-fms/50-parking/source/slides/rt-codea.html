@@ -1,0 +1,42 @@
+<section id="rt-codea">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Approach A in pseudocode</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:36px"><pre class="code" style="font-size:23px;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;">function KMeansTargets(k):
+    k = min(k, stations.count)
+    centres = SeedKMeansPlusPlus(stations, k)
+    repeat
+        for each station s:
+            s.cluster = nearest centre
+        for each centre c:
+            c.pos = rate-weighted mean of
+                    the stations in c
+    until no centre moved
+    targets = []
+    for each centre, largest rate first:
+        targets.add(spot nearest to c.pos
+                    that is not in targets)
+    return targets</pre><pre class="code" style="font-size:23px;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;">function OnChange():      <span class="c">// idle or order</span>
+    idle = all idle AGVs
+    targets = KMeansTargets(idle.count)
+    cost[i][t] = travel(idle[i], targets[t])
+    match = Hungarian(cost)
+    for each (agv, spot) in match:
+        if agv.spot != spot:
+            SendToSpot(agv, spot)
+    for each idle AGV with no match:
+        if it has no spot, or its spot
+           is now another AGV&#x27;s target:
+            SendToSpot(agv, nearest free
+                       spot that is no target)</pre></div>
+<div class="footer"><span>Source: Lloyd (1982); doc section Approach A in pseudocode</span><span>1 / 1</span></div>
+<aside>## How to read it
+Left: the k-means part, which turns k into a list of target spots. Right: the handler the fleet manager calls whenever the idle set changes, which is every time an AGV becomes idle or leaves for an order.
+## Line by line, in plain words
+- **min(k, stations.count)**: more centres than stations cannot help; without this line most k-means libraries warn or create duplicate centres.
+- **SeedKMeansPlusPlus**: chooses starting centres spread out over the stations, favouring busy ones.
+- **rate-weighted mean**: each centre moves to the average position of its stations, busy stations counting more.
+- **Hungarian(cost)**: finds the one-to-one pairing of AGVs and target spots with the least total driving time.
+- **SendToSpot**: reserve the spot, plan a route, send the move order.
+## The milder variant
+Call only this for the new idle AGV: send it to the nearest free target, or to the nearest free spot when all targets are taken. No other AGV moves. In the example this needs no extra moves but answers more slowly (15.7 s mean instead of 12.2 s).</aside>
+</section>

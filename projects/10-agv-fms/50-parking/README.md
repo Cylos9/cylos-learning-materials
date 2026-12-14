@@ -1,14 +1,13 @@
 # AGV parking locations
 
-Where idle AGVs should wait: strategies, layout rules and what fleet managers do.
+Where idle AGVs should wait: strategies, layout rules, how to spread idle AGVs at runtime, and what fleet managers do.
 
 ## Files
 
 - `deck.html`: the built deck. Open it in a browser. Arrow keys move, N shows notes, T shows the slide list.
 - `reference.md`: The reference doc, exported to Markdown.
 - `research.md`: The original research report the doc was written from.
-- `source/`: slide sources (`slides/`, `dia/`, `deck.css`, `deck.json`). Build with `tools/deck-build/build.py`.
+- `source/`: slide sources (`slides/`, `deck.css`, `deck.json`). Build with `tools/deck-build/build.py`.
+- `sim/`: the Python simulation behind the section on idle AGVs at runtime (k-means against a target table).
 
 The Markdown version leaves out the diagrams; each one is marked in the text.
-
-The sources may differ slightly from `deck.html`, because some later fixes were made to the built deck only.

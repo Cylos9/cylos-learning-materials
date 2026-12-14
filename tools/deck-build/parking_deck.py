@@ -6,6 +6,7 @@ Then:  python3 build.py ../parking ../../parking.html
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import parking_figs as F
+import runtime_slides as RS
 
 SRC = "/mnt/project-files/_build/decks/source"
 D = f"{SRC}/parking"
@@ -83,9 +84,9 @@ slides.append(("cover", """<section id="cover" class="cover">
 <div class="cover-bar"></div>
 <p class="eyebrow">Research · AGV parking</p>
 <h1 class="display">Where idle AGVs should wait</h1>
-<p class="lead">Parking policies, how to choose spots, how many you need, and how parking touches task assignment, path planning and traffic control.</p>
+<p class="lead">Parking policies, how to choose spots, how to spread idle AGVs at runtime, how many spots you need, and how parking touches task assignment, path planning and traffic control.</p>
 <div class="spacer"></div>
-<p class="meta">Cylos · December 2026 · Based on the doc “AGV Parking Locations: A Reference” (21 sources)</p>
+<p class="meta">Cylos · December 2026 · Based on the doc “AGV Parking Locations: A Reference” (44 sources)</p>
 <aside>
 ## What this deck is
 The slide version of the research doc "AGV Parking Locations: A Reference". The doc keeps every source and the exact numbers; the slides explain the ideas with drawings.
@@ -273,8 +274,10 @@ Egbelu (1993) solved loops analytically; Gademann & van de Velde (2000) and Lee 
 """, "Hu & Egbelu (2000); Ventura, Pazhani & Mendoza (2015)")
 
 # 12 priority
+# The approved live figure is kept as a file: F.priority_flow() now draws a slightly different, wider version.
+PRIO_LIVE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "parking_prio_live.svg")).read()
 S("priority", "05 Priority", "When an AGV goes idle, decide in this order",
-  F.priority_flow() + '<p class="kw" style="margin-top:12px">Engineering practice combined from the literature, Open-RMF and OTTO: a default to test, not a published standard.</p>',
+  PRIO_LIVE + '<p class="kw" style="margin-top:12px">Engineering practice combined from the literature, Open-RMF and OTTO: a default to test, not a published standard.</p>',
   """
 ## The idea in plain words
 Each time an AGV becomes idle, run a short checklist from left to right.
@@ -324,8 +327,11 @@ Three AGVs park in a dead-end lane. The red one at the front can leave straight 
 - **Staging area**: a zone where ready robots wait, often with chargers and maintenance spots.
 """, "Yokogawa, Robot staging area management (2025)")
 
+# 15a-o runtime distribution (two approaches, pseudocode, simulation)
+RS.add(S, split, tight)
+
 # 15 count
-S("count", "06 How many", "Have at least one rest spot per AGV, plus spares",
+S("count", "07 How many", "Have at least one rest spot per AGV, plus spares",
   f'<div style="margin-top:40px">{F.count()}</div>'
   + tight([("Lower bound", "Planners are proven never to get stuck only with no fewer rest spots than AGVs.", "Ma et al. 2017"),
            ("What counts", "Park spots, chargers, and work spots where parking is allowed."),
@@ -344,7 +350,7 @@ Extra idle AGVs and spots cover less new ground each time (Ventura & Rieksts 200
 """, "Ma et al. (2017); OTTO Motors; Ventura & Rieksts (2009)")
 
 # 16 charging
-S("charging", "07 Charging", "Put chargers inside the park bay",
+S("charging", "08 Charging", "Put chargers inside the park bay",
   split(F.charging(), [("Opportunity charging", "Idle time spent on a charger spot becomes charging time.", "McHaney 1995, via review"),
                        ("Reserve chargers", "Give each AGV its own charger before it drives; add a wait pocket off the lane."),
                        ("Moves cost energy", "Spreading AGVs raised charging time from 17.2% to 20.9%; each move must pay off.", "Lee, Park & Jang 2024")]),
@@ -363,7 +369,7 @@ Open-RMF marks chargers with the same "is_parking_spot" flag as parking spots. L
 
 # 17 executor
 ex = f'<div class="stack"><div>{F.executor(True)}<p class="cap">Parked in the aisle: the working AGV stops</p></div><div>{F.executor(False)}<p class="cap">Parked in a pocket: the aisle stays open</p></div></div>'
-S("executor", "08 Traffic control", "A parked AGV never releases its node",
+S("executor", "09 Traffic control", "A parked AGV never releases its node",
   f'<div class="split">{ex}{side([("Why", "In node reservation, a resting AGV holds its node with no end time."), ("Effect", "Any AGV whose path needs that node waits forever, unless something moves the parked one."), ("Rule", "Never rest on a through-route node; when it happens anyway, push the parked AGV (next slides).", "rolling node reservation")])}</div>',
   """
 ## The idea in plain words
@@ -378,7 +384,7 @@ Top: the blue AGV reserves three nodes ahead (blue boxes), as in a 3-node look-a
 
 
 # 18a-c pushing
-S("push", "08 Traffic control · Pushing", "Pushing: send the parked AGV to another free spot",
+S("push", "09 Traffic control · Pushing", "Pushing: send the parked AGV to another free spot",
   split(F.push_overview(), [("What it is", "The fleet manager orders an idle AGV that sits on a planned route to move to another free park spot."),
                             ("Why", "Nothing else will ever move an idle AGV, so without a push the working AGV waits forever."),
                             ("In research", "The same idea appears as push, priority inheritance, responsive wait and yielding.", "Ma et al. 2017 · Push and Rotate · PIBT · Open-RMF")]),
@@ -399,7 +405,7 @@ Even with good park spots, an idle AGV sometimes ends up where another AGV needs
 Kiva's patent sends units with no task to park outside the expected traffic flow. Pushing handles the cases that good parking misses.
 """, "Ma et al. (2017); de Wilde et al. (2014); Okumura et al.; Open-RMF #308")
 
-S("pushrules", "08 Traffic control · Pushing", "Push early, push ahead, and lend priority",
+S("pushrules", "09 Traffic control · Pushing", "Push early, push ahead, and lend priority",
   pair(F.push_direction(False), "Target behind the pusher: head-on, both stuck", F.push_direction(True), "Target ahead: both keep moving the same way")
   + tight([("Push at planning time", "Check every planned node against parked AGVs and push then, so the working AGV never stops."),
            ("Pick the spot carefully", "Free, reserved at once, off every active route, and ahead of the pusher or in a side branch."),
@@ -415,7 +421,7 @@ A one-lane aisle. The blue AGV drives right; the red idle AGV stands in its way.
 - **Lend priority**: in PIBT, a blocking agent inherits the higher priority of the agent it blocks, so it can push others in turn. If it cannot move at all, it reports failure back and the higher-priority agent tries another way (backtracking).
 """, "Okumura et al. (PIBT); Open-RMF reservation node")
 
-S("pushlimits", "08 Traffic control · Pushing", "Keep pushing safe: limits that prevent new deadlocks",
+S("pushlimits", "09 Traffic control · Pushing", "Keep pushing safe: limits that prevent new deadlocks",
   split(F.push_narrow(), [("Only working AGVs push", "Idle AGVs never push each other; a cool-down stops back-and-forth pushes.", "Open-RMF: idle robots negotiating endlessly"),
                           ("Push before narrow places", "In a dead end the blocker can only leave the way the pusher comes in, so wait outside."),
                           ("Keep free spots", "A push needs somewhere to go: keep at least two spare spots.", "Push and Rotate: complete with two empty nodes")]),
@@ -442,7 +448,7 @@ rows = [("Task assignment", "The park spot is where the next trip starts.", "Pla
         ("Deadlock handling", "Two AGVs heading for one spot; full dead-end lanes.", "Reserve spots at assignment; include parked AGVs in the wait-for graph.")]
 tbl = ('<table class="tt" style="margin-top:56px"><thead><tr><th style="width:380px">Layer</th><th style="width:620px">How parking affects it</th><th>What follows for spots</th></tr></thead><tbody>'
        + "".join(f'<tr><td>{a}</td><td>{b}</td><td class="s">{c}</td></tr>' for a, b, c in rows) + "</tbody></table>")
-S("layers", "08 Traffic control", "Parking touches every layer of the fleet manager", tbl, """
+S("layers", "09 Traffic control", "Parking touches every layer of the fleet manager", tbl, """
 ## The idea in plain words
 Parking is not a separate module you can bolt on. Each layer either starts from park spots or is constrained by them.
 ## Row by row
@@ -453,7 +459,7 @@ Parking is not a separate module you can bolt on. Each layer either starts from 
 """, "Le-Anh thesis (2005); Ma et al. (2017); Okumura et al. (2019)")
 
 # 19 yield
-S("yield", "09 Alternative", "Or let idle AGVs yield in place instead of parking",
+S("yield", "10 Alternative", "Or let idle AGVs yield in place instead of parking",
   pair(F.yield_vs_park("park"), "Park: a long trip to a spot", F.yield_vs_park("yield"), "Yield: step aside only when needed")
   + tight([("The idea", "Idle AGVs stay put; the planner moves them only when they block someone.", "MAPF with unassigned agents"),
            ("Result", "3-robot lab test: 40.8% less travel and 14.7% faster batches than parking.", "Jin et al. 2026"),
@@ -481,7 +487,7 @@ rec = [("Mark spots", "Only in side pockets or spurs, so the map stays well-form
 body = '<div class="rows" style="margin-top:48px">' + "".join(
     f'<div class="row" style="grid-template-columns:300px 1fr;font-size:28px;padding:16px 0"><span class="k" style="font-family:\'Inter Tight\',Arial,sans-serif;font-weight:600;font-size:28px">{i}  {k}</span><span class="v">{v}</span></div>'
     for i, (k, v) in enumerate(rec, 1)) + "</div>"
-S("recipe", "10 Summary", "A starting recipe to test in simulation", body, """
+S("recipe", "11 Summary", "A starting recipe to test in simulation", body, """
 ## The idea in plain words
 A reasonable first design for a centrally controlled fleet on a grid or roadmap, built only from the sources in this deck. Every step is something to test, not a fixed truth.
 ## Open questions worth testing
@@ -508,6 +514,8 @@ S("sources", "Sources", "Where the ideas come from", body, """
 ## Full references
 Every source with its link is in the doc "AGV Parking Locations: A Reference", section Sources. Papers cited only through the review (Chang & Egbelu 1996, Kim 1995, McHaney 1995, Ebben 2001) were not opened directly.
 """, "AGV Parking Locations: A Reference")
+
+RS.add_sources(S)
 
 for sid, html in slides:
     open(f"{D}/slides/{sid}.html", "w").write(html)

@@ -34,7 +34,7 @@ Each topic folder has a `README.md`, the built deck (`deck.html`, open it in a b
 | 20 | Simulator: how the system works | [20-system-explainer](projects/10-agv-fms/20-system-explainer) | |
 | 30 | Path-planning simulator plan | [30-simulator-plan](projects/10-agv-fms/30-simulator-plan) | plan.md |
 | 40 | Traffic control layers | [40-traffic-control](projects/10-agv-fms/40-traffic-control) | layers.md, research.md |
-| 50 | Parking locations | [50-parking](projects/10-agv-fms/50-parking) | reference.md, research.md |
+| 50 | Parking locations | [50-parking](projects/10-agv-fms/50-parking) | reference.md, research.md, sim/ |
 | 60 | PC setup | [60-pc-setup](projects/10-agv-fms/60-pc-setup) | runbook.md |
 | 70 | AGV emulator: simulated AGVs as a separate process | [70-agv-emulator](projects/10-agv-fms/70-agv-emulator) | design.md |
 | 80 | Simulation clock control: pause, step, speed, record and replay | [80-sim-clock-control](projects/10-agv-fms/80-sim-clock-control) | design.md |

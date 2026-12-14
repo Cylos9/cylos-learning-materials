@@ -1,0 +1,30 @@
+<section id="rt-codeb1">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Approach B in pseudocode: build the table offline</h2>
+<pre class="code" style="font-size:24px;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;margin-top:36px">T = 60 s                                  <span class="c">// about one empty trip</span>
+
+function Worth(s, k):                     <span class="c">// chance a k-th AGV at s is needed</span>
+    mu = s.rate * T                       <span class="c">// expected orders at s within T</span>
+    return 1 - sum(e^-mu * mu^i / i!  for i = 0 .. k-1)
+
+function BuildTable():                    <span class="c">// run again when the rates change</span>
+    count[s] = 0 for every station;  taken = {}
+    table = []                            <span class="c">// table[r] = spot with rank r</span>
+    repeat spots.count times:
+        s = station with the largest Worth(s, count[s] + 1)
+        spot = spot nearest to s that is not in taken
+        table.add(spot);  taken.add(spot);  count[s] += 1
+    return table                          <span class="c">// n idle AGVs: targets = table[0 .. n-1]</span></pre><p class="kw" style="margin-top:22px">Rates come from the last 15 to 60 minutes of orders per station. For many close stations, use zones and add their rates.</p>
+<div class="footer"><span>Source: Daskin (1983); doc section Approach B in pseudocode</span><span>1 / 1</span></div>
+<aside>## How to read it
+This part runs offline, for example every 15 to 60 minutes, from measured order rates. It produces one list: the table. Rank 0 is the most valuable spot.
+## Line by line, in plain words
+- **T**: the replacement time, about one empty trip. The results hardly change between 30 and 120 s.
+- **Worth(s, k)**: the chance that k or more orders arrive at station s within T. The sum is the Poisson formula for 0 to k-1 orders; one minus it gives k or more.
+- **BuildTable**: hand out one AGV at a time to the station where the next AGV is worth most, and give it the nearest free spot of that station.
+- **taken**: a spot is used once, so a busy station's second AGV gets its second-nearest spot.
+## Why this is cheap
+50 spots and 20 stations: the whole table costs about a thousand Worth calls, done in well under a millisecond.
+## Keywords
+- **Zone**: a group of close stations treated as one, with their rates added. In the example each station is its own zone.</aside>
+</section>

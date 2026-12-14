@@ -1,0 +1,19 @@
+<section id="rt-table">
+<p class="eyebrow">06 Runtime distribution</p>
+<h2 class="title">Sorted worths give a nested target table</h2>
+<table class="tt" style="margin-top:40px"><thead><tr><th style="width:260px">Idle AGVs n</th><th>What the step adds</th><th style="width:190px">Per hot</th><th style="width:190px">Per medium</th><th style="width:190px">Per cold</th></tr></thead><tbody><tr><td>1–4</td><td>1st AGV at each hot station</td><td>1</td><td>0</td><td>0</td></tr><tr><td>5–10</td><td>1st at each medium station</td><td>1</td><td>1</td><td>0</td></tr><tr><td>11–14</td><td>2nd at each hot station</td><td>2</td><td>1</td><td>0</td></tr><tr><td>15–24</td><td>1st at each cold station</td><td>2</td><td>1</td><td>1</td></tr><tr class="hl"><td>25–30</td><td>2nd at each medium station</td><td>2</td><td>2</td><td>1</td></tr><tr><td>31–34</td><td>3rd at each hot station</td><td>3</td><td>2</td><td>1</td></tr></tbody></table><p class="kw" style="margin-top:22px">Each row is the previous row plus one AGV, so a change of one idle AGV changes one target only.</p>
+<div class="footer"><span>Source: Gendreau, Laporte & Semet (2006); Sudtachat et al. (2016)</span><span>1 / 1</span></div>
+<aside>## The idea in plain words
+Sort all the worths from the last slide from high to low, and hand out idle AGVs in that order. The 1st AGV goes to the most valuable place, the 2nd to the next one, and so on. Each AGV takes the free spot nearest its station. The result is a table: for every possible number of idle AGVs n, how many should wait at each station.
+## Reading the table
+- With 1 to 4 idle AGVs, they go to the four hot stations.
+- With 10, every hot and medium station has one.
+- With 24, every station has one, and hot stations already have two.
+- With 30 (highlighted, the usual case here), medium stations get their second AGV too.
+## Why "nested" matters
+Row n + 1 always equals row n plus one AGV. So when one AGV goes idle or leaves, only one target changes. k-means does not have this property: its answer for k and k + 1 can differ in many places, which is why re-solving moves so many AGVs.
+## Keywords
+- **Compliance table**: the name ambulance services use for such a precomputed plan (Gendreau, Laporte and Semet 2006; van Barneveld 2016).
+- **Nested table**: each row contains the previous one (Sudtachat, Mayorga and McLay 2016).
+- **Rank**: the position of a spot in the hand-out order. Rank 0 is the most valuable.</aside>
+</section>
